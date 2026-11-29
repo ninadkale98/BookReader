@@ -3,7 +3,8 @@
 POST /transcribe  audio (16-bit PCM WAV or Ogg Opus, ≤120 s, ≤8 MB) → {text, duration_ms}   [DeepSeek ASR]
 POST /chat        {message, book_id?, scene_n?, paragraph?} → streamed answer (Server-Sent Events)
                   The model sees only the paragraph in focus + the user's message.
-POST /images      {explain | prompt, context?, book_id?} → 1024² illustration (Cloudflare Workers AI, FLUX.2 [klein] 9B, ~6–9 s),
+POST /images      {explain | prompt, context?, book_id?, model?} → 1024² illustration (Cloudflare Workers AI;
+                  default FLUX.1 [schnell] 4 steps ~2.3 s, set IMAGE_MODEL=flux-2-klein-9b for better quality),
                   stored in Storage book-assets/{user}/chat/…; the app signs the path to show it.
 """
 from __future__ import annotations
@@ -168,12 +169,14 @@ async def chat(body: ChatIn, user: User = Depends(current_user)):
 # ------------------------------------------------------------------ images
 CF_BASE = "https://api.cloudflare.com/client/v4/accounts/{acct}/ai/run/@cf/black-forest-labs/"
 IMAGE_MODELS = {
-    # model: (request style, size, USD per image) — Workers AI pricing page, 2026-11-28.
-    # klein-9b chosen as default: follows multi-part scenes reliably (hands, faces, layout); ~6–9 s.
-    "flux-2-klein-9b": ("multipart", 1024, 0.015),     # first megapixel = $0.015
-    "flux-1-schnell": ("json", 1024, 0.00042),         # fixed 1024², 2 steps; fast (~1.5 s) but breaks complex scenes
-    "flux-2-klein-4b": ("multipart", 512, 0.000287),   # 1 output tile
+    # model: (request style, size, steps, USD per image) — Workers AI pricing page, 2026-11-28.
+    # Default (2026-11-28): schnell 4 steps — cleaner than 2 steps, ~2.3 s, ~26 free images/day.
+    # klein-9b is the better model (multi-part scenes, abstract words) — enable once on Workers Paid.
+    "flux-1-schnell": ("json", 1024, 4, 0.000634),        # 4 tiles×4.8 + 4 steps×9.6 = 57.6 neurons
+    "flux-2-klein-9b": ("multipart", 1024, None, 0.015),  # first megapixel = $0.015, ~6–9 s
+    "flux-2-klein-4b": ("multipart", 512, None, 0.000287),
 }
+DEFAULT_IMAGE_MODEL = os.environ.get("IMAGE_MODEL", "flux-1-schnell")
 
 
 class ImageIn(BaseModel):
@@ -181,7 +184,7 @@ class ImageIn(BaseModel):
     explain: str | None = Field(default=None, min_length=1, max_length=200)   # OR a word/idea to illustrate
     context: str | None = Field(default=None, max_length=3000)                # e.g. the paragraph it appears in
     book_id: str | None = None
-    model: str = "flux-2-klein-9b"
+    model: str | None = None            # None = DEFAULT_IMAGE_MODEL
 
 
 SCENE_SYSTEM = """You write prompts for a fast image model that illustrates word meanings for readers.
@@ -216,12 +219,12 @@ async def scene_for(word: str, context: str | None) -> tuple[str, float]:
     return scene, cost
 
 
-async def generate_image(prompt: str, model: str = "flux-2-klein-9b") -> bytes:
+async def generate_image(prompt: str, model: str = DEFAULT_IMAGE_MODEL) -> bytes:
     import base64
     acct, token = os.environ.get("CLOUDFLARE_ACCOUNT_ID"), os.environ.get("CLOUDFLARE_API_TOKEN")
     if not (acct and token):
         raise HTTPException(503, "image generation is not configured")
-    style, size, _ = IMAGE_MODELS[model]
+    style, size, steps, _ = IMAGE_MODELS[model]
     url = CF_BASE.format(acct=acct) + model
     headers = {"Authorization": f"Bearer {token}"}
     async with httpx.AsyncClient(timeout=60) as http:
@@ -229,7 +232,7 @@ async def generate_image(prompt: str, model: str = "flux-2-klein-9b") -> bytes:
             r = await http.post(url, headers=headers, files={"prompt": (None, prompt), "width": (None, str(size)),
                                                                "height": (None, str(size))})
         else:
-            r = await http.post(url, headers=headers, json={"prompt": prompt, "steps": 2})
+            r = await http.post(url, headers=headers, json={"prompt": prompt, "steps": steps})
     data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
     if r.status_code == 429 or "daily free allocation" in str(data.get("errors")):
         raise HTTPException(429, "image limit reached for today (Cloudflare free allowance) — upgrade to Workers Paid")
@@ -241,6 +244,7 @@ async def generate_image(prompt: str, model: str = "flux-2-klein-9b") -> bytes:
 @router.post("/images")
 async def images(body: ImageIn, user: User = Depends(current_user)):
     import uuid
+    body.model = body.model or DEFAULT_IMAGE_MODEL
     if body.model not in IMAGE_MODELS:
         raise HTTPException(400, f"model must be one of {list(IMAGE_MODELS)}")
     if not (body.prompt or body.explain):
@@ -257,5 +261,5 @@ async def images(body: ImageIn, user: User = Depends(current_user)):
     await db.upload("book-assets", path, img, "image/jpeg")
     await db.insert("usage_events", {"user_id": user.id, "book_id": body.book_id, "kind": "image",
                                      "model": body.model, "units": 1,
-                                     "cost_usd": round(IMAGE_MODELS[body.model][2] + scene_cost, 6)}, returning=False)
+                                     "cost_usd": round(IMAGE_MODELS[body.model][3] + scene_cost, 6)}, returning=False)
     return {"path": path, "bucket": "book-assets", "bytes": len(img), "model": body.model, "scene": scene}
