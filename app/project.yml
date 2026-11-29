@@ -38,12 +38,19 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         LSSupportsOpeningDocumentsInPlace: false
+        ITSAppUsesNonExemptEncryption: false
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: PDF document
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [com.adobe.pdf]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ninadkale.hellobook
         PRODUCT_NAME: HelloBook
         TARGETED_DEVICE_FAMILY: "1,2"
         ENABLE_PREVIEWS: true
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": HelloBook/HelloBook-macOS.entitlements
         "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": HelloBook/HelloBook-iOS.entitlements

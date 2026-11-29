@@ -46,11 +46,10 @@ struct RootView: View {
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.pdf]) { result in
             guard case .success(let url) = result else { return }    // cancelled → stay
-            let ok = url.startAccessingSecurityScopedResource()
-            defer { if ok { url.stopAccessingSecurityScopedResource() } }
-            if let d = try? Data(contentsOf: url) { importing = (d, url.lastPathComponent) }
-            else { pickError = "Couldn't open that file." }
+            receive(url)
         }
+        // "Open in Hello Book" from Files, Safari, Mail… (CFBundleDocumentTypes: PDF)
+        .onOpenURL { url in if url.isFileURL { receive(url) } }
         #if os(iOS)
         .fullScreenCover(isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } })) { importSheet }
         #else
@@ -70,6 +69,18 @@ struct RootView: View {
                 if let book { open(book) }
             }
             .environmentObject(model)
+        }
+    }
+
+    private func receive(_ url: URL) {
+        let ok = url.startAccessingSecurityScopedResource()
+        defer { if ok { url.stopAccessingSecurityScopedResource() } }
+        guard let d = try? Data(contentsOf: url) else { pickError = "Couldn't open that file."; return }
+        Task {      // a PDF can arrive while the account is still starting
+            for _ in 0..<150 where model.phase != .ready { try? await Task.sleep(for: .milliseconds(200)) }
+            guard model.phase == .ready else { return }
+            path = []
+            importing = (d, url.lastPathComponent)
         }
     }
 
