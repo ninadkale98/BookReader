@@ -11,12 +11,15 @@
 - [ ] LLM labels vary slightly between runs (±1–2 scenes) — consider voting or caching.
 
 ## Backend
+- [x] Hosted on Fly.io (account codepraxis98@gmail.com), app `bookreader-api`, region sjc: https://bookreader-api.fly.dev — e2e 25/25 live.
+- [x] Queue + scaling: process groups `app` (API, 512 MB) and `worker` (1 GB); scale with `fly scale count worker=N`. Full 479-page novel: 24.5 s on one worker.
+- [ ] Autoscale workers by queue length (small scheduled job checks `ingest_jobs` and runs `fly scale count`), when real users arrive.
+- [ ] Your Mac's IPv6 can't reach Fly (IPv4 fine) — not a server issue; note when testing.
 - [x] e2e against hosted Supabase (2026-11-28): 25/25 checks + live transcribe/chat/images saved to real DB/storage.
 - [x] Supabase region: **us-west-2 (Oregon)** — kept by choice (2026-11-28). Host the backend in a US-West region too, close to the database.
 - [ ] Offline cache of books on device (app side).
-- [ ] Hosting choice (Fly.io / Railway / Render / Cloud Run) once Supabase project exists.
 
-## Sign-in
+## Sign-in (postponed by user 2026-11-28 — add later)
 - [ ] **Sign in with Apple + Google** via Supabase Auth (backend needs no change — it accepts any Supabase user token).
   - Apple: Apple Developer → Sign in with Apple capability + Services ID/key → Supabase → Authentication → Providers → Apple. App: AuthenticationServices → `supabase.auth.signInWithIdToken(provider: .apple, idToken, nonce)`.
   - Google: Google Cloud OAuth client IDs (iOS + web) → Supabase → Providers → Google. App: GoogleSignIn SDK → `signInWithIdToken(provider: .google, …)`.

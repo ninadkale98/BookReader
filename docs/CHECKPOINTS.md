@@ -4,6 +4,13 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-016 — Backend live on Fly.io with queue workers (2026-11-29)
+**Done:** fly.toml (app + worker process groups, sjc); secrets in Fly; https://bookreader-api.fly.dev; e2e 25/25 live; full 479-page novel 24.5 s / $0.018 on one worker. Fixed: table detection ran on every page (95% of extraction time; 16+ min on Fly) → only on pages with drawn lines (novel extract 32.5 s → 3.1 s, suite unchanged). Stale-job recovery proven in production.
+**Accounts:** Fly — codepraxis98@gmail.com · DeepSeek, Cloudflare — ninadkale98@gmail.com · Supabase project plwqobbulcucgfkcuadl (us-west-2)
+**Next:** reading app (iPhone/iPad/Mac); login later; agent design
+
+---
+
 ## cp-015 — Live on hosted Supabase (2026-11-28)
 **Done:** migration applied to the hosted project (9 tables, RLS on all, private buckets); explicit table privileges; backend run locally against it: e2e 25/25 (upload → process → RLS isolation → scan rejection → delete) + live /transcribe, /chat, /images saved to real tables/storage. Fixed: PostgREST batch inserts need identical keys (chat save crashed the stream). Cloudflare Workers Paid active.
 **Keys:** backend/.env (git-ignored) — Supabase URL, secret, publishable, DB URL

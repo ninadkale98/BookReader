@@ -187,6 +187,7 @@ flowchart LR
 | D17 | Data + sync | **Supabase is the source of truth** (Postgres + Auth + Storage). Replaces iCloud sync (D5): books, paragraphs, reading position, settings and chat live in Supabase, so every device sees the same thing. | Backend needs a database anyway; one place for everything. Offline cache on device later. |
 | D18 | Backend | **Python FastAPI + worker, using Supabase only over HTTP.** App reads its own data directly from Supabase (RLS); backend only for upload, ingest, AI. Per-user daily AI budget. | Reuses the ingest code; hosting decided later (any Docker host). |
 | D19 | Region | **Supabase in us-west-2 (Oregon)**; backend hosting should be in US-West too. | User's choice. |
+| D20 | Hosting | **Fly.io**, app `bookreader-api` in sjc; separate `app` and `worker` machines; scale workers with `fly scale count worker=N`. | Python + PyMuPDF can't run on Supabase Edge Functions; ~$9/month for 2 small machines. |
 
 ### What the decisions changed vs the artifact
 - Screen 6/7 gone → the "pronunciation dictionary" work disappears entirely (unless word pronunciation comes back another way — see open Q).

@@ -223,7 +223,10 @@ def extract(pdf_path: Path) -> list[Page]:
         blocks: list[Block] = []
         tables = {}
         try:
-            for ti, t in enumerate(page.find_tables().tables, 1):
+            # find_tables is slow (~70 ms/page); tables are drawn with lines, so skip pages without line work
+            rules = sum(1 for d in page.get_drawings() for it in d["items"] if it[0] in ("l", "re"))
+            found = page.find_tables().tables if rules >= 3 else []
+            for ti, t in enumerate(found, 1):
                 tb = pymupdf.Rect(t.bbox)
                 if t.row_count >= 2 and tb.width > 60 and tb.height > 20:
                     tables[f"p{pno}_t{ti}"] = tuple(tb)

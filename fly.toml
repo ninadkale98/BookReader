@@ -1,0 +1,51 @@
+# Fly.io config for the BookReader backend (API + queue workers).
+# Deploy from the repo root:  fly deploy --remote-only
+app = "bookreader-api"
+primary_region = "sjc"            # San Jose — closest Fly region to Supabase us-west-2 (Oregon)
+
+[build]
+  dockerfile = "backend/Dockerfile"
+
+# Two process groups from the same image:
+#   app    — the HTTP API (uploads, chat, voice, images); no book processing
+#   worker — claims books from the ingest_jobs queue; scale with:  fly scale count worker=N
+[processes]
+  app = "uvicorn app.main:app --host 0.0.0.0 --port 8000"
+  worker = "bookreader-worker"
+
+[env]
+  WORKER_IN_PROCESS = "0"
+  DAILY_LIMIT_USD = "1.00"
+  MAX_PDF_MB = "50"
+  IMAGE_MODEL = "flux-1-schnell"
+  DEEPSEEK_BASE_URL = "https://api.deepseek.com"
+
+[http_service]
+  processes = ["app"]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "off"      # keep the API warm (no cold starts for chat)
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 50
+    hard_limit = 100
+
+  [[http_service.checks]]
+    grace_period = "20s"
+    interval = "30s"
+    method = "GET"
+    path = "/health"
+    timeout = "5s"
+
+[[vm]]
+  processes = ["app"]
+  size = "shared-cpu-1x"
+  memory = "512mb"
+
+[[vm]]
+  processes = ["worker"]
+  size = "shared-cpu-1x"
+  memory = "1gb"                  # a full novel peaks at ~450–500 MB
