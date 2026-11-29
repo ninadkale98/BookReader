@@ -19,6 +19,7 @@ from pathlib import Path
 
 from ingest.cli import PIPELINE_VERSION, ingest_file
 
+from . import notify
 from .supa import Supabase
 
 log = logging.getLogger("worker")
@@ -111,6 +112,8 @@ async def run_once(db: Supabase) -> bool:
         await db.update("ingest_jobs", {"id": f"eq.{job['id']}"}, {"status": "done", "finished_at": _now()})
     except Exception as e:  # noqa: BLE001 — any failure marks the job and the book failed
         log.exception("job %s failed", job["id"])
+        notify.alert("Book processing failed", f"book {job['book_id']} (job {job['id']}, attempt {job['attempts']})\n{e!r}",
+                     key=f"ingest:{type(e).__name__}")
         await db.update("ingest_jobs", {"id": f"eq.{job['id']}"},
                         {"status": "failed", "error": repr(e)[:2000], "finished_at": _now()})
         await db.update("books", {"id": f"eq.{job['book_id']}"},
@@ -128,8 +131,9 @@ async def loop(stop: threading.Event | None = None, idle_exit: float = 0) -> Non
         while not (stop and stop.is_set()):
             try:
                 busy = await run_once(db)
-            except Exception:               # noqa: BLE001 — e.g. Supabase briefly unreachable
+            except Exception as e:          # noqa: BLE001 — e.g. Supabase briefly unreachable
                 log.exception("worker loop error")
+                notify.alert("Worker can't reach the queue", repr(e), key="worker-loop", level="warn")
                 busy = False
             if busy:
                 last_busy = time.time()

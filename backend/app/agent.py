@@ -24,6 +24,7 @@ from ingest.llm import PEAK_PRICES, is_peak
 
 from .ai import CHAT_MODEL, DEEPSEEK, _budget_ok, _key, make_image
 from .auth import User, current_user
+from . import notify
 from .supa import supa
 
 router = APIRouter()
@@ -340,6 +341,11 @@ async def _run(user: User, body: ChatIn, ctx: Ctx, messages: list[dict]) -> Asyn
                     await emit({"type": "image", "bucket": "book-assets", "path": img["path"]})
                 except Exception as e:  # noqa: BLE001
                     log.exception("draw failed")
+                    if getattr(e, "status_code", 0) != 429:
+                        notify.alert("Picture failed", repr(e)[:800], key=f"draw:{type(e).__name__}", level="warn")
+                    else:
+                        notify.alert("Picture limit reached (Cloudflare)", str(getattr(e, "detail", e)), key="draw:429",
+                                     level="warn")
                     await emit({"type": "image_error", "message": getattr(e, "detail", "picture failed")})
             cost = sum(_cost(u) for u in usages)
             try:
@@ -350,6 +356,8 @@ async def _run(user: User, body: ChatIn, ctx: Ctx, messages: list[dict]) -> Asyn
                         "tools": [t["tool"] for t in ctx.tool_log]})
         except Exception as e:  # noqa: BLE001
             log.exception("chat failed")
+            if not isinstance(e, HTTPException):
+                notify.alert("AI chat failed", repr(e)[:800], key=f"chat:{type(e).__name__}")
             await emit({"type": "error", "message": "The teacher is unavailable right now, please try again."
                         if not isinstance(e, HTTPException) else str(e.detail)})
         finally:

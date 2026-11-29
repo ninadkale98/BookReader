@@ -11,6 +11,8 @@
 - [ ] LLM labels vary slightly between runs (±1–2 scenes) — consider voting or caching.
 
 ## Backend
+- [ ] **Discord alerts** (code done 2026-11-29, `backend/app/notify.py`): failed book processing, server errors (500), AI chat failures, picture failures/limit, autoscaler problems, API start. Same bot as job-apply. **Waiting for:** a #bookreader channel ID → then copy the bot token from job-apply into Fly secrets `DISCORD_BOT_TOKEN` + `DISCORD_CHANNEL_ID`.
+- [ ] Optional: free external uptime check on https://bookreader-api.fly.dev/health (the server can't report its own total outage).
 - [x] Hosted on Fly.io (account codepraxis98@gmail.com), app `bookreader-api`, region sjc: https://bookreader-api.fly.dev — e2e 25/25 live.
 - [x] Queue + scaling: process groups `app` (API, 512 MB) and `worker` (1 GB); scale with `fly scale count worker=N`. Full 479-page novel: 24.5 s on one worker.
 - [x] Autoscaling (2026-11-29): workers stop after 60 s idle (no cost); the API starts stopped workers when books are queued (Fly Machines API, app-scoped deploy token `FLY_API_TOKEN`, expires 2027-11-29). Max workers = `fly scale count worker=N` (now 2). Tested: 2 books → 2 workers started in 11 s → done in 18 s / 31 s.

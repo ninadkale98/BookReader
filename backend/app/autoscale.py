@@ -17,6 +17,7 @@ import os
 
 import httpx
 
+from . import notify
 from .supa import supa
 
 log = logging.getLogger("autoscale")
@@ -67,8 +68,9 @@ async def loop() -> None:
     while True:
         try:
             await scale_once()
-        except Exception:  # noqa: BLE001 — never let scaling crash the API
+        except Exception as e:  # noqa: BLE001 — never let scaling crash the API
             log.exception("autoscale check failed")
+            notify.alert("Autoscaler failing (books may wait)", repr(e)[:800], key="autoscale", level="warn")
         await asyncio.sleep(INTERVAL)
 
 

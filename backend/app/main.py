@@ -28,7 +28,7 @@ from ingest.extract import inspect
 from .auth import User, current_user
 from .config import settings
 from .supa import SupabaseError, supa
-from . import autoscale, worker
+from . import autoscale, notify, worker
 
 log = logging.getLogger("api")
 
@@ -37,6 +37,7 @@ log = logging.getLogger("api")
 async def lifespan(app: FastAPI):
     stop = worker.start_in_thread() if settings().worker_in_process else None
     scaler = asyncio.create_task(autoscale.loop()) if autoscale.enabled() else None
+    notify.alert("API started", f"version {app.version}", key="api-started", level="info")
     yield
     if scaler:
         scaler.cancel()
@@ -50,6 +51,16 @@ app = FastAPI(title="BookReader API", version="0.1.0", lifespan=lifespan)
 from . import agent, ai  # noqa: E402  (after config is loaded)
 app.include_router(ai.router)
 app.include_router(agent.router)
+
+
+@app.exception_handler(Exception)
+async def unhandled(request, exc: Exception):
+    from fastapi.responses import JSONResponse
+    import traceback
+    log.exception("unhandled error on %s %s", request.method, request.url.path)
+    notify.alert(f"Server error on {request.method} {request.url.path}",
+                 "".join(traceback.format_exception(exc))[-1200:], key=f"500:{request.url.path}:{type(exc).__name__}")
+    return JSONResponse({"detail": "server error"}, status_code=500)
 
 
 @app.get("/health")
