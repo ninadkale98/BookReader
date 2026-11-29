@@ -170,7 +170,7 @@ async def chat(body: ChatIn, user: User = Depends(current_user)):
 CF_BASE = "https://api.cloudflare.com/client/v4/accounts/{acct}/ai/run/@cf/black-forest-labs/"
 IMAGE_MODELS = {
     # model: (request style, size, steps, USD per image) — Workers AI pricing page, 2026-11-28.
-    # Default (2026-11-28): schnell 4 steps — cleaner than 2 steps, ~2.3 s, ~26 free images/day.
+    # Default (2026-11-28): schnell 4 steps — cleaner than 2 steps, ~2.3 s, ~170 free images/day (57.6 neurons each).
     # klein-9b is the better model (multi-part scenes, abstract words) — enable once on Workers Paid.
     "flux-1-schnell": ("json", 1024, 4, 0.000634),        # 4 tiles×4.8 + 4 steps×9.6 = 57.6 neurons
     "flux-2-klein-9b": ("multipart", 1024, None, 0.015),  # first megapixel = $0.015, ~6–9 s
