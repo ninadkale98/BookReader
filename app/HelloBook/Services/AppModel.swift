@@ -52,12 +52,12 @@ final class AppModel: ObservableObject {
     // MARK: shelf
     func refresh() async throws {
         let books: [Book] = try await supabase.from("books")
-            .select("id,title,author,status,status_reason,cover_path,page_count,chapter_count,total_scenes,created_at,opened_at")
+            .select("id,title,author,status,status_reason,cover_path,page_count,chapter_count,total_scenes,created_at,opened_at,is_public")
             .order("created_at", ascending: false)
             .execute().value
         self.books = books
         let pos: [ReadingPosition] = try await supabase.from("reading_positions")
-            .select("book_id,scene_n,scene_offset").execute().value
+            .select("book_id,scene_n,scene_offset,updated_at").execute().value
         positions = Dictionary(uniqueKeysWithValues: pos.map { ($0.bookId, $0) })
         let ready = books.filter(\.isReady).map(\.id.uuidString)
         if !ready.isEmpty {
@@ -68,9 +68,18 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Most recently opened (or newest) ready book.
+    var ownBooks: [Book] { books.filter { !$0.isPublic } }
+    var libraryBooks: [Book] { books.filter(\.isPublic) }
+
+    /// Most recently read (or opened, or newest own) ready book. Library books count only once you read them
+    /// (their `opened_at` is shared, so your own reading position is the clock).
     var currentBook: Book? {
-        books.filter(\.isReady).max { ($0.openedAt ?? $0.createdAt) < ($1.openedAt ?? $1.createdAt) }
+        func when(_ b: Book) -> Date {
+            let read = positions[b.id]?.updatedAt
+            let own = b.isPublic ? nil : (b.openedAt ?? b.createdAt)
+            return [read, own].compactMap { $0 }.max() ?? .distantPast
+        }
+        return books.filter(\.isReady).max { when($0) < when($1) }
     }
 
     func progress(of book: Book) -> Double {
@@ -86,15 +95,22 @@ final class AppModel: ObservableObject {
     }
 
     func savePosition(_ pos: ReadingPosition) {
+        var pos = pos
+        pos.updatedAt = Date()
         positions[pos.bookId] = pos
         guard let uid = userId else { return }
-        struct Row: Encodable { let user_id: UUID; let book_id: UUID; let scene_n: Int; let scene_offset: Double }
-        let row = Row(user_id: uid, book_id: pos.bookId, scene_n: pos.sceneN, scene_offset: pos.sceneOffset)
+        struct Row: Encodable { let user_id: UUID; let book_id: UUID; let scene_n: Int; let scene_offset: Double; let updated_at: Date }
+        let row = Row(user_id: uid, book_id: pos.bookId, scene_n: pos.sceneN, scene_offset: pos.sceneOffset, updated_at: Date())
         Task { try? await supabase.from("reading_positions").upsert(row, onConflict: "user_id,book_id").execute() }
     }
 
     func markOpened(_ book: Book) {
         if let i = books.firstIndex(of: book) { books[i].openedAt = Date() }
+        if book.isPublic {          // shared row: your own reading position marks it as "now reading"
+            let p = positions[book.id] ?? ReadingPosition(bookId: book.id, sceneN: 1, sceneOffset: 0)
+            positions[book.id] = ReadingPosition(bookId: p.bookId, sceneN: p.sceneN, sceneOffset: p.sceneOffset, updatedAt: Date())
+            return
+        }
         struct Row: Encodable { let opened_at: Date }
         Task { try? await supabase.from("books").update(Row(opened_at: Date())).eq("id", value: book.id.uuidString).execute() }
     }
@@ -120,7 +136,7 @@ final class AppModel: ObservableObject {
         Task { try? await supabase.from("user_settings").upsert(row, onConflict: "user_id").execute() }
     }
 
-    static func friendly(_ error: Error) -> String {
+    nonisolated static func friendly(_ error: Error) -> String {
         if let e = error as? API.Failure { return e.message }
         if (error as NSError).domain == NSURLErrorDomain { return "No internet connection. Check your network and try again." }
         return "Something went wrong. Please try again."

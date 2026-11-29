@@ -43,6 +43,7 @@ class ChatIn(BaseModel):
     scene_n: int | None = None           # older clients: a single paragraph
     quote: str | None = Field(default=None, max_length=1000)
     want_image: bool = False             # the app's "show me a picture" button → a picture for sure
+    simpler: bool = False                # the "Explain simpler" button: same idea, simpler, same language as before
     paragraph: str | None = Field(default=None, max_length=8000)   # only when there is no book_id
 
 
@@ -145,13 +146,15 @@ class Ctx:
         self.images: list[dict] = []
         self.image_tasks: list[asyncio.Task] = []
         self.tool_log: list[dict] = []
+        self.last_user: str | None = None       # previous question (for "Explain simpler")
 
     async def load(self) -> list[dict]:
         db, b = supa(), self.body
         if not b.book_id:
             ctx = "No book is open." + (f'\nText the reader is looking at:\n"""\n{b.paragraph}\n"""' if b.paragraph else "")
             return [{"role": "system", "content": SYSTEM + "\n\n" + ctx}]
-        books = await db.select("books", {"id": f"eq.{b.book_id}", "user_id": f"eq.{self.user.id}",
+        books = await db.select("books", {"id": f"eq.{b.book_id}",                 # own book, or the free library
+                                          "or": f"(user_id.eq.{self.user.id},is_public.is.true)",
                                           "select": "id,title,author,total_scenes"})
         if not books:
             raise HTTPException(404, "book not found")
@@ -184,6 +187,8 @@ class Ctx:
                                                  "limit": str(HISTORY)})
         for h in reversed(hist):
             msgs.append({"role": h["role"], "content": h["content"]})
+            if h["role"] == "user":
+                self.last_user = h["content"]
         return msgs
 
     # ---------------------------------------------------------------- tools
@@ -305,10 +310,15 @@ async def _run(user: User, body: ChatIn, ctx: Ctx, messages: list[dict]) -> Asyn
         if ctx.book:
             parts.append(f"[On the reader's screen now (¶{ctx.focus[0]}–¶{ctx.focus[1]}) — 'this', 'yeh', 'here' mean "
                          f"these paragraphs, not earlier chat:]\n{ctx.screen}\n")
-        parts.append(f"[Reader's question:] {body.message}")
+        if body.simpler:
+            parts.append("[The reader tapped 'Explain simpler': explain your last answer again in even simpler, "
+                         "shorter words, with an everyday example.]")
+        else:
+            parts.append(f"[Reader's question:] {body.message}")
         if body.quote:
             parts.append(f'(About this line: "{body.quote}")')
-        parts.append(f"[Reply in {reply_language(body.message)}.]")
+        lang_from = (ctx.last_user or body.message) if body.simpler else body.message
+        parts.append(f"[Reply in {reply_language(lang_from)}.]")
         user_turn = "\n".join(parts)
         messages.append({"role": "user", "content": user_turn})
         try:

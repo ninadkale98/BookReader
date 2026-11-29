@@ -4,6 +4,12 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-020 — Milestone 2 + free library (2026-11-29)
+**Done:** tap a word → syllables ("neigh·bour·hood") + "sounds like" ("nay-ber-hood", bundled CMU dictionary, BSD) + Apple voice; hold to ask → "Listening…" + wave → DeepSeek ASR → streamed answer, pictures, "Explain simpler" (`simpler` flag on `/chat`). Free library: `books.is_public` (migration 20261129000001, RLS lets every signed-in reader see public books, their chapters/scenes/covers; positions and chats stay private; only the owner can change/delete). Platform account `library@hellobook.invalid` (credentials in backend/.env) owns Pride and Prejudice; add more with `backend/scripts/library_add.py PDF`. App: shelf "Free library" section, new users land on Pride and Prejudice ("FREE BOOK · Start reading"), "now reading" = your latest reading position. Agent loads own-or-public books. Verified with a brand-new account in the simulator (cover, open, ask).
+**Not yet:** app icon, iPad/Mac polish, TestFlight (needs App Store Connect app record + API key).
+
+---
+
 ## cp-019 — Hello Book app, milestone 1 running (2026-11-29)
 **Done:** SwiftUI app for iPhone/iPad/Mac (`app/`, XcodeGen `project.yml`, bundle com.ninadkale.hellobook, team XUNGZGDFQL): silent iCloud-Keychain account (backend `/account/silent`), first launch, shelf with real covers, add PDF → "getting ready" → reader; continuous reading surface (TextKit 1, exact word hit-testing, tap/double-tap/0.5 s hold), position saved on scroll stop and restored exactly (fixes: UITextView ignores far `contentOffset` → set bounds; restore after page settles), Settings (progress, chapter N of M, text size), Contents (61 chapters, first lines, jump), gestures screen, edge fades to screen edges, Lexend/Literata fonts. Verified in the iOS 26 simulator; Mac build launches.
 **Disk:** Mac disk was full (blocked Docker/simulator); freed ~8 GB by removing build folders, Velocity clone, test outputs, old simulators.

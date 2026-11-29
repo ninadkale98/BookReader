@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Screen 2 — home. Big card = the book opened most recently; "Your books" = the rest, newest first.
+/// Screen 2 — home. Big card = the book read most recently; "Your books" = the rest, newest first;
+/// "Free library" = books everyone can read without uploading anything.
 struct ShelfView: View {
     @EnvironmentObject var model: AppModel
     let addBook: () -> Void
@@ -9,19 +10,13 @@ struct ShelfView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                Text("Pick up where you left off").font(Theme.ui(28, .medium)).foregroundStyle(Theme.text).padding(.top, 12)
-                if let cur = model.currentBook { hero(cur) }
-                let others = model.books.filter { $0.id != model.currentBook?.id }
-                VStack(alignment: .leading, spacing: 14) {
-                    Text("Your books").font(Theme.ui(18, .medium)).foregroundStyle(Theme.text)
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 100, maximum: 150), spacing: 16, alignment: .top)],
-                              alignment: .leading, spacing: 20) {
-                        ForEach(others) { b in
-                            Button { if b.isReady { open(b) } } label: { tile(b) }.buttonStyle(.plain)
-                        }
-                        Button(action: addBook) { addTile }.buttonStyle(.plain)
-                    }
-                }
+                Text(model.positions.isEmpty ? "Start reading" : "Pick up where you left off")
+                    .font(Theme.ui(28, .medium)).foregroundStyle(Theme.text).padding(.top, 12)
+                let cur = model.currentBook
+                if let cur { hero(cur) }
+                section("Your books", model.ownBooks.filter { $0.id != cur?.id }, add: true)
+                let free = model.libraryBooks.filter { $0.id != cur?.id }
+                if !free.isEmpty { section("Free library", free, add: false) }
             }
             .padding(24).frame(maxWidth: 760, alignment: .leading).frame(maxWidth: .infinity)
         }
@@ -30,17 +25,30 @@ struct ShelfView: View {
         .task { try? await model.refresh() }
     }
 
+    private func section(_ title: String, _ items: [Book], add: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(title).font(Theme.ui(18, .medium)).foregroundStyle(Theme.text)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100, maximum: 150), spacing: 16, alignment: .top)],
+                      alignment: .leading, spacing: 20) {
+                ForEach(items) { b in
+                    Button { if b.isReady { open(b) } } label: { tile(b) }.buttonStyle(.plain)
+                }
+                if add { Button(action: addBook) { addTile }.buttonStyle(.plain) }
+            }
+        }
+    }
+
     private func hero(_ b: Book) -> some View {
         Button { open(b) } label: {
             HStack(alignment: .top, spacing: 18) {
                 Cover(book: b).frame(width: 96, height: 140)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("NOW READING").font(Theme.ui(11, .medium)).kerning(1.4).foregroundStyle(Theme.accent)
+                    Text(model.positions[b.id] == nil ? (b.isPublic ? "FREE BOOK" : "NEW") : "NOW READING").font(Theme.ui(11, .medium)).kerning(1.4).foregroundStyle(Theme.accent)
                     Text(b.displayTitle).font(Theme.ui(22, .medium)).foregroundStyle(Theme.text).lineLimit(2)
                     if let a = b.author { Text(a).font(Theme.ui(15)).foregroundStyle(Theme.secondary).lineLimit(1) }
-                    Text(model.chapterLabel(of: b)).font(Theme.ui(14)).foregroundStyle(Theme.dim)
+                    Text(model.positions[b.id] == nil ? "\(model.chapters[b.id]?.filter { !$0.isFrontMatter }.count ?? 0) chapters" : model.chapterLabel(of: b)).font(Theme.ui(14)).foregroundStyle(Theme.dim)
                     ProgressView(value: model.progress(of: b)).tint(Theme.accent).padding(.top, 4)
-                    Text("Resume").font(Theme.ui(15, .medium)).foregroundStyle(Theme.onAccent)
+                    Text(model.positions[b.id] == nil ? "Start reading" : "Resume").font(Theme.ui(15, .medium)).foregroundStyle(Theme.onAccent)
                         .padding(.horizontal, 18).frame(height: 40).background(Theme.accent, in: Capsule()).padding(.top, 6)
                 }
             }

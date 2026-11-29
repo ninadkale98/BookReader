@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import SwiftUI
 
 /// Screen 5 — only the text. Tap a word · double-tap = Settings · hold = ask (milestone 2).
@@ -13,7 +14,8 @@ struct ReaderScreen: View {
     @State private var showContents = false
     @State private var showGestures = false
     @State private var jumpTo: Int?
-    @State private var word: (text: String, rect: CGRect)?
+    @State private var word: (help: WordHelp, rect: CGRect)?
+    @StateObject private var chatHolder = ChatHolder()
     @State private var wordRange: NSRange?
     @State private var hideWordTask: Task<Void, Never>?
     @State private var lastPos: ReadingPosition?
@@ -24,10 +26,20 @@ struct ReaderScreen: View {
             Theme.background.ignoresSafeArea()
             if let content {
                 ReaderView(content: content, textSize: model.textSize, start: model.positions[book.id],
-                           jumpTo: $jumpTo, highlight: nil, events: events(content))
+                           jumpTo: $jumpTo, highlight: wordRange, events: events(content))
                     .ignoresSafeArea(edges: .bottom)
                 edgeFades
-                if let w = word { WordBubble(word: w.text).position(x: w.rect.midX, y: max(40, w.rect.minY - 44)) }
+                if let w = word {
+                    GeometryReader { g in
+                        WordBubble(help: w.help)
+                            .fixedSize()
+                            .position(x: min(max(w.rect.midX, 120), g.size.width - 120),
+                                      y: w.rect.minY > 90 ? w.rect.minY - 40 : w.rect.maxY + 44)
+                    }
+                }
+                if let chat = chatHolder.chat, chat.isOpen {
+                    ChatPanel(chat: chat, recorder: chat.recorder, content: content).zIndex(2)
+                }
             } else if let loadError {
                 VStack(spacing: 16) {
                     Text(loadError).font(Theme.ui(16)).foregroundStyle(Theme.secondary)
@@ -43,7 +55,7 @@ struct ReaderScreen: View {
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
         #endif
-        .task { await load() }
+        .task { Pronunciation.shared.warmUp(); await load() }
         .sheet(isPresented: $showSettings) {
             SettingsSheet(book: book, content: content, position: lastPos ?? model.positions[book.id],
                           contents: { showSettings = false; DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { showContents = true } },
@@ -84,6 +96,22 @@ struct ReaderScreen: View {
             let args = ProcessInfo.processInfo.arguments
             if args.contains("-hbSettings") { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { showSettings = true } }
             if args.contains("-hbContents") { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { showContents = true } }
+            if let i = args.firstIndex(of: "-hbWordDemo"), i + 1 < args.count {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    word = (Pronunciation.shared.help(for: args[i + 1]), CGRect(x: 120, y: 420, width: 140, height: 30))
+                }
+            }
+            if let i = args.firstIndex(of: "-hbAsk"), i + 1 < args.count {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+                    let chat = chatHolder.chat ?? ChatController(model: model, book: book)
+                    chatHolder.chat = chat
+                    Task {
+                        let n = (lastPos ?? model.positions[book.id])?.sceneN ?? 1
+                        await chat.open(scene: n, quote: nil)
+                        chat.send(args[i + 1])
+                    }
+                }
+            }
             if let i = args.firstIndex(of: "-hbJump"), i + 1 < args.count, let n = Int(args[i + 1]) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { jumpTo = n }
             }
@@ -99,20 +127,30 @@ struct ReaderScreen: View {
 
     private func events(_ content: BookContent) -> ReaderEvents {
         ReaderEvents(
-            onWordTap: { w, rect, _ in
-                speak(w)
-                word = (w, rect)
+            onWordTap: { w, rect, _, range in
+                speak(w)                                       // same word again = replay
+                word = (Pronunciation.shared.help(for: w), rect)
+                wordRange = range
                 hideWordTask?.cancel()
-                hideWordTask = Task { try? await Task.sleep(for: .seconds(3)); if !Task.isCancelled { word = nil } }
+                hideWordTask = Task {
+                    try? await Task.sleep(for: .seconds(3))
+                    if !Task.isCancelled { word = nil; wordRange = nil }
+                }
             },
-            onDoubleTap: { word = nil; showSettings = true },
-            onHold: { _, _ in },                                   // milestone 2: hold to ask
+            onDoubleTap: { word = nil; wordRange = nil; showSettings = true },
+            onHold: { n, sentence in
+                word = nil
+                let chat = chatHolder.chat ?? ChatController(model: model, book: book)
+                chatHolder.chat = chat
+                withAnimation(.spring(duration: 0.3)) { chat.holdBegan(scene: n, sentence: String(sentence.prefix(220))) }
+            },
+            onHoldEnd: { chatHolder.chat?.stopListening() },
             onPosition: { n, off in
                 let p = ReadingPosition(bookId: book.id, sceneN: n, sceneOffset: off)
                 lastPos = p
                 model.savePosition(p)
             },
-            onScroll: { if word != nil { word = nil } }
+            onScroll: { if word != nil { word = nil; wordRange = nil } }
         )
     }
 
@@ -142,17 +180,32 @@ struct ReaderScreen: View {
     }
 }
 
-/// Screen 6 bubble (syllables + "sounds like": milestone 2).
+/// Holds the chat and re-publishes its changes, so the reading screen redraws when the panel opens/closes.
+@MainActor
+final class ChatHolder: ObservableObject {
+    private var forward: AnyCancellable?
+    var chat: ChatController? {
+        willSet { objectWillChange.send() }
+        didSet { forward = chat?.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() } }
+    }
+}
+
+/// Screen 6 bubble: syllables + an easy "sounds like" spelling.
 struct WordBubble: View {
-    let word: String
+    let help: WordHelp
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "speaker.wave.2.fill").font(.system(size: 13)).foregroundStyle(Theme.accent)
-            Text(word).font(Theme.ui(16, .medium)).foregroundStyle(Theme.text)
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 8) {
+                Image(systemName: "speaker.wave.2.fill").font(.system(size: 13)).foregroundStyle(Theme.accent)
+                Text(help.syllables ?? help.word).font(Theme.ui(17, .medium)).foregroundStyle(Theme.text)
+            }
+            if let s = help.soundsLike {
+                Text("sounds like “\(s)”").font(Theme.ui(14)).foregroundStyle(Theme.secondary)
+            }
         }
-        .padding(.horizontal, 14).padding(.vertical, 9)
-        .background(Theme.card, in: Capsule())
-        .overlay(Capsule().stroke(Theme.accent.opacity(0.35)))
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.accent.opacity(0.35)))
         .shadow(color: .black.opacity(0.4), radius: 10, y: 4)
         .allowsHitTesting(false)
     }

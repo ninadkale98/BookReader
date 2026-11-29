@@ -7,9 +7,10 @@ import AppKit
 
 /// What the reading surface tells the screen (gestures from artifact 002, screen 5).
 struct ReaderEvents {
-    var onWordTap: (_ word: String, _ rect: CGRect, _ scene: Int) -> Void = { _, _, _ in }
+    var onWordTap: (_ word: String, _ rect: CGRect, _ scene: Int, _ range: NSRange) -> Void = { _, _, _, _ in }
     var onDoubleTap: () -> Void = {}
     var onHold: (_ scene: Int, _ sentence: String) -> Void = { _, _ in }
+    var onHoldEnd: () -> Void = {}
     var onPosition: (_ n: Int, _ offset: Double) -> Void = { _, _ in }
     var onScroll: () -> Void = {}
 }
@@ -91,12 +92,13 @@ final class ReaderTextView: UITextView, UIGestureRecognizerDelegate {
         var rect = readerLayout.rect(of: r)
         rect.origin.x += textContainerInset.left - contentOffset.x
         rect.origin.y += textContainerInset.top - contentOffset.y
-        c.events.onWordTap((textStorage.string as NSString).substring(with: r), rect, n)
+        c.events.onWordTap((textStorage.string as NSString).substring(with: r), rect, n, r)
     }
 
     @objc private func doubleTap(_ g: UITapGestureRecognizer) { coordinator?.events.onDoubleTap() }
 
     @objc private func hold(_ g: UILongPressGestureRecognizer) {
+        if [.ended, .cancelled, .failed].contains(g.state) { coordinator?.events.onHoldEnd(); return }
         guard g.state == .began, let c = coordinator, let doc = c.doc else { return }
         let p = containerPoint(g)
         let idx = readerLayout.characterIndex(at: p)
@@ -280,17 +282,19 @@ final class ReaderTextView: NSTextView, NSGestureRecognizerDelegate {
         var rect = readerLayout.rect(of: r)
         rect.origin.x += textContainerOrigin.x
         rect.origin.y += textContainerOrigin.y - clip.bounds.minY
-        c.events.onWordTap((string as NSString).substring(with: r), rect, n)
+        c.events.onWordTap((string as NSString).substring(with: r), rect, n, r)
     }
 
     @objc private func doubleClick(_ g: NSClickGestureRecognizer) { coordinator?.events.onDoubleTap() }
 
     @objc private func hold(_ g: NSPressGestureRecognizer) {
+        if [.ended, .cancelled, .failed].contains(g.state) { coordinator?.events.onHoldEnd(); return }
         guard g.state == .began, let c = coordinator, let doc = c.doc else { return }
         let p = containerPoint(g)
         let idx = readerLayout.characterIndex(at: p)
             ?? readerLayout.layoutManager.characterIndex(for: p, in: textContainer!, fractionOfDistanceBetweenInsertionPoints: nil)
         guard let n = readerLayout.scene(at: min(idx, max(0, (string as NSString).length - 1))), let pr = doc.ranges[n] else { return }
+        Haptics.tick()
         c.events.onHold(n, readerLayout.sentence(at: idx, in: pr))
     }
 

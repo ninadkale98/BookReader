@@ -14,7 +14,13 @@ class FakeDB:
         self.files = {}
 
     def _match(self, row, match):
-        return all(str(row.get(k)) == v.removeprefix("eq.") for k, v in match.items() if k != "select")
+        def one(k, v):
+            if k == "or":           # only the "(user_id.eq.X,is_public.is.true)" form the agent uses
+                return any(one(*c.split(".", 1)) for c in v.strip("()").split(","))
+            if v == "is.true":
+                return row.get(k) is True
+            return str(row.get(k)) == v.removeprefix("eq.")
+        return all(one(k, v) for k, v in match.items() if k != "select")
 
     async def select(self, t, params): return [r for r in self.tables[t] if self._match(r, params)]
     async def insert(self, t, rows, returning=True, chunk=500):

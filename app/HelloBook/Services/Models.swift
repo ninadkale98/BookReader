@@ -12,9 +12,11 @@ struct Book: Codable, Identifiable, Hashable {
     var totalScenes: Int?
     var createdAt: Date
     var openedAt: Date?
+    /// Free-library book (processed once by Hello Book, read-only for every reader).
+    var isPublic: Bool = false
 
     enum CodingKeys: String, CodingKey {
-        case id, title, author, status
+        case id, title, author, status, isPublic = "is_public"
         case statusReason = "status_reason", coverPath = "cover_path", pageCount = "page_count"
         case chapterCount = "chapter_count", totalScenes = "total_scenes", createdAt = "created_at", openedAt = "opened_at"
     }
@@ -57,8 +59,9 @@ struct ReadingPosition: Codable, Hashable {
     let bookId: UUID
     var sceneN: Int
     var sceneOffset: Double
+    var updatedAt: Date? = nil
     enum CodingKeys: String, CodingKey {
-        case bookId = "book_id", sceneN = "scene_n", sceneOffset = "scene_offset"
+        case bookId = "book_id", sceneN = "scene_n", sceneOffset = "scene_offset", updatedAt = "updated_at"
     }
 }
 
