@@ -9,7 +9,7 @@ settings:
   base:
     DEVELOPMENT_TEAM: XUNGZGDFQL
     SWIFT_VERSION: "5.10"
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
     CODE_SIGN_STYLE: Automatic
 packages:
@@ -54,3 +54,12 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": HelloBook/HelloBook-macOS.entitlements
         "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": HelloBook/HelloBook-iOS.entitlements
+schemes:
+  HelloBook:                # shared scheme (Xcode Cloud needs it)
+    build:
+      targets:
+        HelloBook: all
+    run:
+      config: Debug
+    archive:
+      config: Release

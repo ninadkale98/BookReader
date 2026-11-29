@@ -1,3 +1,4 @@
-HelloBook.xcodeproj/
 build/
-*.xcuserstate
+# HelloBook.xcodeproj IS committed (Xcode Cloud builds it). After editing project.yml run `xcodegen generate` and commit the result.
+HelloBook.xcodeproj/xcuserdata/
+HelloBook.xcodeproj/project.xcworkspace/xcuserdata/
