@@ -72,7 +72,7 @@ _WORDS: set[str] | None = None
 def dictionary_words() -> set[str]:
     global _WORDS
     if _WORDS is None:
-        p = Path("/usr/share/dict/words")
+        p = Path(__file__).parent / "data" / "words.txt"      # bundled: Linux containers have no /usr/share/dict
         _WORDS = {w.strip().lower() for w in p.read_text().splitlines()} if p.exists() else set()
     return _WORDS
 

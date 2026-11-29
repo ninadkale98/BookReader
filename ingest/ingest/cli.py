@@ -147,13 +147,29 @@ async def run(args) -> int:
         full = {"title": title, "author": author, "inspection": insp.stats, "usage": usage,
                 "dropped_chars": result["dropped_chars"], "math": result.get("math"), "validation": report}
         _dump(out / "debug" / "report.json", full)
-        write_review(pdf, pages, batches, result, full, out)
+        if getattr(args, "review", True):
+            write_review(pdf, pages, batches, result, full, out)
         print(f"      {title} — {author}: {len(chapters_meta)} chapters, {result['total_scenes']} scenes, "
               f"${usage['cost_usd']}, {book['pipeline']['seconds']} s")
         print(f"      open {out / 'debug' / 'review.html'}")
         return 0
     finally:
         await llm.close()
+
+
+DEFAULTS = dict(pages=None, model="deepseek-flash", thinking=False, batch=8, repair=True, repair_share=0.03,
+                math=True, reuse_labels=False, review=True)
+
+
+async def ingest_file(pdf: Path, out: Path, **opts) -> dict:
+    """Library entry point (used by the backend worker). Returns {"status", "book", "report"}.
+    status: "ready" | "rejected". Raises on unexpected errors."""
+    args = argparse.Namespace(pdf=str(pdf), out=str(out), **{**DEFAULTS, **opts})
+    code = await run(args)
+    book = json.loads((Path(out) / "book.json").read_text())
+    report_path = Path(out) / "debug" / "report.json"
+    report = json.loads(report_path.read_text()) if report_path.exists() and code == 0 else {}
+    return {"status": "rejected" if code == 2 else "ready", "book": book, "report": report}
 
 
 def main() -> None:

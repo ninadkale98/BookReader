@@ -4,6 +4,19 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-011 — Backend + Supabase database (milestone 1) (2026-11-28)
+**Phase:** 3
+**Done:**
+- `supabase/` project: migration with books, chapters, scenes (full-text search), notes, reading_positions, user_settings, chat_messages, ingest_jobs, usage_events; RLS everywhere; private storage buckets; job-queue + daily-cost functions
+- `backend/`: FastAPI API (upload with free scan rejection, duplicates, retry, delete, usage, per-user daily budget) + ingest worker (in-process thread or separate), Supabase over HTTP only, both key styles; Dockerfile
+- Ingest usable as a library (`ingest.cli.ingest_file`), bundled word list (Linux)
+- Tests: 27 RLS/queue checks on Postgres (shim for auth/storage); API tests (fake Supabase); worker test with real ingest; ingest suite identical inside the Linux container
+- D17 Supabase replaces iCloud sync; D18 backend shape; `docs/AGENT.md` agent design with STT/image/TTS research; `docs/TODO.md`
+**Not done:** e2e against real Supabase (local Docker image pulls hang — restart Docker Desktop, or use the hosted project)
+**Next:** user answers AGENT.md questions + gives Supabase/Cloudflare keys → build /transcribe, /chat, /images
+
+---
+
 ## cp-010 — Cost optimisation: no more re-doing whole batches (2026-11-28)
 **Phase:** 3 (ingestion build)
 **Done:**

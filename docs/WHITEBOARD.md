@@ -172,7 +172,7 @@ flowchart LR
 | D2 | Voice | **Apple built-in voice (AVSpeechSynthesizer) for all speech.** | Free, on-device, instant. |
 | D3 | Teacher in iteration 1 | **Send only current paragraph + user's question to the AI.** No whole book, no memory. | Real agent (can query the book, past chats, etc.) is designed in iteration 2. |
 | D4 | Which LLM | **Deferred.** DeepSeek likely for book parsing; teacher model TBD. | Backend makes the model swappable, so the app doesn't care. |
-| D5 | Sync | **iCloud** (CloudKit). | |
+| D5 | Sync | ~~iCloud (CloudKit)~~ → replaced by D17 (Supabase). | |
 | D6 | AI calls | **App → our own backend → model provider.** No API keys in the app. | Safe for App Store; lets us switch models freely. |
 | D7 | Book parsing approach | **Option F3: extract text layer with code + DeepSeek (deepseek-flash) labels blocks.** Detailed design in `docs/INGESTION.md`. | Cheap (~$0.15–0.30 per novel), no GPU, high quality; LLM labels, code keeps exact text and image positions. |
 | D8 | What to build first | **The ingestion pipeline, as a standalone tool (PDF → book JSON), before the app.** | Once every book is in one known JSON shape, the reader and the AI agent are much easier. |
@@ -184,6 +184,8 @@ flowchart LR
 | D14 | Reuse across users | **No** — never reuse one user's processed book for another. (Same user re-uploading the same file can still reuse their own result.) | |
 | D15 | PDF library | **PyMuPDF.** | Internal use only (see D9), so AGPL is fine. Keep it behind one module so it can be swapped or licensed if the app ever goes public. |
 | D16 | Reading UI | **Revisit.** One-bright-paragraph-at-a-time swiping feels forced; reading should feel continuous, and the AI should take "what's in focus on screen" as context. Paragraphs stay as the **data unit** (IDs, position, AI context) but not necessarily the **UI unit**. | To redesign after ingestion. Ingestion output is unaffected. |
+| D17 | Data + sync | **Supabase is the source of truth** (Postgres + Auth + Storage). Replaces iCloud sync (D5): books, paragraphs, reading position, settings and chat live in Supabase, so every device sees the same thing. | Backend needs a database anyway; one place for everything. Offline cache on device later. |
+| D18 | Backend | **Python FastAPI + worker, using Supabase only over HTTP.** App reads its own data directly from Supabase (RLS); backend only for upload, ingest, AI. Per-user daily AI budget. | Reuses the ingest code; hosting decided later (any Docker host). |
 
 ### What the decisions changed vs the artifact
 - Screen 6/7 gone → the "pronunciation dictionary" work disappears entirely (unless word pronunciation comes back another way — see open Q).

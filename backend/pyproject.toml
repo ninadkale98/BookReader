@@ -1,0 +1,27 @@
+[project]
+name = "bookreader-backend"
+version = "0.1.0"
+description = "BookReader API: upload + ingest worker + AI (Supabase for Postgres, Auth, Storage)"
+requires-python = ">=3.13"
+dependencies = [
+  "fastapi>=0.115",
+  "uvicorn[standard]>=0.30",
+  "httpx>=0.27",
+  "python-multipart>=0.0.9",
+  "python-dotenv>=1.0",
+  "bookreader-ingest",
+]
+
+[tool.uv.sources]
+bookreader-ingest = { path = "../ingest", editable = true }
+
+[project.scripts]
+bookreader-api = "app.main:run"
+bookreader-worker = "app.worker:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
