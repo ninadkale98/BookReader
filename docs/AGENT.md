@@ -2,7 +2,7 @@
 
 Status: **simple version built** (`/transcribe`, `/chat`: paragraph + message → streamed answer). Full agent design postponed (TODO). Prices checked 2026-11-28 (sources at the bottom).
 
-## Proposed agent v1 (minimal) — 2026-11-29, awaiting approval
+## Agent v1 (minimal) — approved and BUILT 2026-11-29 (`backend/app/agent.py`, live on Fly)
 
 **Shape:** one endpoint (`POST /chat`, streaming), one model (deepseek-flash, thinking off), **3 tools**, at most **3 tool rounds** per question. No classifier, no vector DB, no long-term memory yet.
 
@@ -30,10 +30,15 @@ General questions ("who was Napoleon?") → the model just answers; no tool need
 
 **Not in v1 (later):** whole-book summaries / "story so far", memory across books, web search, spoken answers, Marathi, choosing a better image model per question.
 
-**Decisions needed:**
-1. Spoilers: search only up to the reader's position by default? (proposed: yes)
-2. Images: only when the user asks ("show me / draw") **or** when explaining a concrete word — max 1 per answer? (proposed: yes)
-3. Memory: last 6 messages of this book's chat enough for v1? (proposed: yes)
+**Decided (2026-11-29):**
+1. No spoilers — tools see the book only up to the reader's position; the model must not use its own knowledge of later plot either.
+2. Pictures — the AI decides when a picture explains better; if the reader asks (any language) or the app sends `want_image=true`, a picture is guaranteed (forced tool call). Max 1 per answer.
+3. Memory — last 6 messages of this book's chat.
+4. Persona — not a "teacher": a companion whose only job is to help the reader understand the book, as easy as scrolling Instagram (short, light, no lectures).
+
+**Built details:** reply language is detected in code from the latest message (English / Hinglish / Devanagari) and stated in the turn, so it doesn't drift with chat history; the on-screen paragraphs are put in the latest turn ("this" = them), the system prompt stays stable (better caching).
+
+**Live test (Pride and Prejudice p1–60, 8 questions):** 1.6–3.9 s text, ~5.5 s with picture; $0.0001–0.0004 per answer (+$0.0007 per picture); search, spoiler refusal, forced picture, Hinglish/English/Marathi all correct. Test: `backend/tests/agent_live.py`.
 
 ## Flow
 ```

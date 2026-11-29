@@ -1,8 +1,7 @@
 """AI endpoints, simple version (agent architecture to be designed later — see docs/TODO.md).
 
 POST /transcribe  audio (16-bit PCM WAV or Ogg Opus, ≤120 s, ≤8 MB) → {text, duration_ms}   [DeepSeek ASR]
-POST /chat        {message, book_id?, scene_n?, paragraph?} → streamed answer (Server-Sent Events)
-                  The model sees only the paragraph in focus + the user's message.
+POST /chat        → see agent.py
 POST /images      {explain | prompt, context?, book_id?, model?} → 1024² illustration (Cloudflare Workers AI;
                   default FLUX.1 [schnell] 4 steps ~2.3 s, set IMAGE_MODEL=flux-2-klein-9b for better quality),
                   stored in Storage book-assets/{user}/chat/…; the app signs the path to show it.
@@ -67,111 +66,7 @@ async def transcribe(file: UploadFile = File(...), book_id: str | None = None, u
     return {"text": (data.get("text") or "").strip(), "duration_ms": data.get("duration_ms")}
 
 
-# ------------------------------------------------------------------ chat
-class ChatIn(BaseModel):
-    message: str = Field(min_length=1, max_length=4000)
-    book_id: str | None = None
-    scene_n: int | None = None          # paragraph in focus; the server reads its exact text from the book
-    paragraph: str | None = Field(default=None, max_length=8000)   # only used when no book_id/scene_n
-    quote: str | None = Field(default=None, max_length=1000)       # line shown in the question bubble
-
-
-SYSTEM = """You are "Your teacher", a friendly reading companion inside a book-reading app.
-The reader is reading a book and asks you a question, by voice or text, in any language (often Hindi, Marathi
-or English, sometimes mixed). The paragraph they are reading is given to you.
-- Answer in the SAME language and script the reader used. If they mix Hindi and English, you may mix too.
-- Use simple, everyday words and short sentences. Be warm and clear.
-- If the question is about the paragraph, explain it using the paragraph. If it is general, just answer it.
-- Keep answers short (2–6 sentences) unless the reader asks for more detail.
-- Plain text only: no markdown, no bullet symbols, no headings (the answer is also read aloud)."""
-
-
-async def _paragraph(user: User, body: ChatIn) -> tuple[str | None, dict | None]:
-    if not (body.book_id and body.scene_n):
-        return body.paragraph, None
-    db = supa()
-    books = await db.select("books", {"id": f"eq.{body.book_id}", "user_id": f"eq.{user.id}",
-                                      "select": "id,title,author"})
-    if not books:
-        raise HTTPException(404, "book not found")
-    rows = await db.select("scenes", {"book_id": f"eq.{body.book_id}", "n": f"eq.{body.scene_n}",
-                                      "select": "n,kind,text,caption"})
-    para = (rows[0].get("text") or rows[0].get("caption")) if rows else None
-    return para, books[0]
-
-
-async def _stream(user: User, body: ChatIn, para: str | None, book: dict | None) -> AsyncIterator[bytes]:
-    context = []
-    if book:
-        context.append(f"Book: {book.get('title') or 'unknown'}" + (f" by {book['author']}" if book.get("author") else ""))
-    if para:
-        context.append(f"Paragraph the reader is on:\n\"\"\"\n{para}\n\"\"\"")
-    if body.quote:
-        context.append(f"Line the question is about: \"{body.quote}\"")
-    user_msg = ("\n\n".join(context) + f"\n\nReader's question: {body.message}") if context else body.message
-    req = {"model": CHAT_MODEL, "stream": True, "stream_options": {"include_usage": True},
-           "thinking": {"type": "disabled"}, "max_tokens": 1200, "temperature": 0.4,
-           "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user_msg}]}
-    answer, usage = [], {}
-    try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(120, connect=15)) as http:
-            async with http.stream("POST", f"{DEEPSEEK}/chat/completions", json=req,
-                                   headers={"Authorization": f"Bearer {_key()}"}) as r:
-                if r.status_code != 200:
-                    yield _sse({"type": "error", "message": f"AI unavailable ({r.status_code})"})
-                    return
-                async for line in r.aiter_lines():
-                    if not line.startswith("data: ") or line == "data: [DONE]":
-                        continue
-                    chunk = json.loads(line[6:])
-                    if chunk.get("usage"):
-                        usage = chunk["usage"]
-                    for ch in chunk.get("choices") or []:
-                        piece = (ch.get("delta") or {}).get("content")
-                        if piece:
-                            answer.append(piece)
-                            yield _sse({"type": "delta", "text": piece})
-    except httpx.HTTPError:
-        yield _sse({"type": "error", "message": "AI connection failed"})
-        return
-
-    text = "".join(answer).strip()
-    hit = usage.get("prompt_cache_hit_tokens", 0)
-    miss = usage.get("prompt_cache_miss_tokens", usage.get("prompt_tokens", 0) - hit)
-    ph, pm, po = PEAK_PRICES[CHAT_MODEL]
-    cost = (1.0 if is_peak() else 0.5) * (hit * ph + miss * pm + usage.get("completion_tokens", 0) * po) / 1e6
-    db = supa()
-    try:
-        await _save_chat(db, user, body, text, usage, hit, miss, cost)
-    except Exception:  # noqa: BLE001 — the answer was delivered; don't break the stream over bookkeeping
-        import logging
-        logging.getLogger("ai").exception("could not save chat")
-    yield _sse({"type": "done", "text": text, "cost_usd": round(cost, 6)})
-
-
-async def _save_chat(db, user, body, text, usage, hit, miss, cost) -> None:
-    await db.insert("chat_messages", [
-        {"user_id": user.id, "book_id": body.book_id, "role": "user", "content": body.message,
-         "scene_n": body.scene_n, "quote": body.quote},
-        {"user_id": user.id, "book_id": body.book_id, "role": "assistant", "content": text,
-         "scene_n": body.scene_n, "meta": {"model": CHAT_MODEL, "usage": usage}},
-    ], returning=False)
-    await db.insert("usage_events", {
-        "user_id": user.id, "book_id": body.book_id, "kind": "chat", "model": CHAT_MODEL,
-        "input_tokens": hit + miss, "output_tokens": usage.get("completion_tokens", 0),
-        "cost_usd": round(cost, 6)}, returning=False)
-
-
-def _sse(obj: dict) -> bytes:
-    return f"data: {json.dumps(obj, ensure_ascii=False)}\n\n".encode()
-
-
-@router.post("/chat")
-async def chat(body: ChatIn, user: User = Depends(current_user)):
-    await _budget_ok(user)
-    para, book = await _paragraph(user, body)
-    return StreamingResponse(_stream(user, body, para, book), media_type="text/event-stream",
-                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+# /chat lives in agent.py
 
 
 # ------------------------------------------------------------------ images
@@ -249,25 +144,34 @@ async def generate_image(prompt: str, model: str = DEFAULT_IMAGE_MODEL) -> bytes
     return base64.b64decode(data["result"]["image"])
 
 
+async def make_image(user_id: str, *, explain: str | None = None, context: str | None = None,
+                     prompt: str | None = None, book_id: str | None = None, model: str | None = None) -> dict:
+    """Scene (if explaining a word) → FLUX → Storage → usage. Used by /images and by the agent's draw tool."""
+    import uuid
+    model = model or DEFAULT_IMAGE_MODEL
+    if model not in IMAGE_MODELS:
+        raise HTTPException(400, f"model must be one of {list(IMAGE_MODELS)}")
+    scene_cost, scene = 0.0, prompt
+    if explain:
+        scene, scene_cost = await scene_for(explain, context)
+    img = await generate_image(scene.strip().rstrip(".") + ". Friendly clean cartoon illustration, plain background.",
+                               model)
+    path = f"{user_id}/chat/{uuid.uuid4()}.jpg"
+    db = supa()
+    await db.upload("book-assets", path, img, "image/jpeg")
+    cost = round(IMAGE_MODELS[model][3] + scene_cost, 6)
+    await db.insert("usage_events", {"user_id": user_id, "book_id": book_id, "kind": "image", "model": model,
+                                     "units": 1, "cost_usd": cost}, returning=False)
+    return {"path": path, "bucket": "book-assets", "bytes": len(img), "model": model, "scene": scene,
+            "cost_usd": cost}
+
+
 @router.post("/images")
 async def images(body: ImageIn, user: User = Depends(current_user)):
-    import uuid
-    body.model = body.model or DEFAULT_IMAGE_MODEL
-    if body.model not in IMAGE_MODELS:
-        raise HTTPException(400, f"model must be one of {list(IMAGE_MODELS)}")
     if not (body.prompt or body.explain):
         raise HTTPException(400, "give either prompt or explain")
     await _budget_ok(user)
-    scene_cost = 0.0
-    scene = body.prompt
-    if body.explain:
-        scene, scene_cost = await scene_for(body.explain, body.context)
-    prompt = scene.strip().rstrip(".") + ". Friendly clean cartoon illustration, plain background."
-    img = await generate_image(prompt, body.model)
-    path = f"{user.id}/chat/{uuid.uuid4()}.jpg"
-    db = supa()
-    await db.upload("book-assets", path, img, "image/jpeg")
-    await db.insert("usage_events", {"user_id": user.id, "book_id": body.book_id, "kind": "image",
-                                     "model": body.model, "units": 1,
-                                     "cost_usd": round(IMAGE_MODELS[body.model][3] + scene_cost, 6)}, returning=False)
-    return {"path": path, "bucket": "book-assets", "bytes": len(img), "model": body.model, "scene": scene}
+    out = await make_image(user.id, explain=body.explain, context=body.context, prompt=body.prompt,
+                           book_id=body.book_id, model=body.model)
+    out.pop("cost_usd")
+    return out

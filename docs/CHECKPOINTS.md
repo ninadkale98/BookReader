@@ -4,6 +4,12 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-017 — Agent v1 live + worker autoscaling (2026-11-29)
+**Done:** `/chat` is now the agent (deepseek-flash, tools search_book / read_book / draw, ≤3 rounds, last 6 messages, no spoilers, pictures when helpful or asked, persona = reading companion "as easy as Instagram"); reply language enforced in code; live test 8/8 on Fly. Workers autoscale (idle stop after 60 s, API starts them per queued book; max 2). Skipped for now: novels-without-AI, Apple/Google login, spoken answers, Marathi STT tuning.
+**Next:** reading-screen redesign (continuous reading, "paragraphs in focus") → the app
+
+---
+
 ## cp-016 — Backend live on Fly.io with queue workers (2026-11-29)
 **Done:** fly.toml (app + worker process groups, sjc); secrets in Fly; https://bookreader-api.fly.dev; e2e 25/25 live; full 479-page novel 24.5 s / $0.018 on one worker. Fixed: table detection ran on every page (95% of extraction time; 16+ min on Fly) → only on pages with drawn lines (novel extract 32.5 s → 3.1 s, suite unchanged). Stale-job recovery proven in production.
 **Accounts:** Fly — codepraxis98@gmail.com · DeepSeek, Cloudflare — ninadkale98@gmail.com · Supabase project plwqobbulcucgfkcuadl (us-west-2)

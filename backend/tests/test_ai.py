@@ -1,4 +1,4 @@
-"""/transcribe and /chat with a fake Supabase and the REAL DeepSeek API (costs ~$0.001).
+"""/transcribe and /images with a fake Supabase and the REAL DeepSeek API (costs ~$0.001).
   .venv/bin/python tests/test_ai.py  (needs /tmp/asrtest/*.wav, made with `say`)"""
 import json, os, sys
 os.environ.update(SUPABASE_URL="http://fake", SUPABASE_SECRET_KEY="fake", WORKER_IN_PROCESS="0")
@@ -22,14 +22,7 @@ r = c.post("/transcribe", headers=A, files={"file": ("q.wav", open("/tmp/asrtest
 ok(r.status_code == 200 and "पैराग्राफ" in r.json()["text"], f"transcribe Hindi: {r.json()}")
 ok(c.post("/transcribe", headers=A, files={"file": ("q.m4a", b"\x00\x00\x00 ftypM4A ", "audio/m4a")}).status_code == 415, "m4a rejected (record WAV)")
 
-for q in ("What does rightful property mean here?", "इस पैराग्राफ में rightful property का मतलब क्या है?", "Who wrote Hamlet?"):
-    r = c.post("/chat", headers=A, json={"message": q, "book_id": "b1", "scene_n": 3})
-    events = [json.loads(l[6:]) for l in r.text.splitlines() if l.startswith("data: ")]
-    done = events[-1]
-    ok(r.status_code == 200 and done["type"] == "done" and len(events) > 2, f"chat streamed {len(events)-1} pieces, ${done.get('cost_usd')}")
-    print("   Q:", q, "\n   A:", done.get("text"))
-ok(c.post("/chat", headers=A, json={"message": "hi", "book_id": "other", "scene_n": 1}).status_code == 404, "other user's book → 404")
-ok(len(db.tables["chat_messages"]) == 6, "chat saved (3 questions + 3 answers)")
+# /chat (agent) needs real Postgres features (ranges, ordering, full-text search): see tests/agent_live.py
 print("usage:", [(u["kind"], u["cost_usd"]) for u in db.tables["usage_events"]])
 print("AI TEST PASSED")
 
