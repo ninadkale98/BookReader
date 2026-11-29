@@ -177,6 +177,8 @@ flowchart LR
 | D7 | Book parsing approach | **Option F3: extract text layer with code + DeepSeek (deepseek-flash) labels blocks.** Detailed design in `docs/INGESTION.md`. | Cheap (~$0.15–0.30 per novel), no GPU, high quality; LLM labels, code keeps exact text and image positions. |
 | D8 | What to build first | **The ingestion pipeline, as a standalone tool (PDF → book JSON), before the app.** | Once every book is in one known JSON shape, the reader and the AI agent are much easier. |
 | D9 | Paid service | **The app will be a paid service.** | Per-book and per-question AI costs are covered by the subscription. |
+| D10 | Output goal | **A clean digital edition: only the book's content.** No running headers, footers, page numbers, footnote markers or page-break artefacts; paragraphs flow across pages. | Reading digitally doesn't need print-layout leftovers. |
+| D11 | Scanned / broken PDFs | **Not supported in iteration 1.** Detect them and tell the user clearly ("This PDF is a scan / can't be read"), no charge. | Keeps the pipeline text-only and cheap. |
 
 ### What the decisions changed vs the artifact
 - Screen 6/7 gone → the "pronunciation dictionary" work disappears entirely (unless word pronunciation comes back another way — see open Q).

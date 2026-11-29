@@ -4,6 +4,17 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-005 — Clean digital edition; no scans (2026-11-28)
+**Phase:** 2
+**Done:**
+- D10: output is a clean digital edition (no headers/footers/page numbers/footnote markers)
+- D11: scanned and broken PDFs not supported in iteration 1 — detected and rejected before any AI cost
+- INGESTION.md: table of PDF text-layer problems and how each is fixed
+
+**Next:** remaining INGESTION.md questions (book types, images as scenes, no-retype, dedupe, PDF library licence); collect test PDFs
+
+---
+
 ## cp-004 — Ingestion pipeline design draft (2026-11-28)
 **Phase:** 2
 **Done:**

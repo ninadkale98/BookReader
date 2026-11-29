@@ -2,7 +2,7 @@
 
 Status: **design draft (brainstorm), not built.** Chosen direction: whiteboard option F3 (text layer + cheap LLM labeler, DeepSeek).
 
-Goal: upload a PDF once → get a clean, ordered, chapter-structured list of paragraphs ("scenes"), plus images, summaries and search data, in **one JSON format** that the reader and the AI agent both build on.
+Goal (D10): a **clean digital edition** — only the book's content, no print-layout leftovers. Upload a PDF once → get a clean, ordered, chapter-structured list of paragraphs ("scenes"), plus images, summaries and search data, in **one JSON format** that the reader and the AI agent both build on.
 
 ---
 
@@ -29,7 +29,7 @@ We don't ask the AI *where* an image is. The PDF stores each embedded image with
 - **Vector drawings (charts/diagrams drawn with lines):** not stored as an image. Code finds clusters of drawing commands and renders that region of the page to PNG at high resolution. ✅ doable.
 - **Decorative junk** (tiny logos, ornaments, page borders, full-page backgrounds): filtered by size/repetition rules; LLM can label `decoration`.
 - The LLM's role for images is only: which caption belongs to which figure, and where the figure sits in reading order. It gets the image boxes as blocks with IDs too.
-- **Scanned PDFs (no text layer):** the hard case — positions must come from OCR. Phase 2 (see §8).
+- **Scanned PDFs (no text layer):** not supported in iteration 1 (D11) — detected and rejected in stage 1.
 
 ---
 
@@ -53,13 +53,31 @@ flowchart TB
 - App uploads the PDF to object storage (signed upload URL from our backend).
 - `book_id = sha256(file)` → same file uploaded twice = processed once (saves money; instant second import).
 
-### Stage 1 — Inspect (code, seconds)
+### Stage 1 — Inspect (code, seconds) — also the gatekeeper
 - Page count, page sizes, does each page have a text layer?
 - **Built-in table of contents (PDF outline)** — when present this is ground truth for chapters (Velocity already used this trick).
 - Metadata title/author (often wrong → LLM confirms from title page in stage 3).
 - Render page 1 → cover image.
+- **Reject (D11), before any AI cost:**
+  - *Scan:* most pages have no text layer (or text covers a tiny part of a page that is one big image).
+  - *Broken text:* extracted text isn't real language — low share of dictionary words, many unknown/private-use characters, `(cid:123)` codes.
+  - Mixed books (a few scanned pages, e.g. a scanned map): accept; those pages become images.
 
 ### Stage 2 — Extract (code, CPU, seconds per book)
+
+**Ways a PDF's text layer can be "wrong" (it happens), and who fixes it:**
+| Problem | Example | Fixed by |
+|---|---|---|
+| Stored out of order | PDF draws column 2 before column 1, or footer first | Reorder by position (code) + LLM reading order |
+| Missing spaces | `ItisatruthuniversallyAcknowledged` — PDFs place letters, spaces are often implied by gaps | Library infers spaces from letter gaps; validator flags long non-words |
+| Ligatures / special chars | `ﬁ`, `ﬂ`, soft hyphens, odd space characters | Unicode normalisation (code) |
+| Words split at line/page end | `neigh-` / `bourhood` | De-hyphenation with word list (code) |
+| Footnote markers glued to words | `wife.1`, `wife¹` | Small raised font detected (code) + LLM label |
+| Drop caps / small caps | `I` big on its own + `T IS A TRUTH` | Merge by position/font (code) + LLM |
+| Duplicated text | Fake bold printed twice slightly offset | Remove overlapping duplicates (code) |
+| Hidden / off-page text | Watermarks, invisible text | Drop by visibility/position (code) |
+| Wrong character mapping | Copy gives gibberish | Detected in stage 1 → rejected (D11) |
+
 Per page, a list of **blocks**, each with:
 `id, page, bbox, text, font size, bold/italic, font name, line count, first/last line text`
 plus **image blocks** `{id, page, bbox, kind: image|drawing, width, height}`.
@@ -228,7 +246,7 @@ Because every book ends up in the same shape, the iteration-2 teacher agent gets
 ---
 
 ## 8. Phase 2 and later
-- **Scanned PDFs:** no text layer → page images → OCR with positions. Options: DeepSeek's file-parsing/OCR service ($0.225 per 1,000 pages — need to check whether it returns boxes), deepseek-flash vision, or Apple Vision on the device. Then the same stages 3–7.
+- **Scanned PDFs (out of iteration 1 per D11):** no text layer → page images → OCR with positions. Options: DeepSeek's file-parsing/OCR service ($0.225 per 1,000 pages — need to check whether it returns boxes), deepseek-flash vision, or Apple Vision on the device. Then the same stages 3–7.
 - Tables and equations as proper content (iteration 1: show as image).
 - EPUB import (much easier — already structured text; skip stages 2–3).
 - Non-English books.
@@ -240,6 +258,6 @@ Because every book ends up in the same shape, the iteration-2 teacher agent gets
 2. **Images in the reader:** should a figure be its own scene (swipe to it), as proposed?
 3. **No retyping:** agree the LLM only labels, and text stays exactly as in the PDF?
 4. **Duplicate books across users:** if two users upload the same file, reuse the processed result? (Saves cost; but check copyright/terms since it's a paid service.)
-5. **Scanned PDFs** in iteration 1 or later?
+5. ~~Scanned PDFs~~ → D11: not in iteration 1.
 6. **Python backend** OK? And which PDF library licence route (permissive vs PyMuPDF commercial)?
 7. **Spoiler-free agent:** should summaries/"story so far" be generated per chapter for that?
