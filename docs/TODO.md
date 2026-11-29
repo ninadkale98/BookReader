@@ -11,9 +11,16 @@
 - [ ] LLM labels vary slightly between runs (±1–2 scenes) — consider voting or caching.
 
 ## Backend
-- [ ] Run `backend/tests/e2e.py` against real Supabase (local Docker pulls were stuck; or on the hosted project once keys arrive).
+- [x] e2e against hosted Supabase (2026-11-28): 25/25 checks + live transcribe/chat/images saved to real DB/storage.
+- [ ] Supabase project is in **us-west-2 (Oregon)**, not Mumbai — ~250 ms extra per request from India. Decide: keep, or recreate in ap-south-1 while it's still empty.
 - [ ] Offline cache of books on device (app side).
 - [ ] Hosting choice (Fly.io / Railway / Render / Cloud Run) once Supabase project exists.
+
+## Sign-in
+- [ ] **Sign in with Apple + Google** via Supabase Auth (backend needs no change — it accepts any Supabase user token).
+  - Apple: Apple Developer → Sign in with Apple capability + Services ID/key → Supabase → Authentication → Providers → Apple. App: AuthenticationServices → `supabase.auth.signInWithIdToken(provider: .apple, idToken, nonce)`.
+  - Google: Google Cloud OAuth client IDs (iOS + web) → Supabase → Providers → Google. App: GoogleSignIn SDK → `signInWithIdToken(provider: .google, …)`.
+  - App Store rule: offering Google sign-in requires also offering Sign in with Apple.
 
 ## AI agent
 - [ ] **Design the full agent architecture** (discuss together): tools (read nearby paragraphs, search book without spoilers, outline, past chats), memory/summaries, when to use images, model choice. Current version is deliberately simple: paragraph in focus + message → answer.

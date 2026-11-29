@@ -18,7 +18,10 @@ class FakeDB:
 
     async def select(self, t, params): return [r for r in self.tables[t] if self._match(r, params)]
     async def insert(self, t, rows, returning=True, chunk=500):
-        rows = rows if isinstance(rows, list) else [rows]; self.tables[t] += [dict(r) for r in rows]; return rows
+        rows = rows if isinstance(rows, list) else [rows]
+        keys = list(dict.fromkeys(k for r in rows for k in r))   # same normalisation as app/supa.py
+        rows = [{k: r.get(k) for k in keys} for r in rows]
+        self.tables[t] += [dict(r) for r in rows]; return rows
     async def update(self, t, match, values):
         out = [r for r in self.tables[t] if self._match(r, match)]
         for r in out: r.update(values)

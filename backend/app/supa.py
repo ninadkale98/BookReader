@@ -48,6 +48,8 @@ class Supabase:
     async def insert(self, table: str, rows: list[dict] | dict, *, returning: bool = True,
                      chunk: int = 500) -> list[dict]:
         rows = rows if isinstance(rows, list) else [rows]
+        keys = list(dict.fromkeys(k for r in rows for k in r))      # PostgREST: every row must have the same keys
+        rows = [{k: r.get(k) for k in keys} for r in rows]
         out: list[dict] = []
         for i in range(0, len(rows), chunk):
             r = await self._req("POST", f"/rest/v1/{table}", content=json.dumps(rows[i:i + chunk]),

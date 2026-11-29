@@ -4,6 +4,13 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-015 — Live on hosted Supabase (2026-11-28)
+**Done:** migration applied to the hosted project (9 tables, RLS on all, private buckets); explicit table privileges; backend run locally against it: e2e 25/25 (upload → process → RLS isolation → scan rejection → delete) + live /transcribe, /chat, /images saved to real tables/storage. Fixed: PostgREST batch inserts need identical keys (chat save crashed the stream). Cloudflare Workers Paid active.
+**Keys:** backend/.env (git-ignored) — Supabase URL, secret, publishable, DB URL
+**Next:** Apple/Google sign-in, Supabase region decision, hosting the backend, the reading app
+
+---
+
 ## cp-014 — Images via Cloudflare Workers AI (2026-11-28)
 **Done:** Cloudflare token verified; `POST /images` (FLUX.2 klein-4b 512px default, FLUX.1 schnell option) stores images under the user's folder and logs cost. Sample images looked good for scenes and word meanings. DeepSeek ASR chosen for STT; TTS skipped for now.
 **Keys:** CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN in git-ignored .env

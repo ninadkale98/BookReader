@@ -141,6 +141,15 @@ async def _stream(user: User, body: ChatIn, para: str | None, book: dict | None)
     ph, pm, po = PEAK_PRICES[CHAT_MODEL]
     cost = (1.0 if is_peak() else 0.5) * (hit * ph + miss * pm + usage.get("completion_tokens", 0) * po) / 1e6
     db = supa()
+    try:
+        await _save_chat(db, user, body, text, usage, hit, miss, cost)
+    except Exception:  # noqa: BLE001 — the answer was delivered; don't break the stream over bookkeeping
+        import logging
+        logging.getLogger("ai").exception("could not save chat")
+    yield _sse({"type": "done", "text": text, "cost_usd": round(cost, 6)})
+
+
+async def _save_chat(db, user, body, text, usage, hit, miss, cost) -> None:
     await db.insert("chat_messages", [
         {"user_id": user.id, "book_id": body.book_id, "role": "user", "content": body.message,
          "scene_n": body.scene_n, "quote": body.quote},
@@ -151,7 +160,6 @@ async def _stream(user: User, body: ChatIn, para: str | None, book: dict | None)
         "user_id": user.id, "book_id": body.book_id, "kind": "chat", "model": CHAT_MODEL,
         "input_tokens": hit + miss, "output_tokens": usage.get("completion_tokens", 0),
         "cost_usd": round(cost, 6)}, returning=False)
-    yield _sse({"type": "done", "text": text, "cost_usd": round(cost, 6)})
 
 
 def _sse(obj: dict) -> bytes:
