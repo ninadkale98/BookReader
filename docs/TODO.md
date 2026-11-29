@@ -18,9 +18,9 @@
 ## AI agent
 - [ ] **Design the full agent architecture** (discuss together): tools (read nearby paragraphs, search book without spoilers, outline, past chats), memory/summaries, when to use images, model choice. Current version is deliberately simple: paragraph in focus + message → answer.
 - [ ] Images: FLUX.2 [klein] (or FLUX.1 schnell) on Cloudflare Workers AI — needs Cloudflare account ID + API token.
-- [ ] Marathi speech-to-text: not in DeepSeek ASR's official list; synthetic test mostly right (~5 misspelt words). Test real Marathi + Hinglish clips; fallback candidates: Sarvam AI (Indian languages), ElevenLabs Scribe, Whisper.
+- [ ] Marathi speech-to-text (DeepSeek ASR chosen 2026-11-28): not in its official list; synthetic test mostly right (~5 misspelt words). Test real Marathi + Hinglish clips; fallback candidates: Sarvam AI (Indian languages), ElevenLabs Scribe, Whisper.
 - [ ] Hinglish transcripts come back fully in Devanagari (English words transliterated) — decide if OK.
-- [ ] Spoken answers (TTS): choose provider (see chat notes) — Apple voices have Hindi but no Marathi.
+- [ ] Spoken answers (TTS): skipped for now (2026-11-28). Options noted: Apple (free, Hindi, no Marathi), Gemini Flash-Lite TTS, Sarvam, ElevenLabs.
 
 ## App
 - [ ] Read scenes in pages (PostgREST returns at most ~1000 rows per request; a novel has ~2,100 paragraphs).
