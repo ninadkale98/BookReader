@@ -3,6 +3,8 @@
 POST /transcribe  audio (16-bit PCM WAV or Ogg Opus, ≤120 s, ≤8 MB) → {text, duration_ms}   [DeepSeek ASR]
 POST /chat        {message, book_id?, scene_n?, paragraph?} → streamed answer (Server-Sent Events)
                   The model sees only the paragraph in focus + the user's message.
+POST /images      {prompt, book_id?} → small illustration (Cloudflare Workers AI, FLUX.2 [klein] 4B, 512×512),
+                  stored in Storage book-assets/{user}/chat/…; the app signs the path to show it.
 """
 from __future__ import annotations
 
@@ -160,3 +162,55 @@ async def chat(body: ChatIn, user: User = Depends(current_user)):
     para, book = await _paragraph(user, body)
     return StreamingResponse(_stream(user, body, para, book), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+# ------------------------------------------------------------------ images
+CF_BASE = "https://api.cloudflare.com/client/v4/accounts/{acct}/ai/run/@cf/black-forest-labs/"
+IMAGE_MODELS = {
+    # model: (form style, price per image in USD at the size used) — Workers AI pricing 2026-11-28
+    "flux-2-klein-4b": ("multipart", 0.000287),     # 512×512 = 1 output tile, ~8 s
+    "flux-1-schnell": ("json", 0.00063),            # fixed 1024×1024, 4 steps, ~2 s
+}
+
+
+class ImageIn(BaseModel):
+    prompt: str = Field(min_length=3, max_length=1500)
+    book_id: str | None = None
+    model: str = "flux-2-klein-4b"
+
+
+async def generate_image(prompt: str, model: str = "flux-2-klein-4b") -> bytes:
+    import base64
+    acct, token = os.environ.get("CLOUDFLARE_ACCOUNT_ID"), os.environ.get("CLOUDFLARE_API_TOKEN")
+    if not (acct and token):
+        raise HTTPException(503, "image generation is not configured")
+    style, _ = IMAGE_MODELS[model]
+    url = CF_BASE.format(acct=acct) + model
+    headers = {"Authorization": f"Bearer {token}"}
+    async with httpx.AsyncClient(timeout=60) as http:
+        if style == "multipart":
+            r = await http.post(url, headers=headers, files={"prompt": (None, prompt), "width": (None, "512"),
+                                                               "height": (None, "512")})
+        else:
+            r = await http.post(url, headers=headers, json={"prompt": prompt, "steps": 4})
+    data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+    if r.status_code != 200 or not data.get("success"):
+        raise HTTPException(502, f"image generation failed ({r.status_code}): {str(data.get('errors'))[:200]}")
+    return base64.b64decode(data["result"]["image"])
+
+
+@router.post("/images")
+async def images(body: ImageIn, user: User = Depends(current_user)):
+    import uuid
+    if body.model not in IMAGE_MODELS:
+        raise HTTPException(400, f"model must be one of {list(IMAGE_MODELS)}")
+    await _budget_ok(user)
+    prompt = body.prompt.strip() + ". Simple, clear illustration for a reader, no text or letters in the image."
+    img = await generate_image(prompt, body.model)
+    path = f"{user.id}/chat/{uuid.uuid4()}.jpg"
+    db = supa()
+    await db.upload("book-assets", path, img, "image/jpeg")
+    await db.insert("usage_events", {"user_id": user.id, "book_id": body.book_id, "kind": "image",
+                                     "model": body.model, "units": 1,
+                                     "cost_usd": IMAGE_MODELS[body.model][1]}, returning=False)
+    return {"path": path, "bucket": "book-assets", "bytes": len(img), "model": body.model}

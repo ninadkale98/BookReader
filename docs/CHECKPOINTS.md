@@ -4,6 +4,13 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-014 — Images via Cloudflare Workers AI (2026-11-28)
+**Done:** Cloudflare token verified; `POST /images` (FLUX.2 klein-4b 512px default, FLUX.1 schnell option) stores images under the user's folder and logs cost. Sample images looked good for scenes and word meanings. DeepSeek ASR chosen for STT; TTS skipped for now.
+**Keys:** CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN in git-ignored .env
+**Next:** Supabase keys → e2e; agent design; reading app
+
+---
+
 ## cp-013 — Simple AI: /transcribe + /chat (2026-11-28)
 **Done:** DeepSeek ASR endpoint (WAV/Ogg, auto language, usage logged); /chat streams answers (SSE) from deepseek-flash with the paragraph in focus read from the user's own book; chat + cost saved. Tests with real DeepSeek: Hindi transcript perfect; English/Hindi/Hinglish/general answers ≈ $0.0001–0.0002 each.
 **Next:** agent architecture (TODO), images (Cloudflare key), TTS choice, Supabase e2e (keys)

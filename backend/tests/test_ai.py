@@ -8,6 +8,8 @@ import app.main as m, app.auth as a, app.ai as ai  # noqa: E402
 from tests.fakes import DB  # noqa: E402
 
 db = DB(); m.supa = a.supa = ai.supa = lambda: db
+async def _up(b, p, data, ct): db.files[f"{b}/{p}"] = data
+db.upload = _up
 db.tables["books"].append({"id": "b1", "user_id": "user-a", "title": "Pride and Prejudice", "author": "Jane Austen"})
 db.tables["scenes"].append({"book_id": "b1", "n": "3", "kind": "para", "caption": None, "text":
     "However little known the feelings or views of such a man may be on his first entering a neighbourhood, this "
@@ -30,3 +32,13 @@ ok(c.post("/chat", headers=A, json={"message": "hi", "book_id": "other", "scene_
 ok(len(db.tables["chat_messages"]) == 6, "chat saved (3 questions + 3 answers)")
 print("usage:", [(u["kind"], u["cost_usd"]) for u in db.tables["usage_events"]])
 print("AI TEST PASSED")
+
+
+def test_images():
+    r = c.post("/images", headers=A, json={"prompt": "the meaning of the word 'gossip': two village women whispering over a fence", "book_id": "b1"})
+    ok(r.status_code == 200 and r.json()["path"].startswith("user-a/chat/") and r.json()["bytes"] > 10000, f"image generated: {r.json()}")
+    ok(c.post("/images", headers=A, json={"prompt": "x y z", "model": "dall-e"}).status_code == 400, "unknown model rejected")
+    print("IMAGES TEST PASSED")
+
+
+test_images()
