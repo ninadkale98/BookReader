@@ -9,3 +9,11 @@ build/
 *.dSYM
 .swiftpm/
 .build/
+
+# secrets
+.env
+# local test data and outputs
+testdata/pdfs/
+out/
+.venv/
+__pycache__/

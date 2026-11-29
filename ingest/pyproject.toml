@@ -1,0 +1,17 @@
+[project]
+name = "bookreader-ingest"
+version = "0.1.0"
+description = "PDF -> clean digital edition (book JSON)"
+requires-python = ">=3.13"
+dependencies = ["pymupdf", "httpx", "python-dotenv"]
+
+[project.scripts]
+ingest = "ingest.cli:main"
+score = "ingest.score:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["ingest"]

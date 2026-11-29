@@ -1,0 +1,129 @@
+"""Stage 3 — label blocks with DeepSeek. The model never retypes text: it returns labels for block IDs."""
+from __future__ import annotations
+
+import asyncio
+
+from .extract import Page
+from .llm import DeepSeek
+
+LABELS = {
+    "para": "body paragraph of the main text",
+    "heading": "chapter/section/sub-section heading (give level: 1 = chapter / top section, 2, 3)",
+    "title": "the book/paper title on a title page",
+    "byline": "author names, affiliations, emails, publisher info on title pages",
+    "front_matter": "copyright page, dedication, epigraph, title-page images",
+    "boilerplate": "publisher ads and promotions that are not part of the book: 'thank you for purchasing', newsletter sign-up, store links, 'also by this publisher' lists",
+    "toc": "the printed table-of-contents page, INCLUDING its 'Contents' title and every entry",
+    "header": "running header at the top of pages (book/chapter title, page number line)",
+    "footer": "running footer at the bottom of pages",
+    "page_number": "a lone page number",
+    "footnote": "footnote / endnote text (usually small font at page bottom)",
+    "caption": "caption of a figure or table (e.g. 'Figure 1: ...', 'Table 2: ...')",
+    "figure": "a figure region (image or diagram) — the [FIGURE] blocks",
+    "figure_text": "text that is part of a figure/diagram (labels inside the drawing)",
+    "table": "text that is part of a table (cells, table rows)",
+    "equation": "a displayed mathematical equation",
+    "list_item": "one item of a bulleted/numbered list",
+    "quote": "block quotation set apart from the body text",
+    "reference": "one bibliography / references entry",
+    "decoration": "ornaments, stray marks, stamps, watermarks, margin notes like arXiv identifiers",
+}
+
+SYSTEM = """You label the blocks of a PDF book so it can be turned into a clean digital edition (only the book's content; no print-layout leftovers).
+
+You receive pages. Each block line looks like:
+  <id> | <position> | <font size>pt [flags] | hints: ... | "<text>"
+Positions: x0-x1 and y0-y1 in points; page size is given per page. [FIGURE] blocks are image/diagram regions (no text).
+Hints are computed by code and may be wrong; use your judgement.
+
+Labels:
+""" + "\n".join(f"- {k}: {v}" for k, v in LABELS.items()) + """
+
+For every block of the pages to label, output one entry. Output entries in true READING ORDER of the book (multi-column pages: finish the left column before the right; a figure goes where it belongs in the reading flow, usually next to its caption).
+Fields:
+- "id": block id (required; every block exactly once)
+- "label": one of the labels above (required)
+- "level": 1, 2 or 3 — only for "heading"
+- "cont": true when this block CONTINUES the previous content block of the same kind (a paragraph broken by a column break, page break, figure or footnote; a sentence that carries on). Look at the previous page's last content block given as CONTEXT. Otherwise omit.
+- "of": for "caption", "figure_text" and "table": the id of the figure (or of the first table block) it belongs to, if any.
+Do NOT output or change any text.
+
+Respond with json only, exactly this shape:
+{"blocks": [{"id": "p12_b1", "label": "header"}, {"id": "p12_b2", "label": "para", "cont": true}, {"id": "p12_b3", "label": "heading", "level": 1}, {"id": "p12_f1", "label": "figure"}, {"id": "p12_b4", "label": "caption", "of": "p12_f1"}], "book": {"title": "...", "author": "..."}}
+Include "book" only if asked."""
+
+
+def _fmt_block(b) -> str:
+    x0, y0, x1, y1 = (round(v) for v in b.bbox)
+    if b.kind == "figure":
+        return f"{b.id} | x{x0}-{x1} y{y0}-{y1} | [FIGURE]"
+    flags = "".join(f for f, on in ((" bold", b.bold), (" italic", b.italic)) if on)
+    hints = f" | hints: {', '.join(b.hints)}" if b.hints else ""
+    text = b.text if len(b.text) <= 1200 else b.text[:600] + " … " + b.text[-500:]
+    text = text.replace('"', "'")
+    return f'{b.id} | x{x0}-{x1} y{y0}-{y1} | {b.size}pt{flags}{hints} | "{text}"'
+
+
+def build_prompt(pages: list[Page], context_page: Page | None, ask_book: bool, toc: list) -> str:
+    out = []
+    if toc:
+        out.append("PDF OUTLINE (built-in table of contents, ground truth for headings): " +
+                   "; ".join(f"L{l} '{t}' p{p}" for l, t, p in toc[:120]))
+    if context_page:
+        tail = [b for b in context_page.blocks if b.kind == "text"][-3:]
+        if tail:
+            out.append(f"CONTEXT — end of previous page {context_page.number} (already labeled, do not output):")
+            out += [_fmt_block(b) for b in tail]
+    for p in pages:
+        out.append(f"\nPAGE {p.number} (width {round(p.width)}, height {round(p.height)}, body font {getattr(p, 'body_size', '?')}pt)")
+        out += [_fmt_block(b) for b in sorted(p.blocks, key=lambda b: (b.bbox[1], b.bbox[0]))]
+    ids = [b.id for p in pages for b in p.blocks]
+    out.append(f"\nLabel all {len(ids)} blocks of pages {pages[0].number}-{pages[-1].number}.")
+    if ask_book:
+        out.append('Also include "book": {"title", "author"} from the title page / first pages.')
+    return "\n".join(out)
+
+
+def check_batch(result: dict, pages: list[Page]) -> list[str]:
+    want = {b.id for p in pages for b in p.blocks}
+    got = [e.get("id") for e in result.get("blocks", [])]
+    problems = []
+    missing = want - set(got)
+    extra = set(got) - want
+    dup = {i for i in got if got.count(i) > 1}
+    bad = [e for e in result.get("blocks", []) if e.get("label") not in LABELS]
+    if missing:
+        problems.append(f"missing ids: {sorted(missing)[:10]}")
+    if extra:
+        problems.append(f"unknown ids: {sorted(extra)[:10]}")
+    if dup:
+        problems.append(f"duplicate ids: {sorted(dup)[:10]}")
+    if bad:
+        problems.append(f"bad labels: {[e.get('label') for e in bad][:10]}")
+    return problems
+
+
+async def label_batch(llm: DeepSeek, pages: list[Page], context_page: Page | None, *, ask_book: bool,
+                      toc: list, thinking: bool, step: str = "label") -> dict:
+    prompt = build_prompt(pages, context_page, ask_book, toc)
+    result, problems = {}, ["not run"]
+    for _ in range(2):
+        result = await llm.json_chat(SYSTEM, prompt, thinking=thinking, step=step)
+        problems = check_batch(result, pages)
+        if not problems:
+            break
+        prompt += f"\n\nYour previous answer had problems: {problems}. Label every block id exactly once."
+    result["_problems"] = problems
+    result["_pages"] = [p.number for p in pages]
+    result["_thinking"] = thinking
+    return result
+
+
+async def label_book(llm: DeepSeek, pages: list[Page], toc: list, *, batch_size: int = 8,
+                     thinking: bool = False) -> list[dict]:
+    batches = [pages[i:i + batch_size] for i in range(0, len(pages), batch_size)]
+    tasks = []
+    for i, batch in enumerate(batches):
+        ctx = pages[batch[0].number - 2] if batch[0].number > 1 else None
+        tasks.append(label_batch(llm, batch, ctx, ask_book=(i == 0), toc=toc, thinking=thinking))
+    return await asyncio.gather(*tasks)

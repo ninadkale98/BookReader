@@ -1,6 +1,6 @@
 # Book Ingestion — PDF → paragraphs JSON
 
-Status: **design draft (brainstorm), not built.** Chosen direction: whiteboard option F3 (text layer + cheap LLM labeler, DeepSeek).
+Status: **prototype v0.1 built in `ingest/` (see checkpoint cp-007 for results).** Chosen direction: whiteboard option F3 (text layer + cheap LLM labeler, DeepSeek).
 
 Goal (D10): a **clean digital edition** — only the book's content, no print-layout leftovers. Upload a PDF once → get a clean, ordered, chapter-structured list of paragraphs ("scenes"), plus images, summaries and search data, in **one JSON format** that the reader and the AI agent both build on.
 

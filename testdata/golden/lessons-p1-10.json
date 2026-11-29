@@ -1,0 +1,25 @@
+{
+  "pdf": "lessons-of-history-cpc.pdf",
+  "pages": "1-10",
+  "note": "Hand-checked against page images 2026-11-28. Page 2 (publisher ad) and page 4 (contents) must produce nothing. Last paragraph is cut at the page-10 boundary because page 11 is not processed.",
+  "scenes": [
+    {"kind": "figure", "page": 3, "note": "title page stored as an image"},
+    {"kind": "heading", "level": 1, "start": "Preface", "end": "Preface"},
+    {"kind": "para", "start": "This postlude needs little preface.", "end": "not a personal revelation."},
+    {"kind": "para", "start": "Here, as so often in the past,", "end": "our daughter Ethel."},
+    {"kind": "byline", "start": "WILL AND ARIEL DURANT", "end": "WILL AND ARIEL DURANT"},
+    {"kind": "heading", "level": 1, "start": "I. Hesitations", "end": "I. Hesitations"},
+    {"kind": "para", "start": "As his studies come to a close", "end": "on a larger stage and scale?"},
+    {"kind": "para", "start": "At times we feel so,", "end": "Prussian ways (1762)."},
+    {"kind": "para", "start": "Obviously historiography cannot be a science.", "end": "one another’s delusions."},
+    {"kind": "para", "start": "Since man is a moment in astronomic time,", "end": "conclusions. We proceed."},
+    {"kind": "heading", "level": 1, "start": "II. History and the Earth", "end": "II. History and the Earth"},
+    {"kind": "para", "start": "Let us define history,", "end": "the universe knows nothing.”"},
+    {"kind": "para", "start": "History is subject to geology.", "end": "on the waves to Christ."},
+    {"kind": "para", "start": "Climate no longer controls us", "end": "become fossils in its soil."},
+    {"kind": "para", "start": "Geography is the matrix of history,", "end": "oases in the desert."},
+    {"kind": "para", "start": "When the Greeks grew too numerous", "end": "decline of the West?"},
+    {"kind": "para", "start": "The development of the airplane", "end": "Countries like England and"}
+  ],
+  "must_not_contain": ["Thank you for purchasing", "CLICK HERE", "Contents"]
+}

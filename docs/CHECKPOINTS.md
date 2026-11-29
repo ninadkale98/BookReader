@@ -4,6 +4,25 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-007 — Ingest prototype v0.1 working on 10-page slices (2026-11-28)
+**Phase:** 3 (ingestion build)
+**Done:**
+- `ingest/` Python tool (uv, Python 3.13, PyMuPDF, deepseek-flash JSON mode, thinking off + thinking-on repair pass)
+- Gatekeeper rejects the scanned Durant copy (hidden OCR layer) at stage 1, no AI cost
+- Golden test `testdata/golden/lessons-p1-10.json` + `score` tool
+- Results (10 pages each, off-peak prices):
+  - Lessons of History (digital e-book): 17/17 scenes exact (headings, paragraphs, page-break joins); ad page + contents dropped. $0.0012 → ~$0.00012/page
+  - Attention Is All You Need: 111 scenes; 2-column order, cross-page joins, 5 equations, 4 tables, 2 figures cropped as images; footnotes separated. $0.0053 incl. repair → ~$0.0005/page
+- Bugs found and fixed via review: figure text leaking into paragraphs, split figure panels, image blocks with text labels, ad page kept, "Contents" as chapter, stray space after removed footnote marks
+
+**Not in git:** test PDFs (`testdata/pdfs/`), outputs (`out/`), `.env` (DeepSeek key)
+
+**Next:**
+- Golden file for the paper; more test books (novel with dialogue, book with photos, footnote-heavy)
+- Decide: full-book run, then reading UI redesign (D16)
+
+---
+
 ## cp-006 — Ingestion questions answered; reading UI to be revisited (2026-11-28)
 **Phase:** 2
 **Done:** D12–D16 recorded; D9 changed from "paid service" to "internal use only for now"
