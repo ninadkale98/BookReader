@@ -118,9 +118,12 @@ async def run_once(db: Supabase) -> bool:
     return True
 
 
-async def loop(stop: threading.Event | None = None) -> None:
+async def loop(stop: threading.Event | None = None, idle_exit: float = 0) -> None:
+    """idle_exit > 0: stop after that many seconds with an empty queue (Fly then stops the machine;
+    the API's autoscaler starts it again when books are queued)."""
     db = Supabase()                         # own client: this may run in its own thread / event loop
     log.info("worker %s started", WORKER_ID)
+    last_busy = time.time()
     try:
         while not (stop and stop.is_set()):
             try:
@@ -128,7 +131,12 @@ async def loop(stop: threading.Event | None = None) -> None:
             except Exception:               # noqa: BLE001 — e.g. Supabase briefly unreachable
                 log.exception("worker loop error")
                 busy = False
-            if not busy:
+            if busy:
+                last_busy = time.time()
+            else:
+                if idle_exit and time.time() - last_busy > idle_exit:
+                    log.info("queue empty for %.0fs — worker exiting (machine will stop)", idle_exit)
+                    return
                 await asyncio.sleep(POLL_SECONDS)
     finally:
         await db.close()
@@ -142,7 +150,8 @@ def start_in_thread() -> threading.Event:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
-    asyncio.run(loop())
+    logging.getLogger("httpx").setLevel(logging.WARNING)      # one line per HTTP call is too noisy
+    asyncio.run(loop(idle_exit=float(os.environ.get("WORKER_IDLE_EXIT_SECONDS", "0"))))
 
 
 if __name__ == "__main__":

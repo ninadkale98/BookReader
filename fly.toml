@@ -8,7 +8,8 @@ primary_region = "sjc"            # San Jose — closest Fly region to Supabase 
 
 # Two process groups from the same image:
 #   app    — the HTTP API (uploads, chat, voice, images); no book processing
-#   worker — claims books from the ingest_jobs queue; scale with:  fly scale count worker=N
+#   worker — claims books from the ingest_jobs queue. Autoscaled by the API (app/autoscale.py): workers stop
+#            after 60 s idle and are started when books are queued. Max workers: fly scale count worker=N
 [processes]
   app = "uvicorn app.main:app --host 0.0.0.0 --port 8000"
   worker = "bookreader-worker"
@@ -19,6 +20,8 @@ primary_region = "sjc"            # San Jose — closest Fly region to Supabase 
   MAX_PDF_MB = "50"
   IMAGE_MODEL = "flux-1-schnell"
   DEEPSEEK_BASE_URL = "https://api.deepseek.com"
+  WORKER_IDLE_EXIT_SECONDS = "60"   # workers switch off when the queue is empty; the API starts them again
+  AUTOSCALE_SECONDS = "30"
 
 [http_service]
   processes = ["app"]
@@ -49,3 +52,9 @@ primary_region = "sjc"            # San Jose — closest Fly region to Supabase 
   processes = ["worker"]
   size = "shared-cpu-1x"
   memory = "1gb"                  # a full novel peaks at ~450–500 MB
+
+# A worker that exits cleanly (idle) must stay stopped; restart only if it crashes.
+[[restart]]
+  policy = "on-failure"
+  retries = 3
+  processes = ["worker"]

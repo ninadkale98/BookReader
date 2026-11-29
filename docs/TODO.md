@@ -1,7 +1,7 @@
 # TODO
 
 ## Ingestion
-- [ ] **Novels without AI:** label plain prose pages with code rules only; send to DeepSeek only pages the rules are unsure about. Needs careful testing on the suite (target: novels ≈ free).
+- [ ] ~~Novels without AI~~ — skipped (2026-11-29). label plain prose pages with code rules only; send to DeepSeek only pages the rules are unsure about. Needs careful testing on the suite (target: novels ≈ free).
 - [ ] Two-column papers (BERT test 91/111): bold run-in paragraphs, inline formula regions, references across columns, tables without ruling lines.
 - [ ] NASA p20: body text and photo caption side by side merged into one line by PyMuPDF.
 - [ ] Word math: test a Word PDF with equations in running text (need sample); formula grids in table cells.
@@ -13,13 +13,13 @@
 ## Backend
 - [x] Hosted on Fly.io (account codepraxis98@gmail.com), app `bookreader-api`, region sjc: https://bookreader-api.fly.dev — e2e 25/25 live.
 - [x] Queue + scaling: process groups `app` (API, 512 MB) and `worker` (1 GB); scale with `fly scale count worker=N`. Full 479-page novel: 24.5 s on one worker.
-- [ ] Autoscale workers by queue length (small scheduled job checks `ingest_jobs` and runs `fly scale count`), when real users arrive.
+- [x] Autoscaling (2026-11-29): workers stop after 60 s idle (no cost); the API starts stopped workers when books are queued (Fly Machines API, app-scoped deploy token `FLY_API_TOKEN`, expires 2027-11-29). Max workers = `fly scale count worker=N` (now 2). Tested: 2 books → 2 workers started in 11 s → done in 18 s / 31 s.
 - [ ] Your Mac's IPv6 can't reach Fly (IPv4 fine) — not a server issue; note when testing.
 - [x] e2e against hosted Supabase (2026-11-28): 25/25 checks + live transcribe/chat/images saved to real DB/storage.
 - [x] Supabase region: **us-west-2 (Oregon)** — kept by choice (2026-11-28). Host the backend in a US-West region too, close to the database.
 - [ ] Offline cache of books on device (app side).
 
-## Sign-in (postponed by user 2026-11-28 — add later)
+## Sign-in — Apple/Google skipped for now (2026-11-29); add before other users
 - [ ] **Sign in with Apple + Google** via Supabase Auth (backend needs no change — it accepts any Supabase user token).
   - Apple: Apple Developer → Sign in with Apple capability + Services ID/key → Supabase → Authentication → Providers → Apple. App: AuthenticationServices → `supabase.auth.signInWithIdToken(provider: .apple, idToken, nonce)`.
   - Google: Google Cloud OAuth client IDs (iOS + web) → Supabase → Providers → Google. App: GoogleSignIn SDK → `signInWithIdToken(provider: .google, …)`.
@@ -31,9 +31,9 @@
 - [ ] **Better images later:** switch to FLUX.2 [klein] 9B (`IMAGE_MODEL=flux-2-klein-9b`, $0.015/image, handles multi-part/abstract scenes) for paid app users (Cloudflare Workers Paid is now active, so it's just `IMAGE_MODEL=flux-2-klein-9b` or per-request `model`).
 - [x] `/images` re-tested live after Cloudflare Workers Paid upgrade (2026-11-28): ~3.6–4.1 s incl. DeepSeek scene, ~$0.0007/image.
 - [ ] Let the agent decide when to draw an image (part of the agent design); for now the app calls /images explicitly.
-- [ ] Marathi speech-to-text (DeepSeek ASR chosen 2026-11-28): not in its official list; synthetic test mostly right (~5 misspelt words). Test real Marathi + Hinglish clips; fallback candidates: Sarvam AI (Indian languages), ElevenLabs Scribe, Whisper.
+- [ ] ~~Marathi speech-to-text quality~~ — skipped for now (2026-11-29). Notes: DeepSeek ASR chosen 2026-11-28; not in its official list; synthetic test mostly right (~5 misspelt words). Test real Marathi + Hinglish clips; fallback candidates: Sarvam AI (Indian languages), ElevenLabs Scribe, Whisper.
 - [ ] Hinglish transcripts come back fully in Devanagari (English words transliterated) — decide if OK.
-- [ ] Spoken answers (TTS): skipped for now (2026-11-28). Options noted: Apple (free, Hindi, no Marathi), Gemini Flash-Lite TTS, Sarvam, ElevenLabs.
+- [ ] ~~Spoken answers (TTS)~~ — skipped for now (2026-11-28/29). Options noted: Apple (free, Hindi, no Marathi), Gemini Flash-Lite TTS, Sarvam, ElevenLabs.
 
 ## App
 - [ ] Read scenes in pages (PostgREST returns at most ~1000 rows per request; a novel has ~2,100 paragraphs).

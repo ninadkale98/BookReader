@@ -28,7 +28,7 @@ from ingest.extract import inspect
 from .auth import User, current_user
 from .config import settings
 from .supa import SupabaseError, supa
-from . import worker
+from . import autoscale, worker
 
 log = logging.getLogger("api")
 
@@ -36,7 +36,10 @@ log = logging.getLogger("api")
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     stop = worker.start_in_thread() if settings().worker_in_process else None
+    scaler = asyncio.create_task(autoscale.loop()) if autoscale.enabled() else None
     yield
+    if scaler:
+        scaler.cancel()
     if stop:
         stop.set()
     await supa().close()
@@ -109,6 +112,7 @@ async def upload_book(file: UploadFile = File(...), pages: str | None = None,
         raise
     await db.insert("ingest_jobs", {"book_id": book_id, "options": {"pages": pages} if pages else {}},
                     returning=False)
+    autoscale.kick()
     return {"book": book, "duplicate": False}
 
 
@@ -132,6 +136,7 @@ async def retry_book(book_id: uuid.UUID, user: User = Depends(current_user)):
     await require_budget(user)
     await supa().update("books", {"id": f"eq.{book_id}"}, {"status": "queued", "status_reason": None})
     await supa().insert("ingest_jobs", {"book_id": str(book_id)}, returning=False)
+    autoscale.kick()
     return {"ok": True}
 
 
@@ -147,4 +152,5 @@ async def delete_book(book_id: uuid.UUID, user: User = Depends(current_user)):
 def run() -> None:
     import uvicorn
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)      # one line per HTTP call is too noisy
     uvicorn.run("app.main:app", host="0.0.0.0", port=8000)
