@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import os
 from typing import AsyncIterator
 
@@ -175,9 +176,40 @@ IMAGE_MODELS = {
 
 
 class ImageIn(BaseModel):
-    prompt: str = Field(min_length=3, max_length=1500)
+    prompt: str | None = Field(default=None, min_length=3, max_length=1500)   # ready-made scene description
+    explain: str | None = Field(default=None, min_length=1, max_length=200)   # OR a word/idea to illustrate
+    context: str | None = Field(default=None, max_length=3000)                # e.g. the paragraph it appears in
     book_id: str | None = None
     model: str = "flux-1-schnell"
+
+
+SCENE_SYSTEM = """You write prompts for a fast image model that illustrates word meanings for readers.
+Given a word or idea (and maybe the sentence it appears in), describe ONE clear, friendly cartoon scene that shows
+its meaning in the context. Rules: never write the word itself or any text/letters/signs in the scene (the image model
+would print them); show people with complete faces and natural poses; family-friendly and tasteful; simple
+background; 1–2 sentences, under 60 words, English. Respond in json: {"scene": "..."}"""
+
+
+async def scene_for(word: str, context: str | None) -> tuple[str, float]:
+    """DeepSeek turns 'constipated' into a picture description (≈$0.00005, ~1 s)."""
+    msg = f"Word or idea: {word}" + (f"\nIt appears in: {context}" if context else "")
+    req = {"model": CHAT_MODEL, "thinking": {"type": "disabled"}, "temperature": 0.5, "max_tokens": 200,
+           "response_format": {"type": "json_object"},
+           "messages": [{"role": "system", "content": SCENE_SYSTEM}, {"role": "user", "content": msg}]}
+    async with httpx.AsyncClient(timeout=60) as http:
+        r = await http.post(f"{DEEPSEEK}/chat/completions", json=req, headers={"Authorization": f"Bearer {_key()}"})
+    if r.status_code != 200:
+        raise HTTPException(502, "could not describe the image")
+    data = r.json()
+    u = data.get("usage", {})
+    ph, pm, po = PEAK_PRICES[CHAT_MODEL]
+    hit = u.get("prompt_cache_hit_tokens", 0)
+    cost = (1.0 if is_peak() else 0.5) * (hit * ph + (u.get("prompt_tokens", 0) - hit) * pm
+                                          + u.get("completion_tokens", 0) * po) / 1e6
+    scene = json.loads(data["choices"][0]["message"]["content"]).get("scene", "").strip()
+    if word.lower() in scene.lower():            # belt and braces: the word must not reach the image model
+        scene = re.sub(re.escape(word), "it", scene, flags=re.I)
+    return scene, cost
 
 
 async def generate_image(prompt: str, model: str = "flux-1-schnell") -> bytes:
@@ -205,13 +237,19 @@ async def images(body: ImageIn, user: User = Depends(current_user)):
     import uuid
     if body.model not in IMAGE_MODELS:
         raise HTTPException(400, f"model must be one of {list(IMAGE_MODELS)}")
+    if not (body.prompt or body.explain):
+        raise HTTPException(400, "give either prompt or explain")
     await _budget_ok(user)
-    prompt = body.prompt.strip() + ". Simple, clear illustration for a reader, no text or letters in the image."
+    scene_cost = 0.0
+    scene = body.prompt
+    if body.explain:
+        scene, scene_cost = await scene_for(body.explain, body.context)
+    prompt = scene.strip().rstrip(".") + ". Friendly clean cartoon illustration, plain background."
     img = await generate_image(prompt, body.model)
     path = f"{user.id}/chat/{uuid.uuid4()}.jpg"
     db = supa()
     await db.upload("book-assets", path, img, "image/jpeg")
     await db.insert("usage_events", {"user_id": user.id, "book_id": body.book_id, "kind": "image",
                                      "model": body.model, "units": 1,
-                                     "cost_usd": IMAGE_MODELS[body.model][1]}, returning=False)
-    return {"path": path, "bucket": "book-assets", "bytes": len(img), "model": body.model}
+                                     "cost_usd": round(IMAGE_MODELS[body.model][1] + scene_cost, 6)}, returning=False)
+    return {"path": path, "bucket": "book-assets", "bytes": len(img), "model": body.model, "scene": scene}
