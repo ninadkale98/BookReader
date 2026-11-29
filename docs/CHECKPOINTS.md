@@ -4,6 +4,12 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-018 — Discord alerts ready (2026-11-29)
+**Done:** `backend/app/notify.py` — alerts for failed books, 500s, chat/picture failures, autoscaler problems, API start; 10-min dedupe; uses the job-apply Discord bot. Inactive until `DISCORD_CHANNEL_ID` (#bookreader) + `DISCORD_BOT_TOKEN` are set on Fly.
+**Next:** channel ID from user; app name; app design from user
+
+---
+
 ## cp-017 — Agent v1 live + worker autoscaling (2026-11-29)
 **Done:** `/chat` is now the agent (deepseek-flash, tools search_book / read_book / draw, ≤3 rounds, last 6 messages, no spoilers, pictures when helpful or asked, persona = reading companion "as easy as Instagram"); reply language enforced in code; live test 8/8 on Fly. Workers autoscale (idle stop after 60 s, API starts them per queued book; max 2). Skipped for now: novels-without-AI, Apple/Google login, spoken answers, Marathi STT tuning.
 **Next:** reading-screen redesign (continuous reading, "paragraphs in focus") → the app
