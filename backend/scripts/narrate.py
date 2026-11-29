@@ -24,6 +24,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import httpx
@@ -139,54 +140,157 @@ def main() -> None:
     ap.add_argument("--steps", type=int, default=16)
     ap.add_argument("--limit", type=int, default=0, help="stop after this many new paragraphs (0 = all)")
     ap.add_argument("--from", dest="start", type=int, default=0, help="start at paragraph n")
+    ap.add_argument("--batch-chars", type=int, default=600, help="join short paragraphs up to this many characters")
     a = ap.parse_args()
 
     from faster_whisper import WhisperModel
-    import soundfile as sf
     asr = WhisperModel("small.en", device="cpu", compute_type="int8")
 
     tx = httpx.HTTPTransport(local_address="0.0.0.0", retries=3)          # IPv4 (this Mac has no IPv6 route)
     with httpx.Client(timeout=120, transport=tx) as c, httpx.Client(timeout=1800) as vs:
         book = db(c, "GET", "books", params={"id": f"eq.{a.book}", "select": "id,user_id,title"}).json()[0]
-        done = {r["n"] for r in db(c, "GET", "narrations", params={"book_id": f"eq.{a.book}", "voice": f"eq.{VOICE}",
-                                                                   "select": "n"}).json()}
+        done: set[int] = set()
+        start = 0
+        while True:                                        # PostgREST returns ≤1000 rows per request
+            rows = db(c, "GET", "narrations", params={"book_id": f"eq.{a.book}", "voice": f"eq.{VOICE}", "select": "n"},
+                      headers={"Range": f"{start}-{start + 999}"}).json()
+            done |= {r["n"] for r in rows}
+            if len(rows) < 1000:
+                break
+            start += 1000
         todo = [s for s in scenes(c, a.book) if s["kind"] in SPEAK and (s.get("text") or "").strip()
                 and s["n"] >= a.start and s["n"] not in done]
-        print(f"{book['title']}: {len(done)} done, {len(todo)} to go (steps={a.steps})", flush=True)
+        if a.limit:
+            todo = todo[:a.limit]
+        groups = batches(todo, a.batch_chars)
+        print(f"{book['title']}: {len(done)} done, {len(todo)} to go in {len(groups)} requests "
+              f"(steps={a.steps}, batch≤{a.batch_chars} chars)", flush=True)
         tmp = Path(tempfile.mkdtemp(prefix="hb-narrate-"))
-        t_start, made, audio_s = time.time(), 0, 0.0
-        for s in todo:
+        stats = {"made": 0, "audio": 0.0, "t0": time.time()}
+        pool = ThreadPoolExecutor(max_workers=1)           # align + upload while the next batch is generated
+        pending = None
+        for gi, group in enumerate(groups):
             while shutil.disk_usage(tmp).free < 300 * 1024 * 1024:        # never fill the Mac's disk
                 print(f"  paused: only {shutil.disk_usage(tmp).free // 2**20} MB free — waiting", flush=True)
                 time.sleep(120)
-            text = s["text"]
-            say = spoken(text)
-            wav, m4a = tmp / f"{s['n']}.wav", tmp / f"{s['n']}.m4a"
-            t0 = time.time()
-            generate(vs, say, a.steps, wav)
-            info = sf.info(str(wav))
-            dur = info.frames / info.samplerate
-            segs, _ = asr.transcribe(str(wav), word_timestamps=True, language="en", beam_size=1, vad_filter=False)
-            words = align(text, [w for seg in segs for w in (seg.words or [])], dur)
-            subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", str(wav), str(m4a)], check=True)
+            wav = tmp / f"batch-{gi}.wav"
+            generate(vs, SEP.join(spoken(s["text"]) for s in group), a.steps, wav)
+            forget_history(vs)
+            if pending:
+                pending.result()                           # surface errors; keeps at most one batch in flight
+            pending = pool.submit(finish, asr, book, group, wav, tmp, stats, len(todo))
+        if pending:
+            pending.result()
+        pool.shutdown()
+        print("finished" if stats["made"] == len(todo) else f"stopped after {stats['made']}", flush=True)
+
+
+SEP = "\n\n"
+
+
+def batches(todo: list[dict], max_chars: int) -> list[list[dict]]:
+    """Short paragraphs go together into one request (each request has ~5 s of fixed cost)."""
+    out, cur, size = [], [], 0
+    for s in todo:
+        ln = len(s["text"])
+        if cur and (size + ln > max_chars or len(cur) >= 10):
+            out.append(cur)
+            cur, size = [], 0
+        cur.append(s)
+        size += ln + len(SEP)
+    if cur:
+        out.append(cur)
+    return out
+
+
+def quietest(mono, sr: int, lo: float, hi: float) -> float:
+    """Where to cut between two paragraphs: the middle of the longest quiet stretch between lo and hi seconds
+    (most room on both sides of the cut); if there is no quiet stretch, the quietest 30 ms."""
+    import numpy as np
+    a, b = int(max(0.0, lo) * sr), int(max(lo, hi) * sr)
+    seg = mono[a:b]
+    hop = max(1, int(0.01 * sr))                           # 10 ms frames
+    if len(seg) < 3 * hop:
+        return (lo + hi) / 2
+    frames = np.array([np.sqrt(np.mean(seg[i:i + hop] ** 2)) for i in range(0, len(seg) - hop + 1, hop)])
+    loud = np.sqrt(np.mean(mono ** 2)) or 1e-9
+    quiet = frames < 0.06 * loud
+    best, run, best_start, start = 0, 0, 0, 0
+    for i, q in enumerate(quiet):
+        if q:
+            if run == 0:
+                start = i
+            run += 1
+            if run > best:
+                best, best_start = run, start
+        else:
+            run = 0
+    if best >= 3:                                          # ≥ 30 ms of near-silence
+        return (a + (best_start + best / 2) * hop) / sr
+    return (a + int(np.argmin(frames)) * hop + hop // 2) / sr
+
+
+def fade(clip, sr: int, ms: int = 8):
+    """Tiny fade in/out so a cut never clicks."""
+    import numpy as np
+    k = min(len(clip) // 2, int(sr * ms / 1000))
+    if k > 0:
+        ramp = np.linspace(0.0, 1.0, k)
+        if clip.ndim > 1:
+            ramp = ramp[:, None]
+        clip[:k] *= ramp
+        clip[-k:] *= ramp[::-1]
+    return clip
+
+
+def finish(asr, book: dict, group: list[dict], wav: Path, tmp: Path, stats: dict, total: int) -> None:
+    """Align the batch's words, cut it back into one clip per paragraph, upload clips + timings."""
+    import soundfile as sf
+    t_start = time.time()
+    audio, sr = sf.read(str(wav))
+    dur = len(audio) / sr
+    texts = [s["text"] for s in group]
+    combined = SEP.join(texts)
+    segs, _ = asr.transcribe(str(wav), word_timestamps=True, language="en", beam_size=1, vad_filter=False)
+    words = align(combined, [w for seg in segs for w in (seg.words or [])], dur)
+    spans, pos = [], 0
+    for t in texts:
+        spans.append((pos, pos + len(t)))
+        pos += len(t) + len(SEP)
+    per = [[w for w in words if lo <= w[2] < hi] for lo, hi in spans]
+    mono = audio if audio.ndim == 1 else audio.mean(axis=1)
+    cuts = [0.0]                                           # cut in the quietest moment between two paragraphs
+    for i in range(len(group) - 1):
+        end_a = per[i][-1][1] / 1000 if per[i] else cuts[-1]
+        start_b = per[i + 1][0][0] / 1000 if per[i + 1] else end_a
+        cuts.append(quietest(mono, sr, max(cuts[-1] + 0.05, min(end_a, start_b) - 0.35),
+                             min(dur, max(end_a, start_b) + 0.35)))
+    cuts.append(dur)
+    tx = httpx.HTTPTransport(local_address="0.0.0.0", retries=3)
+    with httpx.Client(timeout=120, transport=tx) as c:
+        for i, s in enumerate(group):
+            t0, t1 = cuts[i], cuts[i + 1]
+            clip_wav, m4a = tmp / f"{s['n']}.wav", tmp / f"{s['n']}.m4a"
+            sf.write(str(clip_wav), fade(audio[int(t0 * sr):int(t1 * sr)].copy(), sr), sr)
+            off_ms = int(t0 * 1000)
+            ws = [[max(0, w[0] - off_ms), max(0, w[1] - off_ms), w[2] - spans[i][0], w[3]] for w in per[i]]
+            subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", str(clip_wav), str(m4a)], check=True)
             path = f"{book['user_id']}/{book['id']}/audio/{VOICE}/{s['n']}.m4a"
             r = c.post(f"{SB}/storage/v1/object/book-assets/{path}", content=m4a.read_bytes(),
                        headers={**admin(), "Content-Type": "audio/mp4", "x-upsert": "true"})
             r.raise_for_status()
             db(c, "POST", "narrations", json={"book_id": book["id"], "voice": VOICE, "n": s["n"], "path": path,
-                                              "duration": round(dur, 3), "words": words},
+                                              "duration": round(t1 - t0, 3), "words": ws},
                headers={"Prefer": "resolution=merge-duplicates"})
-            wav.unlink(missing_ok=True); m4a.unlink(missing_ok=True)
-            forget_history(vs)
-            made += 1
-            audio_s += dur
-            el = time.time() - t_start
-            left = (len(todo) - made) * el / made
-            print(f"  ¶{s['n']} {dur:5.1f}s audio in {time.time() - t0:4.1f}s · {made}/{len(todo)} · "
-                  f"{audio_s / 60:.0f} min done · ~{left / 3600:.1f} h left", flush=True)
-            if a.limit and made >= a.limit:
-                break
-        print("finished" if made == len(todo) else f"stopped after {made}", flush=True)
+            clip_wav.unlink(missing_ok=True)
+            m4a.unlink(missing_ok=True)
+    wav.unlink(missing_ok=True)
+    stats["made"] += len(group)
+    stats["audio"] += dur
+    el = time.time() - stats["t0"]
+    left = (total - stats["made"]) * el / stats["made"]
+    print(f"  ¶{group[0]['n']}–{group[-1]['n']} ({len(group)}) {dur:5.1f}s audio · {stats['made']}/{total} · "
+          f"{stats['audio'] / 60:.0f} min · {el / 60:.0f} min elapsed · ~{left / 3600:.1f} h left", flush=True)
 
 
 if __name__ == "__main__":
