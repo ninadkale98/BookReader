@@ -188,6 +188,11 @@ flowchart LR
 | D18 | Backend | **Python FastAPI + worker, using Supabase only over HTTP.** App reads its own data directly from Supabase (RLS); backend only for upload, ingest, AI. Per-user daily AI budget. | Reuses the ingest code; hosting decided later (any Docker host). |
 | D19 | Region | **Supabase in us-west-2 (Oregon)**; backend hosting should be in US-West too. | User's choice. |
 | D20 | Hosting | **Fly.io**, app `bookreader-api` in sjc; separate `app` and `worker` machines; scale workers with `fly scale count worker=N`. | Python + PyMuPDF can't run on Supabase Edge Functions; ~$9/month for 2 small machines. |
+| D21 | App name | **Hello Book** (home screen); App Store name **"Hello Book: Easy Reading"** (exact "Hello Book" is taken). hellobook.co / .io free. | User's choice 2026-11-29; audience = English learners, kids, grandparents. |
+| D22 | Platforms + sync | **iPhone, iPad, Mac** (one SwiftUI app). Sync via Supabase; identity = **silent account** whose email/password live in **iCloud Keychain**, so all the user's Apple devices sign in to the same account with no login screen. Backend `POST /account/silent` creates it (5/hour per network). Apple sign-in later links to it. | Tested: two independent sign-ins to one account; shared refresh tokens avoided (devices would overwrite each other). |
+| D23 | Design | **Artifact 002** (`docs/artifacts/002-design-spec.txt`): continuous scrolling page, tap a word (pronunciation, syllables, sounds-like), hold 0.5 s to ask, double-tap = Settings (text size, Contents), Contents sheet. Replaces the one-paragraph-at-a-time reader (D16). | |
+| D24 | Voice | Apple on-device voice **only for word pronunciation**. AI answers are text only (no auto-speak, no "Hear again"). | User 2026-11-29. |
+| D25 | Listening | While holding: "Listening…" + wave; text appears after release (DeepSeek ASR, no streaming). Record 16-bit PCM WAV, ≤120 s. | |
 
 ### What the decisions changed vs the artifact
 - Screen 6/7 gone → the "pronunciation dictionary" work disappears entirely (unless word pronunciation comes back another way — see open Q).

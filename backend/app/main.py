@@ -21,7 +21,7 @@ import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, File, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, HTTPException, Request, UploadFile
 
 from ingest.extract import inspect
 
@@ -75,6 +75,28 @@ async def spent_today(user_id: str) -> float:
 async def require_budget(user: User) -> None:
     if await spent_today(user.id) >= settings().daily_limit_usd:
         raise HTTPException(429, "daily AI budget used up — try again tomorrow")
+
+
+# ------------------------------------------------------------ silent account (no login screen)
+# The app stores these credentials in iCloud Keychain, so every Apple device of the same person signs in to the
+# same account by itself. Later, Sign in with Apple can be linked to this account.
+_SILENT: dict[str, list[float]] = {}
+SILENT_PER_HOUR = 5
+
+
+@app.post("/account/silent", status_code=201)
+async def silent_account(request: Request):
+    import secrets
+    import time as _t
+    ip = request.headers.get("fly-client-ip") or (request.client.host if request.client else "?")
+    recent = [t for t in _SILENT.get(ip, []) if _t.time() - t < 3600]
+    if len(recent) >= SILENT_PER_HOUR:
+        raise HTTPException(429, "too many new accounts from this network — try again later")
+    _SILENT[ip] = recent + [_t.time()]
+    email = f"u-{secrets.token_hex(8)}@silent.hellobook.invalid"
+    password = secrets.token_urlsafe(24)
+    user = await supa().create_user(email, password)
+    return {"email": email, "password": password, "user_id": user.get("id")}
 
 
 @app.get("/me/usage")

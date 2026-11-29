@@ -103,6 +103,12 @@ class Supabase:
         return len(names)
 
     # ------------------------------------------------------------ Auth
+    async def create_user(self, email: str, password: str) -> dict:
+        r = await self._req("POST", "/auth/v1/admin/users", content=json.dumps(
+            {"email": email, "password": password, "email_confirm": True,
+             "user_metadata": {"silent": True}}), headers={"Content-Type": "application/json"})
+        return r.json()
+
     async def user_from_token(self, token: str) -> dict | None:
         r = await self.http.get(f"{self.url}/auth/v1/user",
                                 headers={"apikey": self.headers["apikey"], "Authorization": f"Bearer {token}"})
