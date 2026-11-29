@@ -12,7 +12,7 @@
 
 ## Backend
 - [x] e2e against hosted Supabase (2026-11-28): 25/25 checks + live transcribe/chat/images saved to real DB/storage.
-- [ ] Supabase project is in **us-west-2 (Oregon)**, not Mumbai — ~250 ms extra per request from India. Decide: keep, or recreate in ap-south-1 while it's still empty.
+- [x] Supabase region: **us-west-2 (Oregon)** — kept by choice (2026-11-28). Host the backend in a US-West region too, close to the database.
 - [ ] Offline cache of books on device (app side).
 - [ ] Hosting choice (Fly.io / Railway / Render / Cloud Run) once Supabase project exists.
 
