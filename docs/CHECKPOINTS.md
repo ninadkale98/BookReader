@@ -4,6 +4,18 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-006 — Ingestion questions answered; reading UI to be revisited (2026-11-28)
+**Phase:** 2
+**Done:** D12–D16 recorded; D9 changed from "paid service" to "internal use only for now"
+- D12 test both novels and image-heavy books · D13 exact text · D14 no cross-user reuse · D15 PyMuPDF · D16 redesign reading UI as continuous (paragraph = data unit, not UI unit)
+
+**Next:**
+- Collect 10–20 test PDFs (novels + image/table-heavy)
+- Plan the first build of the standalone `ingest` tool (Phase 3 for ingestion)
+- Later: redesign reading UI (D16)
+
+---
+
 ## cp-005 — Clean digital edition; no scans (2026-11-28)
 **Phase:** 2
 **Done:**

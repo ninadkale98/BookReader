@@ -51,7 +51,7 @@ flowchart TB
 
 ### Stage 0 — Store + fingerprint
 - App uploads the PDF to object storage (signed upload URL from our backend).
-- `book_id = sha256(file)` → same file uploaded twice = processed once (saves money; instant second import).
+- `book_id = sha256(file)` → the same user uploading the same file twice = processed once. **Never shared across users (D14).**
 
 ### Stage 1 — Inspect (code, seconds) — also the gatekeeper
 - Page count, page sizes, does each page have a text layer?
@@ -188,7 +188,8 @@ books/{book_id}/
   ]
 }
 ```
-- `n` is the **global scene number** across the book → reading position = `(book_id, n)`, identical on every device (iCloud sync needs this).
+- `n` is the **global paragraph number** across the book. It's the *data* unit: reading position, AI context ("paragraphs in focus on screen") and sync all use it — even if the reading UI becomes continuous scrolling (D16), where position = `(book_id, n, offset within n)`.
+- Figures sit inline in the flow at their reading-order position.
 - Re-running the pipeline with a newer version could change numbering → store `pipeline.version` and keep the old numbering for existing readers, or map positions old→new.
 
 ---
@@ -214,10 +215,7 @@ Plus embeddings (fractions of a cent) and storage. Second upload of the same fil
 - **Backend worker in Python** (same language as Velocity; reuse its TOC-matching and hierarchy code ideas).
 - No GPU, no per-book container job. A simple **job queue** (a `jobs` table in Postgres, or Redis) + 1–N worker processes.
 - App talks to the backend: `POST /books` (get upload URL) → `GET /books/{id}` (status/progress) → download `book.json` + chapters as they become ready. (Push notification or polling.)
-- PDF library choice matters for a **paid** service:
-  - PyMuPDF — best features (blocks, fonts, images, drawings) but **AGPL** (must open-source the backend or buy a commercial licence).
-  - pdfplumber / pdfminer.six (MIT) or pypdfium2 (Apache/BSD) — permissive; slightly more work for blocks/drawings.
-  - → Decide before building.
+- PDF library (D15): **PyMuPDF** — best features (blocks, fonts, images, drawings). AGPL is fine for internal use (D9). All PyMuPDF calls live in one `extract` module, so swapping to pypdfium2/pdfplumber or buying Artifex's commercial licence is easy if the app ever goes public.
 
 ---
 
@@ -253,11 +251,14 @@ Because every book ends up in the same shape, the iteration-2 teacher agent gets
 
 ---
 
-## Open questions
-1. **What kind of books first?** Novels (simple, few images) or non-fiction/textbooks (images, tables, footnotes)? Changes how much image work goes into v1.
-2. **Images in the reader:** should a figure be its own scene (swipe to it), as proposed?
-3. **No retyping:** agree the LLM only labels, and text stays exactly as in the PDF?
-4. **Duplicate books across users:** if two users upload the same file, reuse the processed result? (Saves cost; but check copyright/terms since it's a paid service.)
-5. ~~Scanned PDFs~~ → D11: not in iteration 1.
-6. **Python backend** OK? And which PDF library licence route (permissive vs PyMuPDF commercial)?
-7. **Spoiler-free agent:** should summaries/"story so far" be generated per chapter for that?
+## Decided (from the open questions)
+- Book types: novels **and** image/table-heavy books (D12) → test set covers both.
+- Images: inline in the reading flow; exact UI later (D16).
+- Exact text, LLM only labels (D13).
+- No reuse across users (D14).
+- Scans/broken PDFs rejected (D11).
+- PyMuPDF (D15).
+
+## Still open
+- Spoiler-free agent: generate per-chapter summaries / "story so far"? (agent design, iteration 2)
+- Embeddings provider (agent design, iteration 2)

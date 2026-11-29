@@ -22,7 +22,7 @@ The audience appears to be **English learners / people who want reading support*
 | 2 | Shelf (home) | Big "Now reading" card (title, author, "Chapter N · Scene M", progress = scenes read ÷ total) + Resume. "Your books": others, newest first, 3 per row, "Not started"/"Chapter N". Add-PDF tile. Cover = first page image, fallback colour block with title/author (Literata). No delete yet. |
 | 3 | Getting the book ready | Background: extract text in reading order (any layout, multi-column) → split into scenes (join broken paragraphs + hyphenation, strip page numbers/headers/footers/footnotes, chapter headings = own short scene) → index book for teacher. One progress bar for all 3 steps. "Start reading" enabled once **first chapter** is ready ("Almost ready…" before). X cancels. |
 | 4 | Gestures (once) | 85% dark overlay over first scene, **3 gestures** listed (swipe, double-tap, hold). Tap anywhere dismisses. Shown once per install; re-openable from panel. |
-| 5 | Reading | No buttons/top bar; 2 px book-progress line at top. Current scene bright, neighbours dim, edges fade. Swipe up/down = next/prev scene (~250 ms). Save position on every change. Screen stays awake. |
+| 5 | Reading ⚠️ *to be redesigned (D16)* | No buttons/top bar; 2 px book-progress line at top. Current scene bright, neighbours dim, edges fade. Swipe up/down = next/prev scene (~250 ms). Save position on every change. Screen stays awake. |
 | ~~6~~ | ~~Tap a word~~ **REMOVED (D1)** | Single tap (<10 px move, no 2nd tap within 250 ms) → TTS says the word now; teal highlight + bubble: syllables (neigh·bour·hood) + "sounds like" (nay-ber-hood). Pronunciation dictionary, cached, **no AI**. Same word again = replay. Hides after 3 s / next tap / swipe. Works on dim scenes too. |
 | ~~7~~ | ~~Pinch~~ **REMOVED (D1)** — text size only via panel slider | Text 18–28 px, step 1, default 21. "A 26 A" pill, hides 1 s after lift. Current scene stays put. One global setting = same as panel slider. |
 | 8 | Double-tap panel | Sheet: title, "N% read", "Chapter N · Scene M", progress, text-size slider (live), Show gestures, Back to shelf. Close by swipe down / tap dimmed area / Continue reading. |
@@ -176,9 +176,14 @@ flowchart LR
 | D6 | AI calls | **App → our own backend → model provider.** No API keys in the app. | Safe for App Store; lets us switch models freely. |
 | D7 | Book parsing approach | **Option F3: extract text layer with code + DeepSeek (deepseek-flash) labels blocks.** Detailed design in `docs/INGESTION.md`. | Cheap (~$0.15–0.30 per novel), no GPU, high quality; LLM labels, code keeps exact text and image positions. |
 | D8 | What to build first | **The ingestion pipeline, as a standalone tool (PDF → book JSON), before the app.** | Once every book is in one known JSON shape, the reader and the AI agent are much easier. |
-| D9 | Paid service | **The app will be a paid service.** | Per-book and per-question AI costs are covered by the subscription. |
+| D9 | Audience | ~~Paid service~~ → **Internal use only for now; not published to anyone.** (Updated 2026-11-28.) | Allows proprietary/AGPL libraries; App Store review not needed (install via Xcode/TestFlight). Revisit if it goes public. |
 | D10 | Output goal | **A clean digital edition: only the book's content.** No running headers, footers, page numbers, footnote markers or page-break artefacts; paragraphs flow across pages. | Reading digitally doesn't need print-layout leftovers. |
 | D11 | Scanned / broken PDFs | **Not supported in iteration 1.** Detect them and tell the user clearly ("This PDF is a scan / can't be read"), no charge. | Keeps the pipeline text-only and cheap. |
+| D12 | Test books | **Both novels and image/table-heavy non-fiction** in iteration 1 test set. | Prove the pipeline handles both before building on it. |
+| D13 | Text fidelity | **Exact original text — a digital version of the book.** LLM only labels; never rewrites. | |
+| D14 | Reuse across users | **No** — never reuse one user's processed book for another. (Same user re-uploading the same file can still reuse their own result.) | |
+| D15 | PDF library | **PyMuPDF.** | Internal use only (see D9), so AGPL is fine. Keep it behind one module so it can be swapped or licensed if the app ever goes public. |
+| D16 | Reading UI | **Revisit.** One-bright-paragraph-at-a-time swiping feels forced; reading should feel continuous, and the AI should take "what's in focus on screen" as context. Paragraphs stay as the **data unit** (IDs, position, AI context) but not necessarily the **UI unit**. | To redesign after ingestion. Ingestion output is unaffected. |
 
 ### What the decisions changed vs the artifact
 - Screen 6/7 gone → the "pronunciation dictionary" work disappears entirely (unless word pronunciation comes back another way — see open Q).
