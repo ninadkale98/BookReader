@@ -10,9 +10,9 @@ LABELS = {
     "para": "body paragraph of the main text",
     "heading": "chapter/section/sub-section heading (give level: 1 = chapter / top section, 2, 3)",
     "title": "the book/paper title on a title page",
-    "byline": "author names, affiliations, emails, publisher info on title pages",
-    "front_matter": "copyright page, dedication, epigraph, title-page images",
-    "boilerplate": "publisher ads and promotions that are not part of the book: 'thank you for purchasing', newsletter sign-up, store links, 'also by this publisher' lists",
+    "byline": "author names, affiliations and emails (NOT dates, NOT publisher/organisation names)",
+    "front_matter": "copyright page, dedication, epigraph, title-page images, publication date",
+    "boilerplate": "publisher ads and promotions that are not part of the book: 'thank you for purchasing', newsletter sign-up, store links, 'also by this publisher' lists; on covers: issuing organisation name, website address, report/document numbers, logos and banner images",
     "toc": "the printed table-of-contents page, INCLUDING its 'Contents' title and every entry",
     "header": "running header at the top of pages (book/chapter title, page number line)",
     "footer": "running footer at the bottom of pages; also venue/publication notes at the bottom of a first page (e.g. '31st Conference on Neural Information Processing Systems (NIPS 2017), Long Beach, CA, USA.', 'Preprint. Under review.')",
@@ -26,7 +26,7 @@ LABELS = {
     "list_item": "one item of a bulleted/numbered list",
     "quote": "block quotation set apart from the body text",
     "reference": "one bibliography / references entry",
-    "decoration": "ornaments, stray marks, stamps, watermarks, margin notes like arXiv identifiers",
+    "decoration": "ornaments, logos, stray marks, stamps, watermarks, margin notes like arXiv identifiers",
 }
 
 SYSTEM = """You label the blocks of a PDF book so it can be turned into a clean digital edition (only the book's content; no print-layout leftovers).
@@ -35,6 +35,7 @@ You receive pages. Each block line looks like:
   <id> | <position> | <font size>pt [flags] | hints: ... | "<text>"
 Positions: x0-x1 and y0-y1 in points; page size is given per page. [FIGURE] blocks are image/diagram regions (no text).
 Hints are computed by code and may be wrong; use your judgement.
+Hint first_line_indented / first_line_flush: in books that start paragraphs with an indent, a flush-left block at the top of a page or column usually CONTINUES the previous paragraph ("cont": true).
 
 Labels:
 """ + "\n".join(f"- {k}: {v}" for k, v in LABELS.items()) + """
@@ -120,10 +121,12 @@ async def label_batch(llm: DeepSeek, pages: list[Page], context_page: Page | Non
 
 
 async def label_book(llm: DeepSeek, pages: list[Page], toc: list, *, batch_size: int = 8,
-                     thinking: bool = False) -> list[dict]:
+                     thinking: bool = False, before: Page | None = None) -> list[dict]:
+    """before: the page just before the slice (context only, not labelled)."""
     batches = [pages[i:i + batch_size] for i in range(0, len(pages), batch_size)]
+    by_no = {p.number: p for p in pages}
     tasks = []
     for i, batch in enumerate(batches):
-        ctx = pages[batch[0].number - 2] if batch[0].number > 1 else None
+        ctx = by_no.get(batch[0].number - 1) or (before if i == 0 else None)
         tasks.append(label_batch(llm, batch, ctx, ask_book=(i == 0), toc=toc, thinking=thinking))
     return await asyncio.gather(*tasks)

@@ -21,9 +21,17 @@ class Joiner:
         self.counts = collections.Counter()
         for p in pages:
             for b in p.blocks:
+                prev_hyph = False
                 for line in b.lines:
-                    for w in _word_re.findall(line):
+                    ws = _word_re.findall(line)
+                    ends_hyph = line.rstrip().endswith(("-", "\u00ad"))
+                    if ws and prev_hyph:
+                        ws = ws[1:]           # fragment that continues a hyphenated word
+                    if ws and ends_hyph:
+                        ws = ws[:-1]          # a line-end fragment is not a word
+                    for w in ws:
                         self.counts[w.lower().strip("-")] += 1
+                    prev_hyph = ends_hyph
         self.dict = dictionary_words()
 
     def join(self, a: str, b: str) -> str:
@@ -32,7 +40,9 @@ class Joiner:
             return b
         if not b:
             return a
-        if re.search(r"(https?://|www\.)\S*/$", a):
+        if a.endswith("\u00ad"):
+            return a[:-1] + b                # soft hyphen at a line end: the word continues
+        if re.search(r"(https?://|www\.)\S*[/\-_.?=&]$", a):
             return a + b                     # https://github.com/ + tensorflow/... (URL broken at a line end)
         m = re.search(r"([A-Za-z]+)-$", a)
         if m and b[:1].islower():
@@ -41,9 +51,15 @@ class Joiner:
             right = right.group(0) if right else ""
             joined = (left + right).lower()
             hyphenated = f"{left}-{right}".lower()
-            if self.counts[joined] > 0 or (joined in self.dict and self.counts[hyphenated] == 0):
+            if self.counts[hyphenated] > 0 and self.counts[joined] == 0:
+                return a + b                 # the book itself writes it with a hyphen elsewhere
+            if self.counts[joined] > 0 or joined in self.dict:
                 return a[:-1] + b            # neigh- + bourhood -> neighbourhood
-            return a + b                     # self- + attention -> self-attention
+            l_word = left.lower() in self.dict or self.counts[left.lower()] > 0
+            r_word = right.lower() in self.dict or self.counts[right.lower()] > 0
+            if l_word and r_word:
+                return a + b                 # self- + attention -> self-attention (two real words)
+            return a[:-1] + b                # outper- + forming -> outperforming (a fragment)
         return a + " " + b
 
     def block_text(self, blk: Block) -> str:
@@ -51,6 +67,7 @@ class Joiner:
         for line in blk.lines:
             text = self.join(text, line)
         text = re.sub(r"\s+", " ", text).strip()
+        text = re.sub("\u00ad(?!$)", "", text)   # keep a trailing soft hyphen: the paragraph may continue
         if "had_superscript_marker" in blk.hints:
             text = re.sub(r"(?<=[A-Za-z0-9”\)]) (?=[.,;:])", "", text)
         return text
@@ -97,6 +114,8 @@ def _union(bboxes):
 
 def assemble(pdf: Path, pages: list[Page], batches: list[dict], toc: list, out: Path) -> dict:
     blocks = {b.id: b for p in pages for b in p.blocks}
+    page_area = {p.number: p.width * p.height for p in pages}
+    page_width = {p.number: p.width for p in pages}
     entries = [e for r in batches for e in r.get("blocks", []) if e.get("id") in blocks]
     by_id = {e["id"]: e for e in entries}
     joiner = Joiner(pages)
@@ -126,31 +145,85 @@ def assemble(pdf: Path, pages: list[Page], batches: list[dict], toc: list, out: 
     group_scene: dict[str, dict] = {}     # table/equation grouping key -> scene
     owner: dict[str, dict] = {}           # block id -> scene that owns it (for captions)
 
+    # Books that mark paragraphs by a first-line indent: a flush-left block that is the first content on
+    # its page (or column) continues the previous paragraph.
+    body_size = collections.Counter(round(b.size) for b in blocks.values() if b.kind == "text").most_common(1)
+    body_size = body_size[0][0] if body_size else 10
+    hinted = [b for b in blocks.values() if b.kind == "text" and len(b.lines) >= 3 and not b.table_id
+              and "inside_figure" not in b.hints and abs(b.size - body_size) <= 1]
+    indent_style = bool(hinted) and sum("first_line_indented" in b.hints for b in hinted) > 0.5 * len(hinted)
+    last_page = None
+
     def src(b: Block):
         return {"page": b.page, "bbox": [round(v, 1) for v in b.bbox], "block": b.id}
 
+    table_box = {tid: bb for p in pages for tid, bb in getattr(p, "tables", {}).items()}
     for e in entries:
         b = blocks[e["id"]]
         label = e["label"]
+        if getattr(b, "table_id", "") and label in ("para", "list_item", "table", "figure_text", "equation", "quote"):
+            label = "table"
         if label in DROP:
             dropped[label] += len(b.text)
             continue
         if label == "figure_text":
             dropped["figure_text"] += len(b.text)   # inside the figure image (or stray): never body text
             continue
+        if label in ("footnote", "caption", "para") and scenes and scenes[-1]["kind"] == "table" \
+                and scenes[-1]["source"][-1]["page"] == b.page \
+                and re.match(r"^(Sources?|Notes?)\s*[:.]|^[a-z]\.\s", joiner.block_text(b)) \
+                and 0 <= b.bbox[1] - scenes[-1]["_crop"][1][3] < 60:
+            tsc = scenes[-1]                       # "Source: …" / "a. …" notes printed under a table
+            tsc["text"] = (tsc.get("text", "") + "\n" + joiner.block_text(b)).strip()
+            tsc["source"].append({**src(b), "role": "table_note"})
+            tsc["_crop"] = (b.page, _union([tsc["_crop"][1], b.bbox]))
+            continue
         if label == "footnote":
-            notes.append({"page": b.page, "text": joiner.block_text(b), "source": [src(b)]})
+            # one block may hold several footnotes: a new note starts at each line that began with a mark
+            groups, cur = [], None
+            marks = b.line_marks or [""] * len(b.lines)
+            for line, mark in zip(b.lines, marks):
+                if cur is None or mark:
+                    cur = {"mark": mark, "lines": []}
+                    groups.append(cur)
+                cur["lines"].append(line)
+            for gi, g in enumerate(groups):
+                text = ""
+                for line in g["lines"]:
+                    text = joiner.join(text, line)
+                text = re.sub(r"\s+", " ", text).strip()
+                mark = g["mark"]
+                m = re.match(r"^(\d{1,3}|[∗*†‡§¶]+)\s*(?=[A-Z“\"(‘']|https?://|www\.)", text)
+                if not mark and m:                     # mark printed inline at full size ("4To illustrate")
+                    mark, text = m.group(1), text[m.end():]
+                if gi == 0 and notes and not mark and (e.get("cont") or notes[-1]["text"][-1:] not in '.?!)”"’'):
+                    notes[-1]["text"] = joiner.join(notes[-1]["text"], text)   # footnote continued from previous page
+                    notes[-1]["source"].append(src(b))
+                    continue
+                note = {"page": b.page, "mark": mark, "text": text, "source": [src(b)]}
+                notes.append(note)
             continue
         if b.kind == "figure" and label not in ("figure", "table", "equation"):
             label = "figure"   # an image region labelled e.g. front_matter (title-page image) stays an image
+        if label == "figure" and b.page == 1 and page_area.get(1) and (
+                (b.bbox[2] - b.bbox[0]) * (b.bbox[3] - b.bbox[1]) > 0.5 * page_area[1]
+                or (b.bbox[2] - b.bbox[0]) > 0.95 * page_width.get(1, 1e9)):
+            dropped["cover_image"] += 1
+            continue
         if label == "figure":
             sc = {"kind": "figure", "image": None, "caption": None, "source": [src(b)],
                   "_crop": (b.page, _union(fig_boxes[e["id"]]))}
             scenes.append(sc)
             owner[b.id] = sc
             continue
+        if label == "equation" and len(b.text) < 20 and last_text is not None \
+                and last_text["source"][-1]["page"] == b.page \
+                and b.bbox[1] < blocks[last_text["source"][-1]["block"]].bbox[3] + 4:
+            last_text["source"].append(src(b))        # a fragment of an inline formula (e.g. a denominator)
+            continue
         if label in ("table", "equation"):
-            key = e.get("of") if label == "table" and e.get("of") else None
+            key = (b.table_id if label == "table" and getattr(b, "table_id", "") else None) \
+                or (e.get("of") if label == "table" and e.get("of") else None)
             prev = scenes[-1] if scenes else None
             if key and key in group_scene:
                 sc = group_scene[key]
@@ -161,9 +234,12 @@ def assemble(pdf: Path, pages: list[Page], batches: list[dict], toc: list, out: 
             else:
                 sc = {"kind": label, "image": None, "caption": None, "text": "", "source": []}
                 scenes.append(sc)
+            sc.setdefault("text", "")
             sc["source"].append(src(b))
             sc["text"] = (sc["text"] + "\n" + "\n".join(b.lines)).strip()
             sc["_crop"] = (b.page, _union([s["bbox"] for s in sc["source"] if s["page"] == b.page]))
+            if label == "table" and getattr(b, "table_id", "") in table_box:
+                sc["_crop"] = (b.page, table_box[b.table_id])
             owner[b.id] = sc
             if label == "equation":
                 last_text = None   # text after a displayed equation continues the sentence, but stays after it
@@ -177,11 +253,15 @@ def assemble(pdf: Path, pages: list[Page], batches: list[dict], toc: list, out: 
                 cands = [s for s in scenes[-4:] if s["kind"] in ("figure", "table") and s["caption"] is None
                          and s["source"][0]["page"] == b.page]
                 target = cands[-1] if cands else None
-            if target is not None and target.get("caption") is None:
+            if target is not None and target.get("caption") is not None and e.get("of") \
+                    and target["source"][-1].get("role") == "caption":
+                target["caption"] = joiner.join(target["caption"], text)    # caption printed in two blocks
+                target["source"].append({**src(b), "role": "caption"})
+            elif target is not None and target.get("caption") is None:
                 target["caption"] = text
-                target["source"].append(src(b))
+                target["source"].append({**src(b), "role": "caption"})
             else:
-                scenes.append({"kind": "caption", "text": text, "source": [src(b)]})
+                scenes.append({"kind": "caption", "text": text, "source": [{**src(b), "role": "caption"}]})
             continue
         if label == "heading":
             scenes.append({"kind": "heading", "level": int(e.get("level") or 1),
@@ -191,17 +271,53 @@ def assemble(pdf: Path, pages: list[Page], batches: list[dict], toc: list, out: 
         # text kinds
         kind = label if label in TEXT_KINDS else "para"
         text = joiner.block_text(b)
+        starts_bullet = bool(re.match(r"^[•◦▪▸►‣∙·■□●○]", text))
         if kind == "list_item":
             text = re.sub(r"^[•◦▪▸►‣∙·\-–—]\s*", "", text)
-        obvious_cont = (last_text is not None and text[:1].islower()
+        obvious_cont = (last_text is not None and text[:1].islower() and not starts_bullet
                         and last_text["text"][-1:] not in '.?!:"”’)]')
-        if (e.get("cont") or obvious_cont) and last_text is not None and last_text["kind"] in JOINABLE:
+        prev_blk = blocks.get(last_text["source"][-1]["block"]) if last_text is not None else None
+        new_column_or_page = prev_blk is not None and (prev_blk.page != b.page or b.bbox[1] < prev_blk.bbox[1] - 20)
+        if (indent_style and last_text is not None and last_text["kind"] == "para" and kind == "para"
+                and "first_line_flush" in b.hints and "starts_with_bold" not in b.hints and new_column_or_page):
+            obvious_cont = True
+        if kind == "reference" and last_text is not None and last_text["kind"] == "reference" \
+                and "first_line_indented" in b.hints and not re.match(r"^\[\d+\]", text):
+            obvious_cont = True                         # hanging indent = rest of the previous entry
+        if last_text is not None and kind == "reference" and last_text["kind"] == "reference":
+            pb = blocks.get(last_text["source"][-1]["block"])
+            if pb and pb.page == b.page and 4 < b.bbox[0] - pb.bbox[0] < 30 and -2 < b.bbox[1] - pb.bbox[3] < 4:
+                obvious_cont = True                     # hanging indent: continuation of the same entry
+        llm_cont = bool(e.get("cont")) and not starts_bullet and "starts_with_bold" not in b.hints
+        if llm_cont and last_text is not None and not obvious_cont and not indent_style \
+                and last_text["text"][-1:] in '.?!:"”’' and (text[:1].isupper() or text[:1] in "‘“\"'"):
+            llm_cont = False          # space-separated paragraphs: sentence end + capital start = new paragraph
+        if llm_cont and last_text is not None and not obvious_cont:
+            pb = blocks.get(last_text["source"][-1]["block"])
+            if pb is not None and pb.last_line_short and last_text["text"][-1:] in '.?!"”’' \
+                    and (text[:1].isupper() or text[:1] in "‘“\"'"):
+                llm_cont = False      # previous paragraph visibly ended (short last line + full stop)
+        if (llm_cont or obvious_cont) and last_text is not None and last_text["kind"] in JOINABLE:
             last_text["text"] = joiner.join(last_text["text"], text)
             last_text["source"].append(src(b))
             continue
         sc = {"kind": kind, "text": text, "source": [src(b)]}
         scenes.append(sc)
         last_text = sc if kind in JOINABLE else None
+        last_page = b.page
+
+    # "CHAPTER 2" followed by its title heading → one heading "CHAPTER 2: Title"
+    out_sc: list[dict] = []
+    for sc in scenes:
+        prev = out_sc[-1] if out_sc else None
+        if (prev and sc["kind"] == "heading" and prev["kind"] == "heading"
+                and re.fullmatch(r"(chapter|part|book|section|lecture|unit)\s+([0-9]+|[ivxlcdm]+|[a-z]+)\.?", prev["text"].strip(), re.I)):
+            prev["text"] = f"{prev['text'].strip()} — {sc['text']}"
+            prev["level"] = min(prev["level"], sc["level"])
+            prev["source"] += sc["source"]
+            continue
+        out_sc.append(sc)
+    scenes = out_sc
 
     # Captions printed ABOVE their table/figure (usual for tables): attach to the next figure/table on the page.
     for i, sc in enumerate(scenes):
@@ -217,6 +333,15 @@ def assemble(pdf: Path, pages: list[Page], batches: list[dict], toc: list, out: 
     scenes = [sc for sc in scenes if sc["kind"] != "_absorbed"]
 
     scenes = _group_bylines(scenes, blocks)
+    merged_titles: list[dict] = []
+    for sc in scenes:
+        p_ = merged_titles[-1] if merged_titles else None
+        if p_ and sc["kind"] == "title" and p_["kind"] == "title" and p_["source"][-1]["page"] == sc["source"][0]["page"]:
+            p_["text"] = joiner.join(p_["text"], sc["text"])
+            p_["source"] += sc["source"]
+            continue
+        merged_titles.append(sc)
+    scenes = merged_titles
 
     merged: list[dict] = []
     for sc in scenes:
@@ -229,6 +354,11 @@ def assemble(pdf: Path, pages: list[Page], batches: list[dict], toc: list, out: 
             continue
         merged.append(sc)
     scenes = merged
+
+    for sc in scenes:
+        for k in ("text", "caption"):
+            if isinstance(sc.get(k), str):
+                sc[k] = sc[k].replace("\u00ad", "")
 
     # Crop images for figures/tables/equations.
     seen = collections.Counter()

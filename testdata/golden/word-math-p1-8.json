@@ -1,0 +1,284 @@
+{
+ "pdf": "word-math-statistics.pdf",
+ "pages": "1-8",
+ "note": "Hand-checked against page images and raw PDF text 2026-11-28. Microsoft Word formula packet; every Cambria Math formula sits inside a bordered table cell, so the formula grids are 'table' scenes (cell text, including formulas, is NOT a scene) and there are no displayed-equation scenes. Tables split by a page break (Chapter 9 p4-5, Chapter 12 p6-7) are one table scene per page. The 9 calculator screenshots on page 1 are separate embedded images, one figure each. Normal-curve pictures inside the tables on pages 3-4 belong to the tables. 'math' on the three prose paragraphs marks Times-set variables (s_x, L_1, n – 1, µ = 0, σ = 1). Running footer ('N | Page' and '-Rachel L. Webb - Chapter N Formulas') dropped. 2026-11-28: page-1 calculator screenshots may be delivered grouped (group_ok).",
+ "scenes": [
+  {
+   "kind": "title",
+   "start": "Mostly Harmless Statistics Formula Packet",
+   "end": "Mostly Harmless Statistics Formula Packet"
+  },
+  {
+   "kind": "heading",
+   "level": 1,
+   "start": "Chapter 3 Formulas",
+   "end": "Chapter 3 Formulas"
+  },
+  {
+   "kind": "table",
+   "page": 1,
+   "note": "Chapter 3 formula grid (means, SD, variance, CV, z-score, percentile, Chebyshev); all Cambria Math formulas are inside the table"
+  },
+  {
+   "kind": "figure",
+   "page": 1,
+   "note": "TI-84 screenshot 1 of 4 (right-hand strip)",
+   "group_ok": true
+  },
+  {
+   "kind": "figure",
+   "page": 1,
+   "note": "TI-84 screenshot 2 of 4 (right-hand strip)",
+   "group_ok": true
+  },
+  {
+   "kind": "figure",
+   "page": 1,
+   "note": "TI-84 screenshot 3 of 4 (right-hand strip)",
+   "group_ok": true
+  },
+  {
+   "kind": "figure",
+   "page": 1,
+   "note": "TI-84 screenshot 4 of 4 (right-hand strip)",
+   "group_ok": true
+  },
+  {
+   "kind": "para",
+   "start": "TI-84: Enter the data in a list and then press [STAT].",
+   "end": "To find the variance simply square the standard deviation.",
+   "math": true,
+   "contains": [
+    "1:1-Var Stats"
+   ],
+   "note": "s_x and L_1 subscripted variables"
+  },
+  {
+   "kind": "para",
+   "start": "TI-89: Press [APPS], select FlashApps",
+   "end": "take the last sum of squares divided by",
+   "math": true,
+   "contains": [
+    "[Var-Link]"
+   ],
+   "note": "ends with italic n – 1"
+  },
+  {
+   "kind": "figure",
+   "page": 1,
+   "note": "TI-89 screenshot 1 of 5",
+   "group_ok": true
+  },
+  {
+   "kind": "figure",
+   "page": 1,
+   "note": "TI-89 screenshot 2 of 5",
+   "group_ok": true
+  },
+  {
+   "kind": "figure",
+   "page": 1,
+   "note": "TI-89 screenshot 3 of 5",
+   "group_ok": true
+  },
+  {
+   "kind": "figure",
+   "page": 1,
+   "note": "TI-89 screenshot 4 of 5",
+   "group_ok": true
+  },
+  {
+   "kind": "figure",
+   "page": 1,
+   "note": "TI-89 screenshot 5 of 5",
+   "group_ok": true
+  },
+  {
+   "kind": "heading",
+   "level": 1,
+   "start": "Chapter 4 Formulas",
+   "end": "Chapter 4 Formulas"
+  },
+  {
+   "kind": "table",
+   "page": 1,
+   "note": "Chapter 4 probability rules grid"
+  },
+  {
+   "kind": "figure",
+   "page": 2,
+   "caption_start": "clubs = ♣, spades = ♠, hearts = ♥, diamonds = ♦",
+   "note": "deck of cards image; the suit legend line below it is its caption"
+  },
+  {
+   "kind": "table",
+   "page": 2,
+   "note": "two-dice sum table (First Die x Second Die)"
+  },
+  {
+   "kind": "figure",
+   "page": 2,
+   "note": "counting-rule flowchart (whole thing is one image)"
+  },
+  {
+   "kind": "heading",
+   "level": 1,
+   "start": "Chapter 5 Formulas",
+   "end": "Chapter 5 Formulas"
+  },
+  {
+   "kind": "table",
+   "page": 2,
+   "note": "Chapter 5 discrete distribution formulas grid"
+  },
+  {
+   "kind": "table",
+   "page": 2,
+   "note": "P(X = x) / P(X ≤ x) / P(X ≥ x) wording + Excel/TI table incl. 'How do you tell them apart?' bullet cell"
+  },
+  {
+   "kind": "heading",
+   "level": 1,
+   "start": "Chapter 6 Formulas",
+   "end": "Chapter 6 Formulas"
+  },
+  {
+   "kind": "table",
+   "page": 3,
+   "note": "uniform / exponential / normal / CLT formula grid"
+  },
+  {
+   "kind": "para",
+   "start": "When",
+   "end": "function in Excel for a standard normal distribution.",
+   "math": true,
+   "contains": [
+    "NORM.S.INV"
+   ],
+   "note": "starts 'When µ = 0 and σ = 1' – anchor stops before the math"
+  },
+  {
+   "kind": "table",
+   "page": 3,
+   "note": "normal-distribution wording table with shaded-curve images and Excel/TI rows"
+  },
+  {
+   "kind": "heading",
+   "level": 1,
+   "start": "Chapter 7 Formulas",
+   "end": "Chapter 7 Formulas"
+  },
+  {
+   "kind": "table",
+   "page": 3,
+   "note": "confidence interval / sample size grid"
+  },
+  {
+   "kind": "heading",
+   "level": 1,
+   "start": "Chapter 8 Formulas",
+   "end": "Chapter 8 Formulas"
+  },
+  {
+   "kind": "table",
+   "page": 4,
+   "note": "Z-test / t-test / critical values / rejection rules grid"
+  },
+  {
+   "kind": "table",
+   "page": 4,
+   "note": "two/right/left-tailed test table with curve images and claim wording"
+  },
+  {
+   "kind": "heading",
+   "level": 1,
+   "start": "Chapter 9 Formulas",
+   "end": "Chapter 9 Formulas"
+  },
+  {
+   "kind": "table",
+   "page": 4,
+   "note": "two-sample tests grid, first part (continues on page 5)"
+  },
+  {
+   "kind": "table",
+   "page": 5,
+   "note": "two-sample tests grid continued from page 4"
+  },
+  {
+   "kind": "figure",
+   "page": 5,
+   "note": "decision flowchart for one/two-sample tests (one image)"
+  },
+  {
+   "kind": "heading",
+   "level": 1,
+   "start": "Chapter 10 Formulas",
+   "end": "Chapter 10 Formulas"
+  },
+  {
+   "kind": "table",
+   "page": 6,
+   "note": "goodness of fit / independence grid"
+  },
+  {
+   "kind": "heading",
+   "level": 1,
+   "start": "Chapter 11 Formulas",
+   "end": "Chapter 11 Formulas"
+  },
+  {
+   "kind": "table",
+   "page": 6,
+   "note": "one-way and two-way ANOVA grid with nested ANOVA tables"
+  },
+  {
+   "kind": "heading",
+   "level": 1,
+   "start": "Chapter 12 Formulas",
+   "end": "Chapter 12 Formulas"
+  },
+  {
+   "kind": "table",
+   "page": 6,
+   "note": "regression grid, first part (continues on page 7)"
+  },
+  {
+   "kind": "table",
+   "page": 7,
+   "note": "regression grid continued: residual, SE of estimate, R^2 etc."
+  },
+  {
+   "kind": "heading",
+   "level": 1,
+   "start": "Chapter 13 Formulas",
+   "end": "Chapter 13 Formulas"
+  },
+  {
+   "kind": "table",
+   "page": 7,
+   "note": "nonparametric grid: ranking, sign test, Wilcoxon (nested critical-value table), Mann-Whitney"
+  },
+  {
+   "kind": "heading",
+   "level": 2,
+   "start": "Mann-Whitney U Critical Values",
+   "end": "Mann-Whitney U Critical Values"
+  },
+  {
+   "kind": "table",
+   "page": 8,
+   "note": "critical values for alpha = 0.05 (title row is inside the table)"
+  },
+  {
+   "kind": "table",
+   "page": 8,
+   "note": "critical values for alpha = 0.01 (title row is inside the table)"
+  }
+ ],
+ "notes": [],
+ "must_not_contain": [
+  "Rachel L. Webb",
+  "| Page"
+ ]
+}

@@ -82,6 +82,8 @@ class DeepSeek:
             "max_tokens": max_tokens,
             "stream": False,
         }
+        if not thinking:
+            body["temperature"] = 0   # repeatable labels (ignored in thinking mode)
         last_err = None
         for attempt in range(retries):
             try:

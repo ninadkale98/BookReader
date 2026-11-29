@@ -87,17 +87,29 @@ async def fix_math(llm: DeepSeek, pdf: Path, result: dict, blocks: dict[str, Blo
     cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
     crops = out / "debug" / "math"
     crops.mkdir(parents=True, exist_ok=True)
+    # jobs: (target dict, field to rewrite, block ids, mode)
     jobs = []
     for ch in result["chapters"]:
         for sc in ch["scenes"]:
             ids = [s["block"] for s in sc["source"] if s.get("block") in blocks]
+            if sc["kind"] in ("figure", "table") and sc.get("caption"):
+                cap = [s["block"] for s in sc["source"] if s.get("role") == "caption" and s.get("block") in blocks]
+                if any(blocks[i].math for i in cap):
+                    jobs.append((sc, "caption", cap, "text"))
+                continue
             if not any(blocks[i].math for i in ids):
                 continue
-            if sc["kind"] in FIXABLE or sc["kind"] == "equation":
-                jobs.append((sc, ids))
+            if sc["kind"] in FIXABLE or sc["kind"] == "caption":
+                jobs.append((sc, "text", ids, "text"))
+            elif sc["kind"] == "equation":
+                jobs.append((sc, "latex", ids, "equation"))
+        for note in ch.get("notes", []):
+            ids = [s["block"] for s in note["source"] if s.get("block") in blocks]
+            if any(blocks[i].math for i in ids):
+                jobs.append((note, "text", ids, "text"))
 
-    async def run(sc, ids):
-        key = sc["kind"] + ":" + "|".join(ids)
+    async def run(sc, field, ids, mode):
+        key = field + ":" + "|".join(ids)
         if key not in cache:
             imgs = []
             by_page = collections.defaultdict(list)
@@ -108,7 +120,7 @@ async def fix_math(llm: DeepSeek, pdf: Path, result: dict, blocks: dict[str, Blo
                 path = crops / f"{ids[0]}_p{pg}.png"
                 render_region(pdf, pg, bb, path, zoom=3)
                 imgs.append({"type": "image_url", "image_url": {"url": _b64(path)}})
-            if sc["kind"] == "equation":
+            if mode == "equation":
                 r = await llm.json_chat(EQ_SYSTEM, [{"type": "text", "text": "Equation:"}] + imgs,
                                         max_tokens=2000, step="math")
                 cache[key] = {"latex": r.get("latex", "")}
@@ -117,15 +129,15 @@ async def fix_math(llm: DeepSeek, pdf: Path, result: dict, blocks: dict[str, Blo
                 r = await llm.json_chat(SYSTEM, [{"type": "text", "text": "PDF text (math garbled): " + garbled}] + imgs,
                                         max_tokens=4000, step="math")
                 cache[key] = {"text": r.get("text", "")}
-        return sc, ids, cache[key]
+        return sc, field, ids, mode, cache[key]
 
     # drop cached answers that a stricter check would now reject outright (e.g. markdown) so they are retried
     for k in [k for k, v in cache.items() if "**" in v.get("text", "")]:
         del cache[k]
 
     stats = {"scenes_with_math": len(jobs), "verified": 0, "rejected": 0, "equations": 0, "rejections": []}
-    for sc, ids, got in await asyncio.gather(*(run(sc, ids) for sc, ids in jobs)):
-        if sc["kind"] == "equation":
+    for sc, field, ids, mode, got in await asyncio.gather(*(run(*j) for j in jobs)):
+        if mode == "equation":
             sc["latex"] = got.get("latex", "")
             m1 = collections.Counter(_latex_letters(sc["latex"]))
             m2 = collections.Counter(_letters(" ".join(blocks[i].math_text for i in ids)))
@@ -139,15 +151,15 @@ async def fix_math(llm: DeepSeek, pdf: Path, result: dict, blocks: dict[str, Blo
         math_text = " ".join(blocks[i].math_text for i in ids)
         ok, why, overlap = verify(got.get("text", ""), plain, math_text)
         if ok:
-            if sc["kind"] == "list_item":
+            if sc.get("kind") == "list_item":
                 got["text"] = re.sub(r"^[•◦▪▸►‣∙·\-–—]\s*", "", got["text"])
-            sc["text"] = got["text"]
-            sc["math"] = True
+            sc[field] = got["text"]
+            sc["math" if field == "text" else f"{field}_math"] = True
             sc["math_check"] = overlap
             stats["verified"] += 1
         else:
-            sc["math_unverified"] = why
+            sc["math_unverified"] = f"{field}: {why}"
             stats["rejected"] += 1
-            stats["rejections"].append({"scene": sc.get("n"), "why": why})
+            stats["rejections"].append({"scene": sc.get("n"), "field": field, "why": why})
     cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=1))
     return stats

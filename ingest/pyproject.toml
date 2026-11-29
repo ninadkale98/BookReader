@@ -8,6 +8,7 @@ dependencies = ["pymupdf", "httpx", "python-dotenv"]
 [project.scripts]
 ingest = "ingest.cli:main"
 score = "ingest.score:main"
+suite = "ingest.suite:main"
 
 [build-system]
 requires = ["hatchling"]

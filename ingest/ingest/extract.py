@@ -31,6 +31,9 @@ class Block:
     hints: list[str] = field(default_factory=list)
     math: bool = False                     # contains inline math (math fonts / math symbols)
     plain_lines: list[str] = field(default_factory=list)   # lines with math spans blanked out
+    line_marks: list[str] = field(default_factory=list)    # footnote mark removed from the START of each line
+    table_id: str = ""                     # inside a detected ruled table
+    last_line_short: bool | None = None    # last line stops well before the right edge (paragraph ended)
     math_text: str = ""                    # concatenated text of math spans
 
     def to_dict(self):
@@ -45,6 +48,7 @@ class Page:
     width: float
     height: float
     blocks: list[Block]
+    tables: dict = field(default_factory=dict)   # table id -> bbox
 
 
 @dataclass
@@ -74,16 +78,25 @@ def dictionary_words() -> set[str]:
 
 
 _FIXES = {
-    "­": "",          # soft hyphen
     " ": " ",         # nbsp
     " ": " ", " ": " ", " ": " ", " ": " ",
     "ﬀ": "ff", "ﬁ": "fi", "ﬂ": "fl", "ﬃ": "ffi", "ﬄ": "ffl",
 }
 
 
+_SPACING_ACCENTS = {"¨": "\u0308", "´": "\u0301", "`": "\u0300", "ˆ": "\u0302", "˜": "\u0303",
+                    "¸": "\u0327", "ˇ": "\u030c", "˚": "\u030a", "¯": "\u0304"}
+
+
 def clean_chars(s: str) -> str:
     for a, b in _FIXES.items():
         s = s.replace(a, b)
+    if any(c in s for c in _SPACING_ACCENTS):
+        import unicodedata
+        # LaTeX PDFs often store "ï" as "¨" + dotless "ı" (accent first): compose them.
+        s = re.sub(r"([¨´`ˆ˜¸ˇ˚¯])([A-Za-zıȷ])",
+                   lambda m: unicodedata.normalize("NFC", m.group(2).replace("ı", "i").replace("ȷ", "j")
+                                                  + _SPACING_ACCENTS[m.group(1)]), s)
     return s
 
 
@@ -197,7 +210,8 @@ def _figure_regions(page: pymupdf.Page) -> list[pymupdf.Rect]:
                 break
         else:
             merged.append(pymupdf.Rect(r))
-    return [m for m in merged if _text_chars_in(words, m) < 300]
+    area = page.rect.width * page.rect.height
+    return [m for m in merged if not (m.get_area() > 0.5 * area and _text_chars_in(words, m) > 300)]
 
 
 def extract(pdf_path: Path) -> list[Page]:
@@ -207,73 +221,286 @@ def extract(pdf_path: Path) -> list[Page]:
     for page in doc:
         pno = page.number + 1
         blocks: list[Block] = []
-        figs = _figure_regions(page)
+        tables = {}
+        try:
+            for ti, t in enumerate(page.find_tables().tables, 1):
+                tb = pymupdf.Rect(t.bbox)
+                if t.row_count >= 2 and tb.width > 60 and tb.height > 20:
+                    tables[f"p{pno}_t{ti}"] = tuple(tb)
+        except Exception:
+            pass
+        figs = [f for f in _figure_regions(page)
+                if not any((f & pymupdf.Rect(tb)).get_area() > 0.5 * f.get_area() for tb in tables.values())]
         for fi, r in enumerate(figs, 1):
             blocks.append(Block(id=f"p{pno}_f{fi}", page=pno, kind="figure", bbox=tuple(r)))
-        bi = 0
+        raw = []   # per PDF block: list of line records
         for b in page.get_text("dict", flags=flags)["blocks"]:
             if b.get("type") != 0:
                 continue
-            lines, sizes, bold_chars, italic_chars, total = [], collections.Counter(), 0, 0, 0
-            plain_lines, math_parts, math_chars_n = [], [], 0
-            has_super = False
+            recs = []
             for ln in b["lines"]:
                 if abs(ln["dir"][1]) > 0.5:
                     continue              # vertical text (e.g. arXiv side stamp)
-                parts, plain = [], []
-                base_font = None
-                for sp in ln["spans"]:
-                    t = clean_chars(sp["text"])
-                    if not t:
-                        continue
-                    font = sp["font"].split("+")[-1]
-                    if t.strip() and re.fullmatch(r"[∗*†‡§¶]+", t.strip()):
-                        has_super = True      # footnote marks next to author names etc., not math
-                        continue
-                    is_math = bool(MATH_FONT.match(font)) or any(c in MATH_CHARS for c in t)
-                    # CMR/CMBX (roman math) only counts as math next to other math, or when it is not plain digits.
-                    if not is_math and re.match(r"^CM(R|BX|SS|TT)\d", font) and not re.fullmatch(r"[\d.,%\s]+", t):
-                        is_math = True
-                    if is_math:
-                        math_chars_n += len(t.strip())
-                        math_parts.append(t)
-                    # Superscript footnote markers glued to words: drop them, note the hint.
-                    if sp["flags"] & SUPERSCRIPT and len(t.strip()) <= 3 and not t.strip().isalpha() and not is_math:
-                        has_super = True
-                        continue
-                    n = len(t.strip())
-                    sizes[round(sp["size"], 1)] += n
-                    total += n
-                    if sp["flags"] & BOLD or "bold" in sp["font"].lower():
-                        bold_chars += n
-                    if sp["flags"] & ITALIC or "italic" in sp["font"].lower():
-                        italic_chars += n
-                    parts.append(t)
-                    plain.append(" " if is_math else t)
-                line = "".join(parts).strip()
-                if line:
-                    lines.append(line)
-                    plain_lines.append("".join(plain).strip())
-            if not lines:
-                continue
-            bi += 1
-            blk = Block(
-                id=f"p{pno}_b{bi}", page=pno, kind="text", bbox=tuple(b["bbox"]),
-                lines=lines, text=" ".join(lines),
-                size=sizes.most_common(1)[0][0] if sizes else 0.0,
-                bold=total > 0 and bold_chars / total > 0.6,
-                italic=total > 0 and italic_chars / total > 0.6,
-                math=math_chars_n >= 1, plain_lines=plain_lines, math_text=" ".join(math_parts),
-            )
-            if has_super:
-                blk.hints.append("had_superscript_marker")
-            r = pymupdf.Rect(blk.bbox)
-            if any(f.contains(r) or (f & r).get_area() > 0.6 * r.get_area() for f in figs):
-                blk.hints.append("inside_figure")
-            blocks.append(blk)
-        pages.append(Page(number=pno, width=page.rect.width, height=page.rect.height, blocks=blocks))
+                rec = _line_record(ln)
+                if rec:
+                    recs.append(rec)
+            recs = _merge_same_line(_attach_bullets(recs))
+            if recs:
+                raw.append(recs)
+        raw = _merge_overlapping(_merge_drop_caps(raw))
+        x0s = collections.Counter(round(r["bbox"][0]) for recs in raw for r in recs)
+        margins = sorted(x for x, n in x0s.items() if n >= 4)
+        bi = 0
+        for recs in raw:
+            for para in _split_paragraphs(recs, margins):
+                bi += 1
+                blk = _make_block(f"p{pno}_b{bi}", pno, para)
+                r = pymupdf.Rect(blk.bbox)
+                if any(f.contains(r) or (f & r).get_area() > 0.6 * r.get_area() for f in figs):
+                    blk.hints.append("inside_figure")
+                for tid, tb in tables.items():
+                    if (pymupdf.Rect(tb) & r).get_area() > 0.6 * max(r.get_area(), 1):
+                        blk.table_id = tid
+                        blk.hints.append("inside_table")
+                        break
+                blocks.append(blk)
+        pages.append(Page(number=pno, width=page.rect.width, height=page.rect.height, blocks=blocks, tables=tables))
     _add_hints(pages)
     return pages
+
+
+def _line_record(ln) -> dict | None:
+    """One text line: text, math-blanked text, leading footnote mark, size/style counts, bbox."""
+    parts, plain, spans = [], [], []
+    lead_mark, has_super, first_bold = "", False, False
+    sizes, bold, italic, total, math_n, math_parts = collections.Counter(), 0, 0, 0, 0, []
+    for sp in ln["spans"]:
+        t = clean_chars(sp["text"])
+        if not t:
+            continue
+        font = sp["font"].split("+")[-1]
+        if t.strip() and re.fullmatch(r"[∗*†‡§¶]+", t.strip()):
+            has_super = True              # footnote marks next to author names etc., not math
+            if not parts:
+                lead_mark += t.strip()
+            continue
+        is_math = bool(MATH_FONT.match(font)) or any(c in MATH_CHARS for c in t)
+        if not is_math and re.match(r"^CM(R|BX|SS|TT)\d", font) and not re.fullmatch(r"[\d.,%\s]+", t):
+            is_math = True
+        if sp["flags"] & SUPERSCRIPT and len(t.strip()) <= 3 and not t.strip().isalpha() and not is_math:
+            has_super = True              # superscript footnote marker glued to a word
+            if not parts:
+                lead_mark += t.strip()
+            continue
+        if is_math:
+            math_n += len(t.strip())
+            math_parts.append(t)
+        n = len(t.strip())
+        sizes[round(sp["size"], 1)] += n
+        total += n
+        if sp["flags"] & BOLD or "bold" in sp["font"].lower():
+            bold += n
+        if sp["flags"] & ITALIC or "italic" in sp["font"].lower():
+            italic += n
+        if not parts:
+            first_bold = bool(sp["flags"] & BOLD or "bold" in sp["font"].lower())
+        parts.append(t)
+        plain.append(" " if is_math else t)
+        spans.append((t, sp["size"]))
+    text = "".join(parts).strip()
+    if not text:
+        return None
+    # Drop cap inside the line: one big capital letter followed by a space ("I t is a truth")
+    if len(spans) >= 2 and len(spans[0][0].strip()) == 1 and spans[0][0].strip().isupper() \
+            and spans[0][1] >= 1.6 * max(sz for _, sz in spans[1:]):
+        rest = "".join(t for t, _ in spans[1:]).lstrip()
+        text = spans[0][0].strip() + rest
+        sizes[round(spans[0][1], 1)] -= 1
+    return dict(text=text, plain="".join(plain).strip(), mark=lead_mark, super=has_super, sizes=sizes,
+                first_bold=first_bold,
+                bold=bold, italic=italic, total=total, math_n=math_n, math=" ".join(math_parts),
+                bbox=tuple(ln["bbox"]))
+
+
+BULLETS = "•◦▪▸►‣∙·■□●○–-"
+
+
+def _attach_bullets(recs: list[dict]) -> list[dict]:
+    """A bullet printed as its own little line ("•") is attached to the item text on the same baseline."""
+    out = []
+    i = 0
+    while i < len(recs):
+        r = recs[i]
+        t = r["text"].strip()
+        if len(t) == 1 and t in BULLETS and i + 1 < len(recs):
+            nxt = recs[i + 1]
+            if abs(nxt["bbox"][1] - r["bbox"][1]) < 4 and 0 <= nxt["bbox"][0] - r["bbox"][2] < 40:
+                nxt["text"] = "• " + nxt["text"]
+                nxt["plain"] = "• " + nxt["plain"]
+                nxt["bullet"] = True
+                nxt["bbox"] = (r["bbox"][0], min(r["bbox"][1], nxt["bbox"][1]), nxt["bbox"][2], max(r["bbox"][3], nxt["bbox"][3]))
+                i += 1
+                continue
+        if t[:1] in "•◦▪▸►‣●○" and len(t) > 2:
+            r["bullet"] = True
+        out.append(r)
+        i += 1
+    return out
+
+
+def _merge_same_line(recs: list[dict]) -> list[dict]:
+    """PDF 'lines' on the same baseline (section number + title, bold run-in label + text) become one line."""
+    out: list[dict] = []
+    for r in recs:
+        if out:
+            p = out[-1]
+            size = max(max(p["sizes"], default=10), max(r["sizes"], default=10))
+            pc, rc = (p["bbox"][1] + p["bbox"][3]) / 2, (r["bbox"][1] + r["bbox"][3]) / 2
+            psz = max(p["sizes"], key=p["sizes"].get, default=0)
+            rsz = max(r["sizes"], key=r["sizes"].get, default=0)
+            if abs(pc - rc) < 0.3 * size and r["bbox"][0] >= p["bbox"][2] - 1 and not r.get("bullet") \
+                    and abs(psz - rsz) <= 1.0:
+                gap = r["bbox"][0] - p["bbox"][2]
+                sep = " " if gap > 0.15 * size and not p["text"].endswith(" ") else ""
+                p["text"] = p["text"].rstrip() + sep + r["text"].lstrip() if sep else p["text"] + r["text"]
+                p["plain"] = p["plain"] + (sep or "") + r["plain"]
+                p["sizes"] = p["sizes"] + r["sizes"]
+                for k in ("bold", "italic", "total", "math_n"):
+                    p[k] += r[k]
+                p["math"] = (p["math"] + " " + r["math"]).strip()
+                p["super"] = p["super"] or r["super"]
+                p["bbox"] = (p["bbox"][0], min(p["bbox"][1], r["bbox"][1]), r["bbox"][2], max(p["bbox"][3], r["bbox"][3]))
+                continue
+        out.append(r)
+    return out
+
+
+def _merge_overlapping(raw: list[list[dict]]) -> list[list[dict]]:
+    """Blocks that physically overlap are fragments of one paragraph (sub/superscripts split by the PDF)."""
+    def bbox(recs):
+        return (min(r["bbox"][0] for r in recs), min(r["bbox"][1] for r in recs),
+                max(r["bbox"][2] for r in recs), max(r["bbox"][3] for r in recs))
+
+    groups = [list(g) for g in raw]
+    changed = True
+    while changed:
+        changed = False
+        for i in range(len(groups)):
+            for j in range(i + 1, len(groups)):
+                a, b = bbox(groups[i]), bbox(groups[j])
+                ix = max(0, min(a[2], b[2]) - max(a[0], b[0]))
+                iy = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+                small = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1])) or 1
+                if ix * iy > 0.5 * small:
+                    merged = groups[i] + groups[j]
+                    merged.sort(key=lambda r: (round((r["bbox"][1] + r["bbox"][3]) / 2 / 4), r["bbox"][0]))
+                    groups[i] = merged
+                    del groups[j]
+                    changed = True
+                    break
+            if changed:
+                break
+    return groups
+
+
+def _merge_drop_caps(raw: list[list[dict]]) -> list[list[dict]]:
+    """A drop cap printed as its own block (one big capital) is glued to the paragraph beside it."""
+    out = list(raw)
+    for recs in list(raw):
+        if len(recs) != 1:
+            continue
+        r = recs[0]
+        t = r["text"].strip()
+        size = max(r["sizes"], default=0)
+        if not (len(t) == 1 and t.isalpha() and t.isupper()):
+            continue
+        x0, y0, x1, y1 = r["bbox"]
+        for other in raw:
+            if other is recs:
+                continue
+            f = other[0]
+            osize = max(f["sizes"], default=0)
+            if osize and size >= 1.6 * osize and -2 <= f["bbox"][0] - x1 <= 25 and abs(f["bbox"][1] - y0) < 0.6 * size:
+                f["text"] = t + f["text"].lstrip()
+                f["plain"] = t + f["plain"].lstrip()
+                out.remove(recs)
+                break
+    return out
+
+
+def _split_paragraphs(recs: list[dict], margins: list[int] | None = None) -> list[list[dict]]:
+    """PDF blocks can hold several paragraphs when paragraphs are marked only by a first-line indent.
+    Split before every indented line, unless the block looks centred. Indentation is measured from the
+    page's usual left margin for this column (a left x where many lines start), not just inside the block."""
+    left = min(r["bbox"][0] for r in recs)
+    near = [m for m in (margins or []) if m <= left + 1 and left - m < 40]
+    if near:
+        left = min(near)
+    if len(recs) < 2:
+        if recs:
+            size = max(recs[0]["sizes"], default=10)
+            recs[0]["indented"] = recs[0]["bbox"][0] - left > max(5.0, 0.8 * size) if near else None
+            if recs[0]["indented"] is None:
+                del recs[0]["indented"]
+        return [recs]
+    right = max(r["bbox"][2] for r in recs)
+    size = max((max(r["sizes"], default=0) for r in recs), default=10)
+    th = max(5.0, 0.8 * size)
+    indented = [r["bbox"][0] - left > th and r["bbox"][0] - left < 0.3 * (right - left) for r in recs]
+    centred = [abs((r["bbox"][0] - left) - (right - r["bbox"][2])) < th and r["bbox"][0] - left > th for r in recs]
+    if sum(centred) > 0.5 * len(recs):
+        return [recs]                      # centred text (titles, verse), not indent-style paragraphs
+    out, cur = [], [recs[0]]
+    for r, ind, prev in zip(recs[1:], indented[1:], recs[:-1]):
+        prev_short = prev["bbox"][2] < right - 2 * size
+        new_line_below = r["bbox"][1] >= prev["bbox"][3] - 0.3 * size
+        real_lines = len(prev["text"].strip()) >= 4 and len(r["text"].strip()) >= 4
+        size_jump = (new_line_below and real_lines and
+                     abs(max(r["sizes"], key=r["sizes"].get, default=0) - max(prev["sizes"], key=prev["sizes"].get, default=0)) >= 1.5)
+        if r.get("bullet") or size_jump or (ind and new_line_below and real_lines
+                               and (prev_short or prev["text"].rstrip()[-1:] in '.?!:"”’)')):
+            out.append(cur)
+            cur = [r]
+        else:
+            cur.append(r)
+    out.append(cur)
+    for part in out:                       # remember the indent of each paragraph's first line
+        part[0]["indented"] = part[0]["bbox"][0] - left > th
+        part[0]["column_left"] = left
+    return out
+
+
+def _make_block(bid: str, pno: int, recs: list[dict]) -> Block:
+    sizes = collections.Counter()
+    for r in recs:
+        sizes.update(r["sizes"])
+    total = sum(r["total"] for r in recs) or 1
+    bb = (min(r["bbox"][0] for r in recs), min(r["bbox"][1] for r in recs),
+          max(r["bbox"][2] for r in recs), max(r["bbox"][3] for r in recs))
+    blk = Block(
+        id=bid, page=pno, kind="text", bbox=bb,
+        lines=[r["text"] for r in recs], text=" ".join(r["text"] for r in recs),
+        size=sizes.most_common(1)[0][0] if sizes else 0.0,
+        bold=sum(r["bold"] for r in recs) / total > 0.6,
+        italic=sum(r["italic"] for r in recs) / total > 0.6,
+        math=sum(r["math_n"] for r in recs) >= 1,
+        plain_lines=[r["plain"] for r in recs],
+        math_text=" ".join(r["math"] for r in recs if r["math"]),
+        line_marks=[r["mark"] for r in recs],
+    )
+    if any(r["super"] for r in recs):
+        blk.hints.append("had_superscript_marker")
+    if recs[0].get("first_bold") and not blk.bold:
+        blk.hints.append("starts_with_bold")       # run-in heading ("Model Architecture  BERT's model…")
+    if len(recs) >= 2:
+        right = max(r["bbox"][2] for r in recs)
+        blk.last_line_short = recs[-1]["bbox"][2] < right - 2.5 * max(blk.size, 6)
+    if len(recs) >= 2 and "indented" not in recs[0]:
+        left = min(r["bbox"][0] for r in recs[1:])
+        recs[0]["indented"] = recs[0]["bbox"][0] - left > max(5.0, 0.8 * blk.size)
+    if "indented" in recs[0]:
+        blk.hints.append("first_line_indented" if recs[0]["indented"] else "first_line_flush")
+    return blk
 
 
 def _norm(t: str) -> str:
@@ -304,7 +531,7 @@ def _add_hints(pages: list[Page]) -> None:
                 b.hints.append("bottom_of_page")
             if edge_texts[_norm(b.text)] >= 3 and (b.bbox[1] < 0.12 * p.height or b.bbox[3] > 0.9 * p.height):
                 b.hints.append("repeats_on_other_pages")
-            if re.fullmatch(r"[\divxlcIVXLC\-–— .]{1,8}", b.text):
+            if re.fullmatch(r"[\divxlcIVXLC\-–— .\ue000-\uf8ff]{1,8}", b.text):
                 b.hints.append("number_only")
             if b.size >= body + 1.5:
                 b.hints.append("larger_font")

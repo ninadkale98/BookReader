@@ -1,0 +1,371 @@
+{
+ "pdf": "pride-and-prejudice.pdf",
+ "pages": "1-10",
+ "note": "Hand-checked against page images and raw PDF text 2026-11-28 (Planet eBook edition). Page 1 is the cover: title and byline are kept; the publisher ad text on it (hidden under the cover photo) and the decorative cover photo itself are dropped. Running footers alternate 'Pride and Prejudice' (even pages) / 'Free eBooks at Planet eBook.com' (odd pages) with page numbers; all dropped. Because the title 'Pride and Prejudice' is a real scene, the bare running footer cannot be in must_not_contain; leaks are caught via page-break join strings and extra scenes instead. Drop caps (I, M, N) joined. One scene per printed paragraph; each line of dialogue is its own paragraph. Pages 5 and 9 hold only the tail of a paragraph from the previous page. Last paragraph is cut at the page-10 boundary ('upper win-' continues on p11).",
+ "scenes": [
+  {
+   "kind": "title",
+   "start": "Pride and Prejudice",
+   "end": "Pride and Prejudice"
+  },
+  {
+   "kind": "byline",
+   "start": "By Jane Austen",
+   "end": "By Jane Austen"
+  },
+  {
+   "kind": "heading",
+   "level": 1,
+   "start": "Chapter 1",
+   "end": "Chapter 1"
+  },
+  {
+   "kind": "para",
+   "start": "It is a truth universally acknowledged,",
+   "end": "must be in want of a wife."
+  },
+  {
+   "kind": "para",
+   "start": "However little known the feelings or views",
+   "end": "one or other of their daughters."
+  },
+  {
+   "kind": "para",
+   "start": "‘My dear Mr. Bennet,’ said his lady",
+   "end": "that Netherfield Park is let at last?’"
+  },
+  {
+   "kind": "para",
+   "start": "Mr. Bennet replied that he had not.",
+   "end": "Mr. Bennet replied that he had not."
+  },
+  {
+   "kind": "para",
+   "start": "‘But it is,’ returned she; ‘for",
+   "end": "and she told me all about it.’"
+  },
+  {
+   "kind": "para",
+   "start": "Mr. Bennet made no answer.",
+   "end": "Mr. Bennet made no answer."
+  },
+  {
+   "kind": "para",
+   "start": "‘Do you not want to know who",
+   "end": "cried his wife impatiently."
+  },
+  {
+   "kind": "para",
+   "start": "‘YOU want to tell me, and",
+   "end": "no objection to hearing it.’"
+  },
+  {
+   "kind": "para",
+   "start": "This was invitation enough.",
+   "end": "This was invitation enough."
+  },
+  {
+   "kind": "para",
+   "start": "‘Why, my dear, you must know,",
+   "end": "by the end of next week.’",
+   "contains": [
+    "some of his servants are to be in the house"
+   ]
+  },
+  {
+   "kind": "para",
+   "start": "‘What is his name?’",
+   "end": "‘What is his name?’"
+  },
+  {
+   "kind": "para",
+   "start": "‘Bingley.’",
+   "end": "‘Bingley.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘Is he married or single?’",
+   "end": "‘Is he married or single?’"
+  },
+  {
+   "kind": "para",
+   "start": "‘Oh! Single, my dear, to be sure!",
+   "end": "What a fine thing for our girls!’"
+  },
+  {
+   "kind": "para",
+   "start": "‘How so? How can it affect them?’",
+   "end": "‘How so? How can it affect them?’"
+  },
+  {
+   "kind": "para",
+   "start": "‘My dear Mr. Bennet,’ replied his wife,",
+   "end": "thinking of his marrying one of them.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘Is that his design in settling here?’",
+   "end": "‘Is that his design in settling here?’"
+  },
+  {
+   "kind": "para",
+   "start": "‘Design! Nonsense, how can you talk so!",
+   "end": "visit him as soon as he comes.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘I see no occasion for that.",
+   "end": "may like you the best of the party.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘My dear, you flatter me.",
+   "end": "thinking of her own beauty.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘In such cases, a woman has not",
+   "end": "much beauty to think of.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘But, my dear, you must indeed go",
+   "end": "when he comes into the neighbourhood.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘It is more than I engage for,",
+   "end": "I engage for, I assure you.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘But consider your daughters. Only think",
+   "end": "to visit him if you do not.’",
+   "contains": [
+    "what an establishment it would be"
+   ]
+  },
+  {
+   "kind": "para",
+   "start": "‘You are over-scrupulous, surely.",
+   "end": "good word for my little Lizzy.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘I desire you will do no such thing.",
+   "end": "always giving HER the preference.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘They have none of them much to recommend them,’",
+   "end": "more of quickness than her sisters.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘Mr. Bennet, how CAN you abuse",
+   "end": "compassion for my poor nerves.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘You mistake me, my dear.",
+   "end": "these last twenty years at least.’"
+  },
+  {
+   "kind": "para",
+   "start": "Mr. Bennet was so odd a mixture",
+   "end": "its solace was visiting and news.",
+   "contains": [
+    "When she was discontented, she fancied herself nervous."
+   ]
+  },
+  {
+   "kind": "heading",
+   "level": 1,
+   "start": "Chapter 2",
+   "end": "Chapter 2"
+  },
+  {
+   "kind": "para",
+   "start": "Mr. Bennet was among the earliest of those",
+   "end": "he suddenly addressed her with:"
+  },
+  {
+   "kind": "para",
+   "start": "‘I hope Mr. Bingley will like it, Lizzy.’",
+   "end": "‘I hope Mr. Bingley will like it, Lizzy.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘We are not in a way to know",
+   "end": "‘since we are not to visit.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘But you forget, mamma,’ said Elizabeth,",
+   "end": "promised to introduce him.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘I do not believe Mrs. Long will",
+   "end": "I have no opinion of her.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘No more have I,’ said Mr. Bennet;",
+   "end": "do not depend on her serving you.’"
+  },
+  {
+   "kind": "para",
+   "start": "Mrs. Bennet deigned not to make any reply,",
+   "end": "began scolding one of her daughters."
+  },
+  {
+   "kind": "para",
+   "start": "‘Don’t keep coughing so, Kitty,",
+   "end": "You tear them to pieces.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘Kitty has no discretion in her coughs,’",
+   "end": "‘she times them ill.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘I do not cough for my own amusement,’",
+   "end": "‘When is your next ball to be, Lizzy?’"
+  },
+  {
+   "kind": "para",
+   "start": "‘To-morrow fortnight.’",
+   "end": "‘To-morrow fortnight.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘Aye, so it is,’ cried her mother,",
+   "end": "she will not know him herself.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘Then, my dear, you may have",
+   "end": "introduce Mr. Bingley to HER.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘Impossible, Mr. Bennet, impossible,",
+   "end": "how can you be so teasing?’"
+  },
+  {
+   "kind": "para",
+   "start": "‘I honour your circumspection.",
+   "end": "I will take it on myself.’"
+  },
+  {
+   "kind": "para",
+   "start": "The girls stared at their father.",
+   "end": "said only, ‘Nonsense, nonsense!’"
+  },
+  {
+   "kind": "para",
+   "start": "‘What can be the meaning of that emphatic exclamation?’",
+   "end": "read great books and make extracts.’"
+  },
+  {
+   "kind": "para",
+   "start": "Mary wished to say something sensible,",
+   "end": "but knew not how."
+  },
+  {
+   "kind": "para",
+   "start": "‘While Mary is adjusting her ideas,’",
+   "end": "‘let us return to Mr. Bingley.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘I am sick of Mr. Bingley,’ cried his wife.",
+   "end": "‘I am sick of Mr. Bingley,’ cried his wife."
+  },
+  {
+   "kind": "para",
+   "start": "‘I am sorry to hear THAT;",
+   "end": "we cannot escape the acquaintance now.’"
+  },
+  {
+   "kind": "para",
+   "start": "The astonishment of the ladies was just",
+   "end": "what she had expected all the while."
+  },
+  {
+   "kind": "para",
+   "start": "‘How good it was in you,",
+   "end": "never said a word about it till now.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘Now, Kitty, you may cough as much",
+   "end": "fatigued with the raptures of his wife."
+  },
+  {
+   "kind": "para",
+   "start": "‘What an excellent father you have, girls!’",
+   "end": "dance with you at the next ball.’"
+  },
+  {
+   "kind": "para",
+   "start": "‘Oh!’ said Lydia stoutly,",
+   "end": "the youngest, I’m the tallest.’"
+  },
+  {
+   "kind": "para",
+   "start": "The rest of the evening was spent",
+   "end": "when they should ask him to dinner.",
+   "contains": [
+    "conjecturing how soon he would return"
+   ]
+  },
+  {
+   "kind": "heading",
+   "level": 1,
+   "start": "Chapter 3",
+   "end": "Chapter 3"
+  },
+  {
+   "kind": "para",
+   "start": "Not all that Mrs. Bennet, however,",
+   "end": "Mr. Bingley’s heart were entertained."
+  },
+  {
+   "kind": "para",
+   "start": "‘If I can but see one of my daughters",
+   "end": "I shall have nothing to wish for.’"
+  },
+  {
+   "kind": "para",
+   "start": "In a few days Mr. Bingley returned",
+   "end": "the advantage of ascertaining from an upper"
+  }
+ ],
+ "notes": [],
+ "must_not_contain": [
+  "Free eBooks at Planet eBook.com",
+  "Planet eBook",
+  "Download free eBooks",
+  "Subscribe to our free eBooks blog",
+  "email newsletter",
+  "Prejudice Chapter",
+  "Prejudice lishment",
+  "Prejudice ‘I am sick",
+  "Prejudice 10",
+  "10 Chapter",
+  "I t is a truth",
+  "M r. Bennet was",
+  "N ot all that",
+  "\uf645",
+  "\uf646",
+  "\uf647",
+  "\uf648",
+  "\uf649",
+  "\uf64a",
+  "\uf64b",
+  "\uf64c"
+ ]
+}

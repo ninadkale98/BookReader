@@ -1,7 +1,7 @@
 {
  "pdf": "attention-is-all-you-need.pdf",
  "pages": "1-10",
- "note": "Hand-checked against page images 2026-11-28. Single-column paper. 'math': paragraph has inline math that must come out as LaTeX ($...$). Ends are checked within the last 160 characters, so anchors avoid trailing math.",
+ "note": "Hand-checked against page images 2026-11-28. Single-column paper. 'math': paragraph has inline math that must come out as LaTeX ($...$). Ends are checked within the last 160 characters, so anchors avoid trailing math. Notes and Table 1 caption math added 2026-11-28 (pages 1, 4, 6, 8 checked).",
  "scenes": [
   {
    "kind": "front_matter",
@@ -294,7 +294,8 @@
    "start": "",
    "end": "",
    "page": 6,
-   "caption_start": "Table 1: Maximum path lengths, per-layer complexity"
+   "caption_start": "Table 1: Maximum path lengths, per-layer complexity",
+   "caption_math": true
   },
   {
    "kind": "heading",
@@ -625,5 +626,28 @@
   "dmodel = 512",
   "github.com/ tensorflow",
   "arXiv:1706.03762"
+ ],
+ "notes": [
+  {
+   "start": "Equal contribution. Listing order is random.",
+   "end": "massively accelerating our research."
+  },
+  {
+   "start": "Work performed while at Google Brain.",
+   "end": "Work performed while at Google Brain."
+  },
+  {
+   "start": "Work performed while at Google Research.",
+   "end": "Work performed while at Google Research."
+  },
+  {
+   "start": "To illustrate why the dot products get large,",
+   "end": "has mean 0 and variance",
+   "math": true
+  },
+  {
+   "start": "We used values of 2.8, 3.7, 6.0 and 9.5 TFLOPS",
+   "end": "for K80, K40, M40 and P100, respectively."
+  }
  ]
 }

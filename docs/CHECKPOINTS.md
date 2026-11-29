@@ -4,6 +4,26 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-009 — 7-PDF test suite; 4 perfect, 3 with known issues (2026-11-28)
+**Phase:** 3 (ingestion build)
+**Done:**
+- New test PDFs + independent hand-checked golden files (written from page images only, never from pipeline output; spec in `testdata/golden/GOLDEN_SPEC.md`):
+  BERT (two-column LaTeX), Word formula packet (Cambria Math), Pride and Prejudice (novel, dialogue, drop caps), NASA "NACA to NASA to NOW" p17-26 (photos), CRS report (Word, 30 footnotes)
+- `suite` command runs every test and prints one table (`ingest/.venv/bin/suite [--reuse] [--only a,b]`)
+- Pipeline additions: paragraph split by first-line indent (page margins), drop caps, soft hyphens, bullets, same-line merge, overlapping-fragment merge, ruled-table detection (PyMuPDF find_tables), footnote splitting/marks/continuations, math in captions + footnotes, table notes, hanging-indent references, accent composition, cover/banner images, continuation veto (short last line / sentence end), temperature 0 labels
+- Results (one full run): lessons 17/17, attention 106/106 (30/30 math, 5/5 notes), pride 65/65, crs 48/48 + 30/30 notes — PERFECT; nasa 37/38; bert 90/113 content; word-math 38/40 of found (40/47 found); scanned rejected
+- Full suite cost per run ≈ $0.04
+
+**Known open issues:**
+- NASA p20: PyMuPDF itself puts body text and the photo caption beside it on one line → caption picks up body text
+- BERT (two-column): run-in paragraphs, inline softmax formula region, a few table captions, references across columns, table text leak (booktabs table not detected)
+- Word math: formulas live in table cells; several tables/headings mis-grouped; true Word equations inside prose still untested (need a better sample PDF)
+- Labels vary slightly between runs (LLM); scores can move ±1-2 scenes
+
+**Next:** fix BERT/NASA issues, get a Word PDF with equations in running text, then full-book runs
+
+---
+
 ## cp-008 — 100% on both 10-page tests, inline math as verified LaTeX (2026-11-28)
 **Phase:** 3 (ingestion build)
 **Done:**

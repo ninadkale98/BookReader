@@ -1,0 +1,14 @@
+{
+ "tests": [
+  {"name": "lessons",   "pdf": "lessons-of-history-cpc.pdf",     "pages": "1-10",  "golden": "lessons-p1-10.json",   "type": "digital e-book"},
+  {"name": "attention", "pdf": "attention-is-all-you-need.pdf",  "pages": "1-10",  "golden": "attention-p1-10.json", "type": "LaTeX paper, math"},
+  {"name": "bert",      "pdf": "bert-two-column.pdf",            "pages": "1-10",  "golden": "bert-p1-10.json",      "type": "two-column paper"},
+  {"name": "word-math", "pdf": "word-math-statistics.pdf",       "pages": "1-8",   "golden": "word-math-p1-8.json",  "type": "Word equations"},
+  {"name": "pride",     "pdf": "pride-and-prejudice.pdf",        "pages": "1-10",  "golden": "pride-p1-10.json",     "type": "novel, dialogue"},
+  {"name": "nasa",      "pdf": "nasa-naca-to-now.pdf",           "pages": "17-26", "golden": "nasa-p17-26.json",     "type": "book with photos"},
+  {"name": "crs",       "pdf": "crs-continuing-resolutions.pdf", "pages": "1-10",  "golden": "crs-p1-10.json",       "type": "footnote-heavy (Word)"}
+ ],
+ "reject": [
+  {"name": "scanned", "pdf": "REJECT-scanned-lessons-of-history.pdf"}
+ ]
+}

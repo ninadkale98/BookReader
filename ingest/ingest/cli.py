@@ -54,6 +54,7 @@ async def run(args) -> int:
     print("[2/6] extract blocks, fonts, positions, figures")
     pages = ex.extract(pdf)
     first, last = _page_range(args.pages, len(pages))
+    before = next((p for p in pages if p.number == first - 1), None)
     pages = [p for p in pages if first <= p.number <= last]
     nblocks = sum(len(p.blocks) for p in pages)
     print(f"      pages {first}-{last}: {nblocks} blocks, "
@@ -69,7 +70,8 @@ async def run(args) -> int:
         else:
             print(f"[3/6] label with {args.model} (thinking {'on' if args.thinking else 'off'}, "
                   f"{'peak' if is_peak() else 'off-peak'} prices), batches of {args.batch} pages")
-            batches = await label_book(llm, pages, insp.toc, batch_size=args.batch, thinking=args.thinking)
+            batches = await label_book(llm, pages, insp.toc, batch_size=args.batch, thinking=args.thinking,
+                                       before=before)
             _dump(labels_path, batches)
         print(f"      {llm.usage.summary()['cost_usd']} USD so far")
 
@@ -102,7 +104,7 @@ async def run(args) -> int:
 
                 async def fix(i):
                     bp = [by_no[n] for n in batches[i]["_pages"]]
-                    ctx = by_no.get(bp[0].number - 1)
+                    ctx = by_no.get(bp[0].number - 1) or (before if bp[0].number == first else None)
                     return i, await label_batch(llm, bp, ctx, ask_book=(i == 0), toc=insp.toc,
                                                 thinking=True, step="repair")
                 for i, r in await asyncio.gather(*(fix(i) for i in redo)):

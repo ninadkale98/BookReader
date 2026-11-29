@@ -15,8 +15,16 @@ import sys
 from pathlib import Path
 
 
+def plain_norm(t: str) -> str:
+    return re.sub(r"\s+", " ", t.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')).strip().lower()
+
+
 def norm(t: str) -> str:
-    return re.sub(r"\s+", " ", t.replace("’", "'").replace("“", '"').replace("”", '"')).strip().lower()
+    # LaTeX markup does not count as text for anchors: BERT$_{\text{BASE}}$ == BERT_BASE == BERTBASE
+    t = re.sub(r"\\(text|mathrm|mathit|textit|textbf|mathbf)\b", "", t)
+    t = re.sub(r"[${}_]", "", t)
+    t = t.replace("ﬁ", "fi").replace("ﬂ", "fl")
+    return re.sub(r"\s+", " ", t.replace("’", "'").replace("‘", "'").replace("“", '"').replace("”", '"')).strip().lower()
 
 
 def score(out_dir: Path, golden_path: Path) -> dict:
@@ -26,19 +34,30 @@ def score(out_dir: Path, golden_path: Path) -> dict:
         produced += json.loads(f.read_text())["scenes"]
     used = set()
     matched, ends_ok, kinds_ok, misses = 0, 0, 0, []
-    math_ok, math_total = 0, 0
+    math_ok, math_total, grouped = 0, 0, 0
     for gs in g["scenes"]:
         hit = None
         for i, ps in enumerate(produced):
             if i in used:
                 continue
+            if hit is not None and not (gs["kind"] in ("figure", "table", "equation") and not gs.get("start")):
+                break
             if gs["kind"] in ("figure", "table", "equation") and not gs.get("start"):
                 if ps["kind"] == gs["kind"] and ps["source"][0]["page"] == gs["page"]:
+                    if gs.get("caption_start") and not norm(ps.get("caption") or "").startswith(norm(gs["caption_start"])):
+                        if hit is None:
+                            hit = i          # fallback: first same-kind scene on the page
+                        continue
                     hit = i
                     break
             elif norm(ps.get("text", "")).startswith(norm(gs["start"])):
                 hit = i
                 break
+        if hit is None and gs.get("group_ok") and any(
+                p["kind"] == gs["kind"] and p["source"][0]["page"] == gs.get("page") for p in produced):
+            grouped += 1      # e.g. several screenshots of one strip delivered as one figure: acceptable
+            matched += 1; ends_ok += 1; kinds_ok += 1
+            continue
         if hit is None:
             misses.append("NOT FOUND " + (gs.get("start") or f"{gs['kind']} p{gs.get('page')}"))
             continue
@@ -61,6 +80,13 @@ def score(out_dir: Path, golden_path: Path) -> dict:
         if gs.get("must_contain_any") and not any(x in ps.get("text", "") for x in gs["must_contain_any"]):
             ok = False
             misses.append(f"MISSING any of {gs['must_contain_any']} in {label[:30]}")
+        if gs.get("caption_math"):
+            math_total += 1
+            if re.search(r"\$[^$]+\$", ps.get("caption") or ""):
+                math_ok += 1
+            else:
+                ok = False
+                misses.append(f"NO LATEX in caption of {label[:40]}")
         if gs.get("math"):
             math_total += 1
             if re.search(r"\$[^$]+\$", ps.get("text", "")):
@@ -73,16 +99,43 @@ def score(out_dir: Path, golden_path: Path) -> dict:
             kinds_ok += 1
         else:
             misses.append(f"KIND {(gs.get('start') or gs['kind'])[:30]}: want {gs['kind']} got {ps['kind']}")
+    # footnotes / endnotes
+    notes = []
+    for f in sorted((out_dir / "chapters").glob("*.json")):
+        notes += json.loads(f.read_text()).get("notes", [])
+    notes_ok, notes_used = 0, set()
+    for gn in g.get("notes", []):
+        hit = next((i for i, n in enumerate(notes) if i not in notes_used and norm(n["text"]).startswith(norm(gn["start"]))), None)
+        if hit is None:
+            misses.append(f"NOTE NOT FOUND {gn['start'][:40]}")
+            continue
+        notes_used.add(hit)
+        t = notes[hit]["text"]
+        good = norm(gn["end"]) in norm(t)[-160 - len(gn["end"]):]
+        if not good:
+            misses.append(f"NOTE END {gn['start'][:30]}… got …{t[-50:]}")
+        if gn.get("math"):
+            math_total += 1
+            if re.search(r"\$[^$]+\$", t):
+                math_ok += 1
+            else:
+                good = False
+                misses.append(f"NO LATEX in note {gn['start'][:30]}")
+        notes_ok += good
+    extra_notes = [n["text"][:50] for i, n in enumerate(notes) if i not in notes_used] if g.get("notes") is not None else []
     extra = [f"{p['kind']}: {(p.get('text') or p.get('image') or '')[:50]!r}" for i, p in enumerate(produced) if i not in used]
-    all_text = " ".join(norm(p.get("text", "")) for p in produced)
-    leaks = [m for m in g.get("must_not_contain", []) if norm(m) in all_text]
+    all_text = " ".join(plain_norm(p.get("text", "") or "") for p in produced)
+    leaks = [m for m in g.get("must_not_contain", []) if plain_norm(m) in all_text]
     n = len(g["scenes"])
-    perfect = matched == n and ends_ok == n and kinds_ok == n and not extra and not leaks
+    gn_total = len(g.get("notes", []))
+    perfect = (matched == n and ends_ok == n and kinds_ok == n and not extra and not leaks
+               and notes_ok == gn_total and not extra_notes and math_ok == math_total)
     return {
         "golden_scenes": n, "produced_scenes": len(produced),
         "recall": round(matched / n, 3), "precision": round(matched / max(len(produced), 1), 3),
         "content_correct": f"{ends_ok}/{matched}", "kinds_correct": f"{kinds_ok}/{matched}",
         "inline_math_as_latex": f"{math_ok}/{math_total}",
+        "notes_correct": f"{notes_ok}/{gn_total}", "extra_notes": extra_notes,
         "extra_scenes": extra, "leaks": leaks, "problems": misses, "perfect": perfect,
     }
 
