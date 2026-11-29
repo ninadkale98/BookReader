@@ -4,6 +4,12 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-024 — Story narration (VoiceStudio, local) (2026-11-29)
+**Done:** `backend/scripts/narrate.py` narrates a book on the Mac with VoiceStudio (OmniVoice, voice cloned from voice-samples/3 "man, deeper voice" → `voice-samples/narrator-ref.wav`, seed 7, num_step 16 ≈ real-time): per paragraph → audio + faster-whisper small.en word timings aligned to the book text (difflib, gaps interpolated) → AAC in book-assets/{owner}/{book}/audio/narrator-m1/{n}.m4a + row in `narrations` (migration 20261129000003, RLS owner-or-public; bucket allows audio). Resumable, deletes VoiceStudio history per paragraph, runs under caffeinate. App: Listen plays narration clips with exact word highlight, falls back to Apple voice for paragraphs without a clip; Read aloud on a selection plays that part of the narrator's clip. Men Without Women narration running in the background (~7 h, log out/narrate-men-without-women.log); P&P ¶1–5 narrated (test).
+**Licence:** OmniVoice weights CC-BY-NC — personal use only; switch engine before any paid/public launch.
+
+---
+
 ## cp-023 — Glass buttons, bottom bar, Contents jump fix (2026-11-29)
 **Done:** buttons moved to the iOS/macOS 26 "Liquid Glass" style (`View.glass(_:tint:)`, frosted fallback before 26): top bar back + Contents/Aa capsule, side rail as one glass capsule (Listen ↔ Stop morph, AI gradient sparkle), PillButton = tinted glass. Own glass bottom bar Books · Words (the system tab bar sits at the top on iPad). Contents jump for NEW readers fixed: UITextView restored its last *recorded* scroll position after laying out more text → jump uses setContentOffset + re-checks at 0.05/0.3 s. Translate test, top bar follows the spoken word, position saved while Listen auto-scrolls. Word pictures cached by the selected word; "no text in pictures" prompt. RLS tests: 41 checks incl. free library + saved words; word_cards revoked from anon/authenticated. All 6 UI tests pass (Contents jump on a fresh account).
 **Next:** narration with VoiceStudio (local, OmniVoice) for Pride and Prejudice — user picks a voice; Mac disk nearly full.

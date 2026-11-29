@@ -69,3 +69,11 @@ enum Languages {
                       "Urdu", "Spanish", "French", "German", "Portuguese", "Italian", "Russian", "Arabic", "Chinese",
                       "Japanese", "Korean", "Indonesian", "Turkish", "Vietnamese", "Thai"]
 }
+
+/// Narration clip for one paragraph (backend/scripts/narrate.py): audio + word timings.
+struct NarrationClip: Codable, Hashable {
+    let n: Int
+    let path: String
+    let duration: Double
+    let words: [[Int]]          // [start_ms, end_ms, char_offset, char_len] in the paragraph's text
+}

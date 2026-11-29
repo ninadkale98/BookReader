@@ -161,6 +161,24 @@ final class AppModel: ObservableObject {
         Task { try? await supabase.from("user_settings").upsert(row, onConflict: "user_id").execute() }
     }
 
+    // MARK: narration (story reading)
+    static let narrationVoice = "narrator-m1"
+
+    func narrations(book: UUID) async -> [Int: NarrationClip] {
+        var out: [Int: NarrationClip] = [:]
+        var from = 0
+        while true {
+            guard let rows: [NarrationClip] = try? await supabase.from("narrations")
+                .select("n,path,duration,words").eq("book_id", value: book.uuidString.lowercased())
+                .eq("voice", value: Self.narrationVoice).order("n").range(from: from, to: from + 499).execute().value
+            else { break }
+            for r in rows { out[r.n] = r }
+            if rows.count < 500 { break }
+            from += 500
+        }
+        return out
+    }
+
     // MARK: my words
     func loadWords() async {
         if let w: [SavedWord] = try? await supabase.from("saved_words")

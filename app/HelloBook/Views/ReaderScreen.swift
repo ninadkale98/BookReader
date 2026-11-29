@@ -215,6 +215,8 @@ struct ReaderScreen: View {
         loadError = nil
         do {
             content = try await BookLoader.load(book, using: model.supabase)
+            narrator.sign = { [model] path in await model.coverURL(path) }      // signed Storage URL (audio too)
+            Task { narrator.clips = await model.narrations(book: book.id) }
             #if DEBUG
             let args = ProcessInfo.processInfo.arguments
             if args.contains("-hbSettings") { DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { showSettings = true } }
@@ -255,7 +257,9 @@ struct ReaderScreen: View {
                     narrator.stop()
                     wordCard = WordCardRequest(word: sel.text, sentence: sel.sentence, bookId: book.id, scene: sel.from)
                 case .readAloud:
-                    narrator.say(sel.raw, range: sel.range, slow: sel.isWord)
+                    let kinds = Dictionary(content.scenes.map { ($0.n, $0.kind) }, uniquingKeysWith: { a, _ in a })
+                    narrator.say(sel.raw, range: sel.range, slow: sel.isWord,
+                                 paragraph: sel.from == sel.to ? paragraph(sel.from, kinds) : nil)
                 case .askAI:
                     ask(sel.isWord ? "What does “\(sel.text)” mean here?" : "What does this mean here, in the story?",
                         from: sel.from, to: sel.to, quote: sel.text)
@@ -299,10 +303,15 @@ struct ReaderScreen: View {
             while let n = cur {
                 cur = handle.nextScene(n)
                 if skip.contains(kinds[n] ?? "") { continue }
-                if let p = handle.paragraph(n), !p.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return p }
+                if let p = paragraph(n, kinds), !p.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return p }
             }
             return nil
         }
+    }
+
+    private func paragraph(_ n: Int, _ kinds: [Int: String]) -> Narrator.Paragraph? {
+        guard let p = handle.paragraph(n) else { return nil }
+        return Narrator.Paragraph(n: n, text: p.text, range: p.range, prefix: kinds[n] == "list_item" ? 3 : 0)
     }
 
     /// Text fades softly at the top and bottom edges of the reading area.
