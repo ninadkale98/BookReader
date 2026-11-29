@@ -1,0 +1,108 @@
+import SwiftUI
+
+/// Screen 2 — home. Big card = the book opened most recently; "Your books" = the rest, newest first.
+struct ShelfView: View {
+    @EnvironmentObject var model: AppModel
+    let addBook: () -> Void
+    let open: (Book) -> Void
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 28) {
+                Text("Pick up where you left off").font(Theme.ui(28, .medium)).foregroundStyle(Theme.text).padding(.top, 12)
+                if let cur = model.currentBook { hero(cur) }
+                let others = model.books.filter { $0.id != model.currentBook?.id }
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Your books").font(Theme.ui(18, .medium)).foregroundStyle(Theme.text)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 100, maximum: 150), spacing: 16, alignment: .top)],
+                              alignment: .leading, spacing: 20) {
+                        ForEach(others) { b in
+                            Button { if b.isReady { open(b) } } label: { tile(b) }.buttonStyle(.plain)
+                        }
+                        Button(action: addBook) { addTile }.buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(24).frame(maxWidth: 760, alignment: .leading).frame(maxWidth: .infinity)
+        }
+        .background(Theme.background)
+        .refreshable { try? await model.refresh() }
+        .task { try? await model.refresh() }
+    }
+
+    private func hero(_ b: Book) -> some View {
+        Button { open(b) } label: {
+            HStack(alignment: .top, spacing: 18) {
+                Cover(book: b).frame(width: 96, height: 140)
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("NOW READING").font(Theme.ui(11, .medium)).kerning(1.4).foregroundStyle(Theme.accent)
+                    Text(b.displayTitle).font(Theme.ui(22, .medium)).foregroundStyle(Theme.text).lineLimit(2)
+                    if let a = b.author { Text(a).font(Theme.ui(15)).foregroundStyle(Theme.secondary).lineLimit(1) }
+                    Text(model.chapterLabel(of: b)).font(Theme.ui(14)).foregroundStyle(Theme.dim)
+                    ProgressView(value: model.progress(of: b)).tint(Theme.accent).padding(.top, 4)
+                    Text("Resume").font(Theme.ui(15, .medium)).foregroundStyle(Theme.onAccent)
+                        .padding(.horizontal, 18).frame(height: 40).background(Theme.accent, in: Capsule()).padding(.top, 6)
+                }
+            }
+            .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Theme.card, in: RoundedRectangle(cornerRadius: 20))
+        }.buttonStyle(.plain)
+    }
+
+    private func tile(_ b: Book) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Cover(book: b).aspectRatio(0.68, contentMode: .fit)
+                .overlay { if !b.isReady { statusBadge(b) } }
+            Text(b.displayTitle).font(Theme.ui(13, .medium)).foregroundStyle(Theme.text).lineLimit(2)
+            Text(b.isReady ? (model.positions[b.id] == nil ? "Not started" : model.chapterLabel(of: b)) : statusText(b))
+                .font(Theme.ui(12)).foregroundStyle(Theme.dim).lineLimit(1)
+        }
+    }
+
+    private func statusText(_ b: Book) -> String {
+        switch b.status { case "rejected": "Can’t be read"; case "failed": "Failed — retry"; default: "Getting ready…" }
+    }
+    private func statusBadge(_ b: Book) -> some View {
+        ZStack { Color.black.opacity(0.55); if b.status == "queued" || b.status == "processing" { ProgressView().tint(Theme.text) } }
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+    }
+
+    private var addTile: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.dim, style: StrokeStyle(lineWidth: 1.5, dash: [6, 5]))
+                .aspectRatio(0.68, contentMode: .fit)
+                .overlay(Image(systemName: "plus").font(.system(size: 26)).foregroundStyle(Theme.accent))
+            Text("Add PDF").font(Theme.ui(13, .medium)).foregroundStyle(Theme.accent)
+        }
+    }
+}
+
+/// Cover = first page of the PDF; if it can't load, a colour block with the title in Literata.
+struct Cover: View {
+    @EnvironmentObject var model: AppModel
+    let book: Book
+    @State private var url: URL?
+
+    var body: some View {
+        ZStack {
+            fallback
+            if let url {
+                AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.clear }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .task(id: book.coverPath) { if let p = book.coverPath { url = await model.coverURL(p) } }
+    }
+
+    private var fallback: some View {
+        let palette: [UInt32] = [0x2E4A47, 0x4A3B2E, 0x3B2E4A, 0x2E3B4A, 0x4A2E3B]
+        let c = palette[abs(book.id.hashValue) % palette.count]
+        return ZStack(alignment: .topLeading) {
+            Color(hex: c)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(book.displayTitle).font(Theme.cover(15)).foregroundStyle(Theme.text).lineLimit(4)
+                if let a = book.author { Text(a).font(Theme.cover(10)).foregroundStyle(Theme.secondary).lineLimit(2) }
+            }.padding(10)
+        }
+    }
+}

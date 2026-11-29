@@ -1,0 +1,49 @@
+name: HelloBook
+options:
+  bundleIdPrefix: com.ninadkale
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: XUNGZGDFQL
+    SWIFT_VERSION: "5.10"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+packages:
+  Supabase:
+    url: https://github.com/supabase/supabase-swift
+    from: "2.0.0"
+targets:
+  HelloBook:
+    type: application
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: HelloBook
+    dependencies:
+      - package: Supabase
+        product: Supabase
+    info:
+      path: HelloBook/Info.plist
+      properties:
+        CFBundleDisplayName: Hello Book
+        LSApplicationCategoryType: public.app-category.books
+        UIAppFonts: [Lexend.ttf, Literata.ttf]
+        ATSApplicationFontsPath: .
+        NSMicrophoneUsageDescription: Hold anywhere on the page to ask a question about the book with your voice.
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        LSSupportsOpeningDocumentsInPlace: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ninadkale.hellobook
+        PRODUCT_NAME: HelloBook
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ENABLE_PREVIEWS: true
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": HelloBook/HelloBook-macOS.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": HelloBook/HelloBook-iOS.entitlements

@@ -4,6 +4,13 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-019 — Hello Book app, milestone 1 running (2026-11-29)
+**Done:** SwiftUI app for iPhone/iPad/Mac (`app/`, XcodeGen `project.yml`, bundle com.ninadkale.hellobook, team XUNGZGDFQL): silent iCloud-Keychain account (backend `/account/silent`), first launch, shelf with real covers, add PDF → "getting ready" → reader; continuous reading surface (TextKit 1, exact word hit-testing, tap/double-tap/0.5 s hold), position saved on scroll stop and restored exactly (fixes: UITextView ignores far `contentOffset` → set bounds; restore after page settles), Settings (progress, chapter N of M, text size), Contents (61 chapters, first lines, jump), gestures screen, edge fades to screen edges, Lexend/Literata fonts. Verified in the iOS 26 simulator; Mac build launches.
+**Disk:** Mac disk was full (blocked Docker/simulator); freed ~8 GB by removing build folders, Velocity clone, test outputs, old simulators.
+**Not yet:** tap-a-word syllables/"sounds like", hold to ask + chat (milestone 2), iPad/Mac polish, app icon, TestFlight (needs App Store Connect app + API key), Mac signing for iCloud Keychain.
+
+---
+
 ## cp-018 — Discord alerts ready (2026-11-29)
 **Done:** `backend/app/notify.py` — alerts for failed books, 500s, chat/picture failures, autoscaler problems, API start; 10-min dedupe; uses the job-apply Discord bot. Inactive until `DISCORD_CHANNEL_ID` (#bookreader) + `DISCORD_BOT_TOKEN` are set on Fly.
 **Next:** channel ID from user; app name; app design from user

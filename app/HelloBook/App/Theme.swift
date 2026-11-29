@@ -1,0 +1,45 @@
+import SwiftUI
+
+/// "Graphite" — dark only (artifact 002).
+enum Theme {
+    static let background = Color(hex: 0x161616)
+    static let card = Color(hex: 0x1F1F1F)
+    static let input = Color(hex: 0x262626)
+    static let sheet = Color(hex: 0x1C1C1C)
+    static let text = Color(hex: 0xE4E1DC)
+    static let secondary = Color(hex: 0xA8A49E)
+    static let dim = Color(hex: 0x85817B)
+    static let accent = Color(hex: 0x7FC4B8)
+    static let onAccent = Color(hex: 0x161616)
+    static let accentTint = Color(hex: 0x1F2B29)
+    static let accentTint2 = Color(hex: 0x22332F)
+
+    static let readingDefault: CGFloat = 21
+    static let readingRange: ClosedRange<CGFloat> = 18...28
+    static let lineHeight: CGFloat = 1.6
+    static let sideMargin: CGFloat = 24
+    static let maxColumn: CGFloat = 680          // iPad / Mac reading column
+
+    static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        .custom("Lexend", size: size).weight(weight)
+    }
+    static func cover(_ size: CGFloat) -> Font { .custom("Literata", size: size).weight(.semibold) }
+
+    /// Reading font (Lexend Light) for the text view.
+    static func readingFont(_ size: CGFloat, weight: CGFloat = 300) -> PlatformFont {
+        let base = PlatformFont(name: "Lexend", size: size) ?? PlatformFont.systemFont(ofSize: size)
+        #if os(iOS)
+        let axes = [UIFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [0x77676874: weight]]
+        return UIFont(descriptor: base.fontDescriptor.addingAttributes(axes), size: size)
+        #else
+        let axes = [NSFontDescriptor.AttributeName(rawValue: kCTFontVariationAttribute as String): [0x77676874: weight]]
+        return NSFont(descriptor: base.fontDescriptor.addingAttributes(axes), size: size) ?? base
+        #endif
+    }
+}
+
+extension Color {
+    init(hex: UInt32) {
+        self.init(red: Double((hex >> 16) & 0xff) / 255, green: Double((hex >> 8) & 0xff) / 255, blue: Double(hex & 0xff) / 255)
+    }
+}
