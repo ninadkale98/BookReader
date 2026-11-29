@@ -49,7 +49,7 @@ struct ShelfView: View {
                     Text(model.positions[b.id] == nil ? "\(model.chapters[b.id]?.filter { !$0.isFrontMatter }.count ?? 0) chapters" : model.chapterLabel(of: b)).font(Theme.ui(14)).foregroundStyle(Theme.dim)
                     ProgressView(value: model.progress(of: b)).tint(Theme.accent).padding(.top, 4)
                     Text(model.positions[b.id] == nil ? "Start reading" : "Resume").font(Theme.ui(15, .medium)).foregroundStyle(Theme.onAccent)
-                        .padding(.horizontal, 18).frame(height: 40).background(Theme.accent, in: Capsule()).padding(.top, 6)
+                        .padding(.horizontal, 20).frame(height: 42).glass(Capsule(), tint: Theme.accent, interactive: false).padding(.top, 6)
                 }
             }
             .padding(18).frame(maxWidth: .infinity, alignment: .leading)

@@ -24,27 +24,29 @@ struct RootView: View {
                     Button("Try again") { Task { await model.start() } }.buttonStyle(PillButton())
                 }.padding(32)
             case .ready:
-                TabView(selection: $tab) {
+                // our own glass bottom bar (Books · Words): the system one sits at the top on iPad
+                ZStack(alignment: .bottom) {
                     NavigationStack(path: $path) {
                         Group {
                             if model.books.isEmpty { FirstLaunchView(addBook: { picking = true }) }
                             else { ShelfView(addBook: { picking = true }, open: open) }
                         }
+                        .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 76) }
                         .navigationDestination(for: Route.self) { r in
                             switch r { case .reader(let b): ReaderScreen(book: b) }
                         }
                     }
-                    .tabItem { Label("Books", systemImage: "books.vertical") }
-                    .tag(Tab.books)
+                    .opacity(tab == .books ? 1 : 0)
+                    .allowsHitTesting(tab == .books)
                     WordsView()
-                        .tabItem { Label("Words", systemImage: "character.book.closed") }
-                        .tag(Tab.words)
+                        .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 76) }
+                        .opacity(tab == .words ? 1 : 0)
+                        .allowsHitTesting(tab == .words)
+                    if path.isEmpty {
+                        BottomBar(tab: $tab).padding(.bottom, 8).transition(.opacity)
+                    }
                 }
-                .tint(Theme.accent)
-                #if os(iOS)
-                .toolbarBackground(Theme.background, for: .tabBar)
-                .toolbarBackground(.visible, for: .tabBar)
-                #endif
+                .animation(.easeOut(duration: 0.2), value: path.isEmpty)
             }
         }
         .task {
@@ -105,14 +107,52 @@ struct RootView: View {
     }
 }
 
+/// Main buttons: filled = teal glass, otherwise clear glass.
 struct PillButton: ButtonStyle {
     var filled = true
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.ui(16, .medium))
-            .padding(.horizontal, 22).frame(minHeight: 48)
+            .padding(.horizontal, 22).frame(minHeight: 50)
             .foregroundStyle(filled ? Theme.onAccent : Theme.text)
-            .background(filled ? Theme.accent : Theme.input, in: Capsule())
-            .opacity(configuration.isPressed ? 0.8 : 1)
+            .glass(Capsule(), tint: filled ? Theme.accent : nil)
+            .scaleEffect(configuration.isPressed ? 0.97 : 1)
+            .animation(.snappy(duration: 0.15), value: configuration.isPressed)
+    }
+}
+
+
+/// Books · Words — a floating glass capsule at the bottom of the home screens.
+struct BottomBar: View {
+    @Binding var tab: Tab
+    @Namespace private var ns
+
+    var body: some View {
+        HStack(spacing: 4) {
+            item(.books, "Books", "books.vertical")
+            item(.words, "Words", "character.book.closed")
+        }
+        .padding(5)
+        .glass(Capsule())
+    }
+
+    private func item(_ t: Tab, _ title: String, _ icon: String) -> some View {
+        Button { withAnimation(.snappy(duration: 0.25)) { tab = t } } label: {
+            VStack(spacing: 3) {
+                Image(systemName: icon).font(.system(size: 18, weight: .medium))
+                Text(title).font(Theme.ui(11, .medium))
+            }
+            .foregroundStyle(tab == t ? Theme.accent : Theme.secondary)
+            .frame(width: 84, height: 50)
+            .background {
+                if tab == t {
+                    Capsule().fill(Color.white.opacity(0.09)).matchedGeometryEffect(id: "sel", in: ns)
+                }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(tab == t ? .isSelected : [])
     }
 }

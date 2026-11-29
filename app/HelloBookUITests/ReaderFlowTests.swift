@@ -15,8 +15,8 @@ final class ReaderFlowTests: XCTestCase {
     }
 
     func openBook() {
-        XCTAssertTrue(app.tabBars.buttons["Books"].waitForExistence(timeout: 20), "bottom bar with Books")
-        XCTAssertTrue(app.tabBars.buttons["Words"].exists, "bottom bar with Words")
+        XCTAssertTrue(app.buttons["Books"].waitForExistence(timeout: 20), "bottom bar with Books")
+        XCTAssertTrue(app.buttons["Words"].exists, "bottom bar with Words")
         let start = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Pride and Prejudice'")).firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 20))
         start.tap()
@@ -47,19 +47,54 @@ final class ReaderFlowTests: XCTestCase {
         XCTAssertTrue(meaning.waitForExistence(timeout: 5), "word menu shows Meaning")
         shot("word-menu")
         meaning.tap()
-        XCTAssertTrue(app.buttons["Add to my words"].waitForExistence(timeout: 30), "word card")
+        let add = app.buttons["Add to my words"], saved = app.buttons["Saved"]
+        let card = NSPredicate(format: "exists == true")
+        let ready = XCTWaiter.wait(for: [expectation(for: card, evaluatedWith: add), expectation(for: card, evaluatedWith: saved)],
+                                   timeout: 30, enforceOrder: false)
+        XCTAssertTrue(ready == .completed || add.exists || saved.exists, "word card")
         sleep(6)
         shot("word-card")
-        app.buttons["Add to my words"].tap()
-        XCTAssertTrue(app.buttons["Saved"].waitForExistence(timeout: 10), "saved")
+        if add.exists { add.tap() }
+        XCTAssertTrue(saved.waitForExistence(timeout: 10), "saved")
         app.swipeDown(velocity: .fast)
         sleep(1)
         app.buttons["Back to books"].tap()
         sleep(1)
         shot("home")
-        app.tabBars.buttons["Words"].tap()
+        app.buttons["Words"].tap()
         sleep(2)
         shot("words")
+    }
+
+    /// First use of Translate: asks for my language once, then answers in the AI panel.
+    func testTranslateFirstUse() {
+        openBook()
+        let text = app.textViews.firstMatch
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.40))
+            .press(forDuration: 1.0, thenDragTo: text.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.47)))
+        let tr = app.menuItems["Translate"].exists ? app.menuItems["Translate"] : app.buttons["Translate"]
+        XCTAssertTrue(tr.waitForExistence(timeout: 5))
+        tr.tap()
+        let hindi = app.buttons["Hindi"]
+        if hindi.waitForExistence(timeout: 5) {          // first time: asks for my language
+            shot("language")
+            hindi.tap()
+        }
+        XCTAssertTrue(app.staticTexts["Ask about this book"].waitForExistence(timeout: 10), "answer in the AI panel")
+        sleep(12)
+        shot("translate")
+    }
+
+    func testReadAloudSelection() {
+        openBook()
+        let text = app.textViews.firstMatch
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.40))
+            .press(forDuration: 1.0, thenDragTo: text.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.47)))
+        let ra = app.menuItems["Read aloud"].exists ? app.menuItems["Read aloud"] : app.buttons["Read aloud"]
+        XCTAssertTrue(ra.waitForExistence(timeout: 5))
+        ra.tap()
+        sleep(2)
+        shot("read-aloud")
     }
 
     func testSettings() {

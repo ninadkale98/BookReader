@@ -162,6 +162,9 @@ final class ReaderTextView: UITextView {
 
     /// Opening a book: hide the text, wait for the page's slide-in to settle, restore, verify, fade in.
     func restore(to n: Int, offset: Double) {
+        #if DEBUG
+        NSLog("HBDBG restore to %d", n)
+        #endif
         alpha = 0
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
             guard let self else { return }
@@ -176,21 +179,38 @@ final class ReaderTextView: UITextView {
         }
     }
 
+    private var scrollGeneration = 0
+
     func scroll(to n: Int, offset: Double) {
-        guard let doc = coordinator?.doc else { return }
         guard window != nil, bounds.height > 0 else { pendingScroll = (n, offset); return }
+        scrollGeneration += 1
+        let gen = scrollGeneration
+        place(n, offset)
+        // UITextView may put back its last *recorded* scroll position when the jump makes it lay out more text
+        // (seen with new readers: jump → back to the top). Re-check once layout settles; never fight the reader.
+        for delay in [0.05, 0.3] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                guard let self, gen == self.scrollGeneration, !self.isTracking, !self.isDecelerating,
+                      let (cur, _) = self.currentPosition(), cur != n else { return }
+                #if DEBUG
+                NSLog("HBDBG re-placing ¶%d (was ¶%d)", n, cur)
+                #endif
+                self.place(n, offset)
+            }
+        }
+    }
+
+    private func place(_ n: Int, _ offset: Double) {
+        guard let doc = coordinator?.doc else { return }
         // Lay out everything up to the target first: with lazy layout the book's height is only estimated.
         if let r = doc.ranges[n] ?? doc.ranges[doc.order.last { $0 <= n } ?? 0] {
             readerLayout.layoutManager.ensureLayout(forCharacterRange: NSRange(location: 0, length: NSMaxRange(r)))
         }
         layoutIfNeeded()
         guard let y = readerLayout.y(for: n, offset: offset, doc: doc) else { return }
-        let target = y + textContainerInset.top - anchorY
-        let maxY = max(0, contentSize.height - bounds.height)
-        // Note: UITextView ignores `contentOffset =` for far jumps here; moving the bounds origin works.
-        var b = bounds
-        b.origin.y = min(max(0, target), maxY)
-        bounds = b
+        let target = min(max(0, y + textContainerInset.top - anchorY), max(0, contentSize.height - bounds.height))
+        setContentOffset(CGPoint(x: 0, y: target), animated: false)       // recorded by UITextView
+        if abs(contentOffset.y - target) > 1 { var b = bounds; b.origin.y = target; bounds = b }
     }
 
     /// Read aloud: keep the spoken word inside the focus area (smoothly).
@@ -248,7 +268,13 @@ extension ReaderView: UIViewRepresentable {
             }
         }
         if let n = jumpTo {
-            DispatchQueue.main.async { v.scroll(to: n, offset: 0); jumpTo = nil; c.save(v); c.progress(v, force: true) }
+            DispatchQueue.main.async {
+                v.scroll(to: n, offset: 0); jumpTo = nil
+                #if DEBUG
+                NSLog("HBDBG jump to %d → now at %@ restored=%d", n, String(describing: v.currentPosition()), c.restored ? 1 : 0)
+                #endif
+                c.save(v); c.progress(v, force: true)
+            }
         }
         if c.highlighted != highlight {
             if let old = c.highlighted, NSMaxRange(old) <= v.textStorage.length {
@@ -266,12 +292,14 @@ extension ReaderView: UIViewRepresentable {
 extension ReaderView.Coordinator: UITextViewDelegate {
     func scrollViewWillBeginDragging(_ s: UIScrollView) { events.onScrolling(true) }
     func scrollViewDidEndDragging(_ s: UIScrollView, willDecelerate d: Bool) {
-        if !d, let v = s as? ReaderTextView { save(v); events.onScrolling(false) }
+        if !d, let v = s as? ReaderTextView { save(v); progress(v, force: true); events.onScrolling(false) }
     }
     func scrollViewDidEndDecelerating(_ s: UIScrollView) {
-        if let v = s as? ReaderTextView { save(v); events.onScrolling(false) }
+        if let v = s as? ReaderTextView { save(v); progress(v, force: true); events.onScrolling(false) }
     }
-    func scrollViewDidScroll(_ s: UIScrollView) { if let v = s as? ReaderTextView { progress(v) } }
+    func scrollViewDidScroll(_ s: UIScrollView) {
+        if let v = s as? ReaderTextView { progress(v) }
+    }
     func scrollViewDidEndScrollingAnimation(_ s: UIScrollView) { if let v = s as? ReaderTextView { save(v) } }   // Listen follows
 
     func textView(_ tv: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
@@ -476,7 +504,7 @@ extension ReaderView.Coordinator {
             self.progress(tv)
             pending?.cancel()
             let w = DispatchWorkItem { [weak self, weak tv] in
-                if let tv { self?.save(tv); self?.events.onScrolling(false) }
+                if let tv { self?.save(tv); self?.progress(tv, force: true); self?.events.onScrolling(false) }
             }
             pending = w
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: w)   // "whenever scrolling stops"

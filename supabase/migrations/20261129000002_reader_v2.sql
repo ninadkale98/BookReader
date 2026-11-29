@@ -19,6 +19,7 @@ create table if not exists public.word_cards (
   primary key (word, language)
 );
 alter table public.word_cards enable row level security;   -- no policies: service role only
+revoke all on public.word_cards from anon, authenticated;
 grant all on public.word_cards to service_role;
 
 -- my words: what each reader saved (the "Words" tab; later: swipe practice)
@@ -35,6 +36,7 @@ create table if not exists public.saved_words (
 );
 create index if not exists saved_words_user_idx on public.saved_words (user_id, created_at desc);
 alter table public.saved_words enable row level security;
+revoke all on public.saved_words from anon;
 grant select, insert, update, delete on public.saved_words to authenticated;
 grant all on public.saved_words to service_role;
 drop policy if exists saved_words_all on public.saved_words;

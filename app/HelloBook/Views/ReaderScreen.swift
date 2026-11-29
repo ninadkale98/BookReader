@@ -59,7 +59,6 @@ struct ReaderScreen: View {
         }
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
-        .toolbar(.hidden, for: .tabBar)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         #endif
         .onDisappear {
@@ -141,22 +140,26 @@ struct ReaderScreen: View {
                 .accessibilityLabel("\(Int(fraction * 100)) percent of this chapter read")
             }
             .padding(.horizontal, 110)
-            HStack(spacing: 2) {
+            HStack(spacing: 0) {
                 barButton("chevron.left", label: "Back to books") { dismiss() }
+                    .glass(Circle())
                 Spacer()
-                barButton("list.bullet", label: "Contents") { showContents = true }
-                barButton("textformat.size", label: "Reading settings") { showSettings = true }
+                HStack(spacing: 0) {
+                    barButton("list.bullet", label: "Contents") { showContents = true }
+                    barButton("textformat.size", label: "Reading settings") { showSettings = true }
+                }
+                .glass(Capsule())
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 14)
         }
-        .frame(height: 54)
+        .frame(height: 58)
         .background(Theme.background)
     }
 
     private func barButton(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 17, weight: .regular)).foregroundStyle(Theme.secondary)
-                .frame(width: 44, height: 44).contentShape(Rectangle())
+            Image(systemName: icon).font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.text.opacity(0.85))
+                .frame(width: 42, height: 42).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -172,35 +175,39 @@ struct ReaderScreen: View {
         return (title, CGFloat(min(max(f, 0), 1)))
     }
 
-    // MARK: side buttons — Listen / Stop, AI
+    // MARK: side buttons — Listen / Stop, AI (one glass capsule)
     private var rail: some View {
-        VStack(spacing: 12) {
-            railButton(narrator.isPlaying ? "stop.fill" : "play.fill", label: narrator.isPlaying ? "Stop reading" : "Listen") {
-                toggleListen()
+        VStack(spacing: 2) {
+            Button { toggleListen() } label: {
+                Image(systemName: narrator.isPlaying ? "stop.fill" : "play.fill")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(narrator.isPlaying ? Theme.accent : Theme.text)
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 48, height: 48).contentShape(Circle())
             }
-            railButton("sparkles", label: "Ask AI", accent: true) {
+            .buttonStyle(.plain)
+            .accessibilityLabel(narrator.isPlaying ? "Stop reading" : "Listen")
+            Capsule().fill(Color.white.opacity(0.1)).frame(width: 22, height: 1)
+            Button {
                 let f = handle.focusScenes() ?? (lastPos?.sceneN ?? 1, lastPos?.sceneN ?? 1)
                 openChat(from: f.0, to: f.1, quote: nil)
+            } label: {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 19, weight: .semibold))
+                    .foregroundStyle(Theme.aiGradient)
+                    .frame(width: 48, height: 48).contentShape(Circle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Ask AI")
         }
-        .opacity(scrolling ? 0.35 : 1)
+        .padding(.vertical, 4)
+        .glass(Capsule())
+        .opacity(scrolling ? 0.4 : 1)
         .animation(.easeOut(duration: 0.25), value: scrolling)
+        .animation(.snappy, value: narrator.isPlaying)
         .frame(maxWidth: .infinity, alignment: model.railLeft ? .leading : .trailing)
-        .padding(.horizontal, 14)
-        .padding(.bottom, 34)
-    }
-
-    private func railButton(_ icon: String, label: String, accent: Bool = false, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon).font(.system(size: 18, weight: .medium))
-                .foregroundStyle(accent ? Theme.accent : Theme.text)
-                .frame(width: 46, height: 46)
-                .background(Theme.card.opacity(0.9), in: Circle())
-                .overlay(Circle().stroke(Color.white.opacity(0.07)))
-                .shadow(color: .black.opacity(0.35), radius: 8, y: 3)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
+        .padding(.horizontal, 12)
+        .padding(.bottom, 30)
     }
 
     // MARK: actions

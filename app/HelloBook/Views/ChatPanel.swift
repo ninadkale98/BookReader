@@ -200,7 +200,7 @@ struct ChatPanel: View {
                 Button { chat.send("", simpler: true) } label: {
                     Label("Explain simpler", systemImage: "sparkles").font(Theme.ui(14, .medium))
                         .padding(.horizontal, 14).frame(height: 36)
-                        .foregroundStyle(Theme.text).background(Theme.input, in: Capsule())
+                        .foregroundStyle(Theme.text).glass(Capsule())
                 }.buttonStyle(.plain)
             }
         }
@@ -233,7 +233,7 @@ struct ChatPanel: View {
             if !draft.trimmingCharacters(in: .whitespaces).isEmpty {
                 Button(action: sendDraft) {
                     Image(systemName: "arrow.up").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.onAccent)
-                        .frame(width: 44, height: 44).background(Theme.accent, in: Circle())
+                        .frame(width: 46, height: 46).glass(Circle(), tint: Theme.accent)
                 }.buttonStyle(.plain).accessibilityLabel("Send")
             } else {
                 // hold-to-talk: only this button records inside the chat
@@ -241,7 +241,7 @@ struct ChatPanel: View {
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(chat.phase == .listening ? Theme.onAccent : Theme.text)
                     .frame(width: 48, height: 48)
-                    .background(chat.phase == .listening ? Theme.accent : Theme.input, in: Circle())
+                    .glass(Circle(), tint: chat.phase == .listening ? Theme.accent : nil)
                     .gesture(DragGesture(minimumDistance: 0)
                         .onChanged { _ in if chat.phase == .idle { Haptics.tick(); Task { await chat.startListening() } } }
                         .onEnded { _ in chat.stopListening() })

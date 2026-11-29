@@ -15,6 +15,7 @@ struct WordCardView: View {
     @State private var imageURL: URL?
     @State private var error: String?
     @State private var busy = false
+    @State private var pickLanguage = false
     private let speech = AVSpeechSynthesizer()
 
     init(request: WordCardRequest, askAI: @escaping (WordCard) -> Void) {
@@ -51,6 +52,16 @@ struct WordCardView: View {
         }
         .background(Theme.sheet)
         .task { await load() }
+        .sheet(isPresented: $pickLanguage) {
+            LanguagePicker { lang in
+                model.myLanguage = lang
+                model.saveSettings()
+                pickLanguage = false
+                card = nil
+                Task { await load() }
+            }
+            .presentationBackground(Theme.sheet)
+        }
     }
 
     private var header: some View {
@@ -71,7 +82,7 @@ struct WordCardView: View {
             Spacer()
             Button { say() } label: {
                 Image(systemName: "speaker.wave.2.fill").font(.system(size: 18)).foregroundStyle(Theme.accent)
-                    .frame(width: 48, height: 48).background(Theme.card, in: Circle())
+                    .frame(width: 48, height: 48).glass(Circle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Say it")
@@ -102,6 +113,12 @@ struct WordCardView: View {
         }
         if let t = c.translation, !t.isEmpty, let lang = model.myLanguage {
             section("In \(lang)") { Text(t) }
+        } else if model.myLanguage == nil && saved == nil {
+            Button { pickLanguage = true } label: {
+                Label("Show this word in my language", systemImage: "globe")
+                    .font(Theme.ui(15, .medium)).foregroundStyle(Theme.accent)
+            }
+            .buttonStyle(.plain)
         }
         if let ex = c.examples, !ex.isEmpty {
             section("How to use it") {
@@ -178,7 +195,8 @@ struct WordCardView: View {
             }
         }
         if imagePath == nil {
-            imagePath = try? await model.api.wordImage(word, sentence: request?.sentence)
+            // the picture is cached under the word the reader selected (the card may show its base form)
+            imagePath = try? await model.api.wordImage(request?.word ?? word, sentence: request?.sentence)
         }
         if let p = imagePath { imageURL = await model.coverURL(p) }
     }

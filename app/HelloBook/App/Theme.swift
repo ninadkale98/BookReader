@@ -43,3 +43,26 @@ extension Color {
         self.init(red: Double((hex >> 16) & 0xff) / 255, green: Double((hex >> 8) & 0xff) / 255, blue: Double(hex & 0xff) / 255)
     }
 }
+
+// MARK: - Glass (iOS 26 / macOS 26 "Liquid Glass"; frosted material before that)
+extension View {
+    /// Glass background in a shape. `tint` = a coloured (prominent) glass.
+    @ViewBuilder func glass<S: Shape>(_ shape: S, tint: Color? = nil, interactive: Bool = true) -> some View {
+        if #available(iOS 26, macOS 26, *) {
+            let g: Glass = tint.map { Glass.regular.tint($0) } ?? .regular
+            self.glassEffect(interactive ? g.interactive() : g, in: shape)
+        } else {
+            self.background {
+                if let tint { shape.fill(tint) } else { shape.fill(.ultraThinMaterial) }
+            }
+            .overlay(shape.stroke(Color.white.opacity(tint == nil ? 0.10 : 0.18), lineWidth: 0.6))
+            .shadow(color: .black.opacity(0.28), radius: 10, y: 4)
+        }
+    }
+}
+
+/// Soft teal gradient used for the AI sparkle.
+extension Theme {
+    static let aiGradient = LinearGradient(colors: [Color(hex: 0x9BE3D6), Color(hex: 0x5FB8C9)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing)
+}

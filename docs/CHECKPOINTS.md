@@ -4,6 +4,12 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-023 — Glass buttons, bottom bar, Contents jump fix (2026-11-29)
+**Done:** buttons moved to the iOS/macOS 26 "Liquid Glass" style (`View.glass(_:tint:)`, frosted fallback before 26): top bar back + Contents/Aa capsule, side rail as one glass capsule (Listen ↔ Stop morph, AI gradient sparkle), PillButton = tinted glass. Own glass bottom bar Books · Words (the system tab bar sits at the top on iPad). Contents jump for NEW readers fixed: UITextView restored its last *recorded* scroll position after laying out more text → jump uses setContentOffset + re-checks at 0.05/0.3 s. Translate test, top bar follows the spoken word, position saved while Listen auto-scrolls. Word pictures cached by the selected word; "no text in pictures" prompt. RLS tests: 41 checks incl. free library + saved words; word_cards revoked from anon/authenticated. All 6 UI tests pass (Contents jump on a fresh account).
+**Next:** narration with VoiceStudio (local, OmniVoice) for Pride and Prejudice — user picks a voice; Mac disk nearly full.
+
+---
+
 ## cp-022 — Reader v2 (2026-11-29)
 **Done (docs/READER_V2.md):** removed tap-a-word / double-tap / hold-to-ask / gestures screen. Top bar: back · chapter name + hairline chapter progress · ☰ Contents · Aa. Contents = real hierarchy (chapters → sub-headings), current marked, jump fixed (sheet dismisses first, then jumps). Aa: text size, line spacing, focus area (on/off, position, size), side buttons left/right, my language — synced (`user_settings`, migration 20261129000002). Focus area: soft band (dim outside, faint tint inside, gradient edges); reading position + AI context = the band. Side buttons: ▶ Listen (Apple best voice, word highlight, page follows; ■ Stop) and ✦ AI. Select text → word: Meaning · Read aloud · Ask AI; more: Ask AI · Read aloud · Translate (→ AI panel, `answer_language`). Word cards (`/words/card`, `/words/image`, shared cache `word_cards`, pictures in book-assets/words/), Add to my words → `saved_words`; home has a bottom bar Books · Words. Local UI tests (`HelloBookUITests`, real taps: Contents jump, word card + save + Words tab, sentence → Ask AI, settings) pass.
 **Not yet:** default words (user will send), swipe practice, storyteller voice, bookmarks, iPad simulator check (disk full).
