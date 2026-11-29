@@ -29,6 +29,9 @@ class Block:
     bold: bool = False
     italic: bool = False
     hints: list[str] = field(default_factory=list)
+    math: bool = False                     # contains inline math (math fonts / math symbols)
+    plain_lines: list[str] = field(default_factory=list)   # lines with math spans blanked out
+    math_text: str = ""                    # concatenated text of math spans
 
     def to_dict(self):
         d = asdict(self)
@@ -149,6 +152,9 @@ def inspect(pdf_path: Path) -> Inspection:
 # Stage 2: extract blocks with fonts/positions + figure regions
 # ---------------------------------------------------------------------------
 
+# Fonts used for math by LaTeX (Computer Modern / AMS / common math fonts).
+MATH_FONT = re.compile(r"^(CM(MI|SY|EX|MIB|BSY)\d*|MSBM|MSAM|EUFM|EUSM|RSFS|STIXMath|CambriaMath|Cambria-Math|LatinModernMath|XITSMath|Asana|TeXGyre\w*Math|Symbol|MTMI|MTSY|rtxmi|txsy|pxsy)", re.I)
+MATH_CHARS = set("∈∉⊂⊆∑∏∫√∞≤≥≠≈∼∝±×÷·∂∇αβγδεϵζηθλμνξπρσςτφϕχψωΓΔΘΛΞΠΣΦΨΩℝℕℤℚ→←↔⇒⇔")
 SUPERSCRIPT = 1
 ITALIC = 2
 BOLD = 16
@@ -209,17 +215,30 @@ def extract(pdf_path: Path) -> list[Page]:
             if b.get("type") != 0:
                 continue
             lines, sizes, bold_chars, italic_chars, total = [], collections.Counter(), 0, 0, 0
+            plain_lines, math_parts, math_chars_n = [], [], 0
             has_super = False
             for ln in b["lines"]:
                 if abs(ln["dir"][1]) > 0.5:
                     continue              # vertical text (e.g. arXiv side stamp)
-                parts = []
+                parts, plain = [], []
+                base_font = None
                 for sp in ln["spans"]:
                     t = clean_chars(sp["text"])
                     if not t:
                         continue
+                    font = sp["font"].split("+")[-1]
+                    if t.strip() and re.fullmatch(r"[∗*†‡§¶]+", t.strip()):
+                        has_super = True      # footnote marks next to author names etc., not math
+                        continue
+                    is_math = bool(MATH_FONT.match(font)) or any(c in MATH_CHARS for c in t)
+                    # CMR/CMBX (roman math) only counts as math next to other math, or when it is not plain digits.
+                    if not is_math and re.match(r"^CM(R|BX|SS|TT)\d", font) and not re.fullmatch(r"[\d.,%\s]+", t):
+                        is_math = True
+                    if is_math:
+                        math_chars_n += len(t.strip())
+                        math_parts.append(t)
                     # Superscript footnote markers glued to words: drop them, note the hint.
-                    if sp["flags"] & SUPERSCRIPT and len(t.strip()) <= 3 and not t.strip().isalpha():
+                    if sp["flags"] & SUPERSCRIPT and len(t.strip()) <= 3 and not t.strip().isalpha() and not is_math:
                         has_super = True
                         continue
                     n = len(t.strip())
@@ -230,9 +249,11 @@ def extract(pdf_path: Path) -> list[Page]:
                     if sp["flags"] & ITALIC or "italic" in sp["font"].lower():
                         italic_chars += n
                     parts.append(t)
+                    plain.append(" " if is_math else t)
                 line = "".join(parts).strip()
                 if line:
                     lines.append(line)
+                    plain_lines.append("".join(plain).strip())
             if not lines:
                 continue
             bi += 1
@@ -242,6 +263,7 @@ def extract(pdf_path: Path) -> list[Page]:
                 size=sizes.most_common(1)[0][0] if sizes else 0.0,
                 bold=total > 0 and bold_chars / total > 0.6,
                 italic=total > 0 and italic_chars / total > 0.6,
+                math=math_chars_n >= 1, plain_lines=plain_lines, math_text=" ".join(math_parts),
             )
             if has_super:
                 blk.hints.append("had_superscript_marker")

@@ -15,7 +15,7 @@ LABELS = {
     "boilerplate": "publisher ads and promotions that are not part of the book: 'thank you for purchasing', newsletter sign-up, store links, 'also by this publisher' lists",
     "toc": "the printed table-of-contents page, INCLUDING its 'Contents' title and every entry",
     "header": "running header at the top of pages (book/chapter title, page number line)",
-    "footer": "running footer at the bottom of pages",
+    "footer": "running footer at the bottom of pages; also venue/publication notes at the bottom of a first page (e.g. '31st Conference on Neural Information Processing Systems (NIPS 2017), Long Beach, CA, USA.', 'Preprint. Under review.')",
     "page_number": "a lone page number",
     "footnote": "footnote / endnote text (usually small font at page bottom)",
     "caption": "caption of a figure or table (e.g. 'Figure 1: ...', 'Table 2: ...')",

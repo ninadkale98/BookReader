@@ -1,0 +1,629 @@
+{
+ "pdf": "attention-is-all-you-need.pdf",
+ "pages": "1-10",
+ "note": "Hand-checked against page images 2026-11-28. Single-column paper. 'math': paragraph has inline math that must come out as LaTeX ($...$). Ends are checked within the last 160 characters, so anchors avoid trailing math.",
+ "scenes": [
+  {
+   "kind": "front_matter",
+   "start": "Provided proper attribution is provided",
+   "end": "for use in journalistic or scholarly works."
+  },
+  {
+   "kind": "title",
+   "start": "Attention Is All You Need",
+   "end": "Attention Is All You Need"
+  },
+  {
+   "kind": "byline",
+   "start": "Ashish Vaswani",
+   "end": "illia.polosukhin@gmail.com",
+   "contains": [
+    "Ashish Vaswani Google Brain avaswani@google.com",
+    "Noam Shazeer Google Brain noam@google.com",
+    "Niki Parmar Google Research nikip@google.com",
+    "Jakob Uszkoreit Google Research usz@google.com",
+    "Llion Jones Google Research llion@google.com",
+    "Aidan N. Gomez University of Toronto aidan@cs.toronto.edu",
+    "Łukasz Kaiser Google Brain lukaszkaiser@google.com",
+    "Illia Polosukhin illia.polosukhin@gmail.com"
+   ]
+  },
+  {
+   "kind": "heading",
+   "start": "Abstract",
+   "end": "Abstract",
+   "level": 1
+  },
+  {
+   "kind": "para",
+   "start": "The dominant sequence transduction models",
+   "end": "both with large and limited training data."
+  },
+  {
+   "kind": "heading",
+   "start": "1 Introduction",
+   "end": "1 Introduction",
+   "level": 1
+  },
+  {
+   "kind": "para",
+   "start": "Recurrent neural networks, long short-term memory",
+   "end": "encoder-decoder architectures [38, 24, 15]."
+  },
+  {
+   "kind": "para",
+   "start": "Recurrent models typically factor computation",
+   "end": "of sequential computation, however, remains.",
+   "math": true
+  },
+  {
+   "kind": "para",
+   "start": "Attention mechanisms have become an integral part",
+   "end": "used in conjunction with a recurrent network."
+  },
+  {
+   "kind": "para",
+   "start": "In this work we propose the Transformer",
+   "end": "twelve hours on eight P100 GPUs."
+  },
+  {
+   "kind": "heading",
+   "start": "2 Background",
+   "end": "2 Background",
+   "level": 1
+  },
+  {
+   "kind": "para",
+   "start": "The goal of reducing sequential computation",
+   "end": "as described in section 3.2."
+  },
+  {
+   "kind": "para",
+   "start": "Self-attention, sometimes called intra-attention",
+   "end": "sentence representations [4, 27, 28, 22]."
+  },
+  {
+   "kind": "para",
+   "start": "End-to-end memory networks are based on",
+   "end": "language modeling tasks [34]."
+  },
+  {
+   "kind": "para",
+   "start": "To the best of our knowledge, however,",
+   "end": "over models such as [17, 18] and [9]."
+  },
+  {
+   "kind": "heading",
+   "start": "3 Model Architecture",
+   "end": "3 Model Architecture",
+   "level": 1
+  },
+  {
+   "kind": "para",
+   "start": "Most competitive neural sequence transduction models",
+   "end": "as additional input when generating the next.",
+   "math": true
+  },
+  {
+   "kind": "figure",
+   "start": "",
+   "end": "",
+   "page": 3,
+   "caption_start": "Figure 1: The Transformer - model architecture."
+  },
+  {
+   "kind": "para",
+   "start": "The Transformer follows this overall architecture",
+   "end": "right halves of Figure 1, respectively."
+  },
+  {
+   "kind": "heading",
+   "start": "3.1 Encoder and Decoder Stacks",
+   "end": "3.1 Encoder and Decoder Stacks",
+   "level": 2
+  },
+  {
+   "kind": "para",
+   "start": "Encoder: The encoder is composed of a stack of",
+   "end": "layers, produce outputs of dimension",
+   "math": true
+  },
+  {
+   "kind": "para",
+   "start": "Decoder: The decoder is also composed of a stack of",
+   "end": "on the known outputs at positions less than",
+   "math": true
+  },
+  {
+   "kind": "heading",
+   "start": "3.2 Attention",
+   "end": "3.2 Attention",
+   "level": 2
+  },
+  {
+   "kind": "para",
+   "start": "An attention function can be described as mapping",
+   "end": "compatibility function of the query with the corresponding key."
+  },
+  {
+   "kind": "figure",
+   "start": "",
+   "end": "",
+   "page": 4,
+   "caption_start": "Figure 2: (left) Scaled Dot-Product Attention."
+  },
+  {
+   "kind": "heading",
+   "start": "3.2.1 Scaled Dot-Product Attention",
+   "end": "3.2.1 Scaled Dot-Product Attention",
+   "level": 3
+  },
+  {
+   "kind": "para",
+   "start": "We call our particular attention",
+   "end": "to obtain the weights on the values.",
+   "math": true
+  },
+  {
+   "kind": "para",
+   "start": "In practice, we compute the attention function",
+   "end": "We compute the matrix of outputs as:",
+   "math": true
+  },
+  {
+   "kind": "equation",
+   "start": "",
+   "end": "",
+   "page": 4
+  },
+  {
+   "kind": "para",
+   "start": "The two most commonly used attention functions",
+   "end": "highly optimized matrix multiplication code.",
+   "math": true
+  },
+  {
+   "kind": "para",
+   "start": "While for small values of",
+   "end": "To counteract this effect, we scale the dot products by",
+   "math": true
+  },
+  {
+   "kind": "heading",
+   "start": "3.2.2 Multi-Head Attention",
+   "end": "3.2.2 Multi-Head Attention",
+   "level": 3
+  },
+  {
+   "kind": "para",
+   "start": "Instead of performing a single attention function",
+   "end": "resulting in the final values, as depicted in Figure 2.",
+   "math": true
+  },
+  {
+   "kind": "para",
+   "start": "Multi-head attention allows the model to jointly attend",
+   "end": "With a single attention head, averaging inhibits this."
+  },
+  {
+   "kind": "equation",
+   "start": "",
+   "end": "",
+   "page": 5
+  },
+  {
+   "kind": "para",
+   "start": "Where the projections are parameter matrices",
+   "end": "and",
+   "math": true,
+   "must_contain_any": [
+    "\\mathbb{R}",
+    "ℝ"
+   ]
+  },
+  {
+   "kind": "para",
+   "start": "In this work we employ",
+   "end": "similar to that of single-head attention with full dimensionality.",
+   "math": true
+  },
+  {
+   "kind": "heading",
+   "start": "3.2.3 Applications of Attention in our Model",
+   "end": "3.2.3 Applications of Attention in our Model",
+   "level": 3
+  },
+  {
+   "kind": "para",
+   "start": "The Transformer uses multi-head attention in three different ways:",
+   "end": "in three different ways:"
+  },
+  {
+   "kind": "list_item",
+   "start": "In \"encoder-decoder attention\" layers",
+   "end": "sequence-to-sequence models such as [38, 2, 9]."
+  },
+  {
+   "kind": "list_item",
+   "start": "The encoder contains self-attention layers.",
+   "end": "in the previous layer of the encoder."
+  },
+  {
+   "kind": "list_item",
+   "start": "Similarly, self-attention layers in the decoder",
+   "end": "which correspond to illegal connections. See Figure 2.",
+   "math": true
+  },
+  {
+   "kind": "heading",
+   "start": "3.3 Position-wise Feed-Forward Networks",
+   "end": "3.3 Position-wise Feed-Forward Networks",
+   "level": 2
+  },
+  {
+   "kind": "para",
+   "start": "In addition to attention sub-layers,",
+   "end": "two linear transformations with a ReLU activation in between."
+  },
+  {
+   "kind": "equation",
+   "start": "",
+   "end": "",
+   "page": 5
+  },
+  {
+   "kind": "para",
+   "start": "While the linear transformations are the same",
+   "end": "and the inner-layer has dimensionality",
+   "math": true
+  },
+  {
+   "kind": "heading",
+   "start": "3.4 Embeddings and Softmax",
+   "end": "3.4 Embeddings and Softmax",
+   "level": 2
+  },
+  {
+   "kind": "para",
+   "start": "Similarly to other sequence transduction models,",
+   "end": "In the embedding layers, we multiply those weights by",
+   "math": true
+  },
+  {
+   "kind": "table",
+   "start": "",
+   "end": "",
+   "page": 6,
+   "caption_start": "Table 1: Maximum path lengths, per-layer complexity"
+  },
+  {
+   "kind": "heading",
+   "start": "3.5 Positional Encoding",
+   "end": "3.5 Positional Encoding",
+   "level": 2
+  },
+  {
+   "kind": "para",
+   "start": "Since our model contains no recurrence and no convolution",
+   "end": "many choices of positional encodings, learned and fixed [9].",
+   "math": true
+  },
+  {
+   "kind": "para",
+   "start": "In this work, we use sine and cosine functions",
+   "end": "sine and cosine functions of different frequencies:"
+  },
+  {
+   "kind": "equation",
+   "start": "",
+   "end": "",
+   "page": 6
+  },
+  {
+   "kind": "para",
+   "start": "where",
+   "end": "can be represented as a linear function of",
+   "math": true
+  },
+  {
+   "kind": "para",
+   "start": "We also experimented with using learned positional embeddings",
+   "end": "longer than the ones encountered during training."
+  },
+  {
+   "kind": "heading",
+   "start": "4 Why Self-Attention",
+   "end": "4 Why Self-Attention",
+   "level": 1
+  },
+  {
+   "kind": "para",
+   "start": "In this section we compare various aspects",
+   "end": "Motivating our use of self-attention we consider three desiderata.",
+   "math": true
+  },
+  {
+   "kind": "para",
+   "start": "One is the total computational complexity per layer.",
+   "end": "minimum number of sequential operations required."
+  },
+  {
+   "kind": "para",
+   "start": "The third is the path length between long-range dependencies",
+   "end": "in networks composed of the different layer types."
+  },
+  {
+   "kind": "para",
+   "start": "As noted in Table 1, a self-attention layer",
+   "end": "We plan to investigate this approach further in future work.",
+   "math": true
+  },
+  {
+   "kind": "para",
+   "start": "A single convolutional layer with kernel width",
+   "end": "feed-forward layer, the approach we take in our model.",
+   "math": true
+  },
+  {
+   "kind": "para",
+   "start": "As side benefit, self-attention could yield",
+   "end": "syntactic and semantic structure of the sentences."
+  },
+  {
+   "kind": "heading",
+   "start": "5 Training",
+   "end": "5 Training",
+   "level": 1
+  },
+  {
+   "kind": "para",
+   "start": "This section describes the training regime for our models.",
+   "end": "the training regime for our models."
+  },
+  {
+   "kind": "heading",
+   "start": "5.1 Training Data and Batching",
+   "end": "5.1 Training Data and Batching",
+   "level": 2
+  },
+  {
+   "kind": "para",
+   "start": "We trained on the standard WMT 2014 English-German dataset",
+   "end": "25000 source tokens and 25000 target tokens."
+  },
+  {
+   "kind": "heading",
+   "start": "5.2 Hardware and Schedule",
+   "end": "5.2 Hardware and Schedule",
+   "level": 2
+  },
+  {
+   "kind": "para",
+   "start": "We trained our models on one machine with 8 NVIDIA P100 GPUs.",
+   "end": "were trained for 300,000 steps (3.5 days)."
+  },
+  {
+   "kind": "heading",
+   "start": "5.3 Optimizer",
+   "end": "5.3 Optimizer",
+   "level": 2
+  },
+  {
+   "kind": "para",
+   "start": "We used the Adam optimizer [20] with",
+   "end": "over the course of training, according to the formula:",
+   "math": true
+  },
+  {
+   "kind": "equation",
+   "start": "",
+   "end": "",
+   "page": 7
+  },
+  {
+   "kind": "para",
+   "start": "This corresponds to increasing the learning rate linearly",
+   "end": "the inverse square root of the step number. We used",
+   "math": true
+  },
+  {
+   "kind": "heading",
+   "start": "5.4 Regularization",
+   "end": "5.4 Regularization",
+   "level": 2
+  },
+  {
+   "kind": "para",
+   "start": "We employ three types of regularization during training:",
+   "end": "regularization during training:"
+  },
+  {
+   "kind": "table",
+   "start": "",
+   "end": "",
+   "page": 8,
+   "caption_start": "Table 2: The Transformer achieves better BLEU scores"
+  },
+  {
+   "kind": "para",
+   "start": "Residual Dropout We apply dropout [33]",
+   "end": "For the base model, we use a rate of",
+   "math": true
+  },
+  {
+   "kind": "para",
+   "start": "Label Smoothing During training, we employed label smoothing",
+   "end": "but improves accuracy and BLEU score.",
+   "math": true
+  },
+  {
+   "kind": "heading",
+   "start": "6 Results",
+   "end": "6 Results",
+   "level": 1
+  },
+  {
+   "kind": "heading",
+   "start": "6.1 Machine Translation",
+   "end": "6.1 Machine Translation",
+   "level": 2
+  },
+  {
+   "kind": "para",
+   "start": "On the WMT 2014 English-to-German translation task,",
+   "end": "at a fraction of the training cost of any of the competitive models."
+  },
+  {
+   "kind": "para",
+   "start": "On the WMT 2014 English-to-French translation task,",
+   "end": "instead of",
+   "math": true
+  },
+  {
+   "kind": "para",
+   "start": "For the base models, we used a single model obtained",
+   "end": "but terminate early when possible [38].",
+   "math": true
+  },
+  {
+   "kind": "para",
+   "start": "Table 2 summarizes our results",
+   "end": "single-precision floating-point capacity of each GPU."
+  },
+  {
+   "kind": "heading",
+   "start": "6.2 Model Variations",
+   "end": "6.2 Model Variations",
+   "level": 2
+  },
+  {
+   "kind": "para",
+   "start": "To evaluate the importance of different components",
+   "end": "checkpoint averaging. We present these results in Table 3."
+  },
+  {
+   "kind": "table",
+   "start": "",
+   "end": "",
+   "page": 9,
+   "caption_start": "Table 3: Variations on the Transformer architecture."
+  },
+  {
+   "kind": "para",
+   "start": "In Table 3 rows (A), we vary the number of attention heads",
+   "end": "quality also drops off with too many heads."
+  },
+  {
+   "kind": "para",
+   "start": "In Table 3 rows (B), we observe that reducing the attention key size",
+   "end": "observe nearly identical results to the base model.",
+   "math": true
+  },
+  {
+   "kind": "heading",
+   "start": "6.3 English Constituency Parsing",
+   "end": "6.3 English Constituency Parsing",
+   "level": 2
+  },
+  {
+   "kind": "para",
+   "start": "To evaluate if the Transformer can generalize to other tasks",
+   "end": "state-of-the-art results in small-data regimes [37]."
+  },
+  {
+   "kind": "para",
+   "start": "We trained a 4-layer transformer with",
+   "end": "a vocabulary of 32K tokens for the semi-supervised setting.",
+   "math": true
+  },
+  {
+   "kind": "para",
+   "start": "We performed only a small number of experiments",
+   "end": "for both WSJ only and the semi-supervised setting.",
+   "math": true
+  },
+  {
+   "kind": "table",
+   "start": "",
+   "end": "",
+   "page": 10,
+   "caption_start": "Table 4: The Transformer generalizes well to English constituency parsing"
+  },
+  {
+   "kind": "para",
+   "start": "Our results in Table 4 show that despite the lack",
+   "end": "with the exception of the Recurrent Neural Network Grammar [8]."
+  },
+  {
+   "kind": "para",
+   "start": "In contrast to RNN sequence-to-sequence models [37],",
+   "end": "even when training only on the WSJ training set of 40K sentences."
+  },
+  {
+   "kind": "heading",
+   "start": "7 Conclusion",
+   "end": "7 Conclusion",
+   "level": 1
+  },
+  {
+   "kind": "para",
+   "start": "In this work, we presented the Transformer,",
+   "end": "encoder-decoder architectures with multi-headed self-attention."
+  },
+  {
+   "kind": "para",
+   "start": "For translation tasks, the Transformer can be trained",
+   "end": "our best model outperforms even all previously reported ensembles."
+  },
+  {
+   "kind": "para",
+   "start": "We are excited about the future of attention-based models",
+   "end": "Making generation less sequential is another research goals of ours."
+  },
+  {
+   "kind": "para",
+   "start": "The code we used to train and evaluate our models",
+   "end": "https://github.com/tensorflow/tensor2tensor."
+  },
+  {
+   "kind": "para",
+   "start": "Acknowledgements We are grateful to Nal Kalchbrenner",
+   "end": "for their fruitful comments, corrections and inspiration."
+  },
+  {
+   "kind": "heading",
+   "start": "References",
+   "end": "References",
+   "level": 1
+  },
+  {
+   "kind": "reference",
+   "start": "[1] Jimmy Lei Ba, Jamie Ryan Kiros, and Geoffrey E Hinton.",
+   "end": "arXiv preprint arXiv:1607.06450, 2016."
+  },
+  {
+   "kind": "reference",
+   "start": "[2] Dzmitry Bahdanau, Kyunghyun Cho, and Yoshua Bengio.",
+   "end": "CoRR, abs/1409.0473, 2014."
+  },
+  {
+   "kind": "reference",
+   "start": "[3] Denny Britz, Anna Goldie, Minh-Thang Luong, and Quoc V. Le.",
+   "end": "CoRR, abs/1703.03906, 2017."
+  },
+  {
+   "kind": "reference",
+   "start": "[4] Jianpeng Cheng, Li Dong, and Mirella Lapata.",
+   "end": "arXiv preprint arXiv:1601.06733, 2016."
+  }
+ ],
+ "must_not_contain": [
+  "31st Conference on Neural Information Processing Systems",
+  "∈Rdmodeld",
+  "W O∈Rhdvdmodel",
+  "PEpos",
+  "dmodel = 512",
+  "github.com/ tensorflow",
+  "arXiv:1706.03762"
+ ]
+}

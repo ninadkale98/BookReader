@@ -72,7 +72,7 @@ class DeepSeek:
         self.usage = Usage()
         self.client = httpx.AsyncClient(timeout=httpx.Timeout(600.0, connect=20.0))
 
-    async def json_chat(self, system: str, user: str, *, thinking: bool = False,
+    async def json_chat(self, system: str, user, *, thinking: bool = False,
                         max_tokens: int = 16000, step: str = "label", retries: int = 3) -> dict:
         body = {
             "model": self.model,

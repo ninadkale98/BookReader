@@ -115,6 +115,12 @@ Text normalisation: ligatures (ﬁ→fi), odd spaces, soft hyphens, curly quotes
 - Figures → crop/extract PNG, become their own scene `{kind:"figure", image, caption}`.
 - Each scene keeps `source: [{page, bbox}]` for traceability.
 
+### Stage 4b — Inline math → LaTeX (built in v0.1, `mathfix.py`)
+- Math found by font (LaTeX math fonts CMMI/CMSY/CMEX/MSBM…, plus math symbols). Novels: nothing happens, $0.
+- Each paragraph with math → cropped image(s) + garbled PDF text → deepseek-flash (vision, JSON) → paragraph with `$...$` LaTeX.
+- **Verification (keeps D13 exact text):** every non-math word of the PDF must appear, in order, outside the `$...$`; only allowed differences are words moving into/out of formulas and hyphenation. Otherwise the original text is kept and the scene is flagged `math_unverified`.
+- Displayed equations get a `latex` field next to their image.
+
 ### Stage 5 — Validate (code) → Repair (LLM, only where needed)
 Checks:
 - **Coverage:** every character of body text from stage 2 ends up either in a scene or in an explicit "dropped as header/footer/…" list. Nothing silently disappears.

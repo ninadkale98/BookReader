@@ -26,33 +26,54 @@ def score(out_dir: Path, golden_path: Path) -> dict:
         produced += json.loads(f.read_text())["scenes"]
     used = set()
     matched, ends_ok, kinds_ok, misses = 0, 0, 0, []
+    math_ok, math_total = 0, 0
     for gs in g["scenes"]:
         hit = None
         for i, ps in enumerate(produced):
             if i in used:
                 continue
-            if gs["kind"] == "figure":
-                if ps["kind"] == "figure" and ps["source"][0]["page"] == gs["page"]:
+            if gs["kind"] in ("figure", "table", "equation") and not gs.get("start"):
+                if ps["kind"] == gs["kind"] and ps["source"][0]["page"] == gs["page"]:
                     hit = i
                     break
             elif norm(ps.get("text", "")).startswith(norm(gs["start"])):
                 hit = i
                 break
         if hit is None:
-            misses.append(gs.get("start") or f"figure p{gs.get('page')}")
+            misses.append("NOT FOUND " + (gs.get("start") or f"{gs['kind']} p{gs.get('page')}"))
             continue
         used.add(hit)
         matched += 1
         ps = produced[hit]
-        if gs["kind"] == "figure" or norm(ps.get("text", "")).endswith(norm(gs["end"])):
-            ends_ok += 1
-        else:
-            misses.append(f"END MISMATCH {gs['start'][:30]}… got …{ps.get('text','')[-40:]}")
+        label = gs.get("start") or f"{gs['kind']} p{gs.get('page')}"
+        text = norm(ps.get("text", ""))
+        ok = True
+        if gs.get("start") and norm(gs["end"]) not in text[-160 - len(gs["end"]):]:
+            ok = False
+            misses.append(f"END MISMATCH {label[:30]}… got …{ps.get('text','')[-50:]}")
+        if gs.get("caption_start") and not norm(ps.get("caption") or "").startswith(norm(gs["caption_start"])):
+            ok = False
+            misses.append(f"CAPTION {label}: got {str(ps.get('caption'))[:50]!r}")
+        for c in gs.get("contains", []):
+            if norm(c) not in text:
+                ok = False
+                misses.append(f"MISSING in {label[:30]}: {c!r}")
+        if gs.get("must_contain_any") and not any(x in ps.get("text", "") for x in gs["must_contain_any"]):
+            ok = False
+            misses.append(f"MISSING any of {gs['must_contain_any']} in {label[:30]}")
+        if gs.get("math"):
+            math_total += 1
+            if re.search(r"\$[^$]+\$", ps.get("text", "")):
+                math_ok += 1
+            else:
+                ok = False
+                misses.append(f"NO LATEX in {label[:40]}")
+        ends_ok += ok
         if ps["kind"] == gs["kind"]:
             kinds_ok += 1
         else:
-            misses.append(f"KIND {gs['start'][:30] if gs.get('start') else gs['kind']}: want {gs['kind']} got {ps['kind']}")
-    extra = [f"{p['kind']}: {p.get('text', p.get('image'))[:50]!r}" for i, p in enumerate(produced) if i not in used]
+            misses.append(f"KIND {(gs.get('start') or gs['kind'])[:30]}: want {gs['kind']} got {ps['kind']}")
+    extra = [f"{p['kind']}: {(p.get('text') or p.get('image') or '')[:50]!r}" for i, p in enumerate(produced) if i not in used]
     all_text = " ".join(norm(p.get("text", "")) for p in produced)
     leaks = [m for m in g.get("must_not_contain", []) if norm(m) in all_text]
     n = len(g["scenes"])
@@ -60,7 +81,8 @@ def score(out_dir: Path, golden_path: Path) -> dict:
     return {
         "golden_scenes": n, "produced_scenes": len(produced),
         "recall": round(matched / n, 3), "precision": round(matched / max(len(produced), 1), 3),
-        "ends_correct": f"{ends_ok}/{matched}", "kinds_correct": f"{kinds_ok}/{matched}",
+        "content_correct": f"{ends_ok}/{matched}", "kinds_correct": f"{kinds_ok}/{matched}",
+        "inline_math_as_latex": f"{math_ok}/{math_total}",
         "extra_scenes": extra, "leaks": leaks, "problems": misses, "perfect": perfect,
     }
 

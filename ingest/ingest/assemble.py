@@ -32,6 +32,8 @@ class Joiner:
             return b
         if not b:
             return a
+        if re.search(r"(https?://|www\.)\S*/$", a):
+            return a + b                     # https://github.com/ + tensorflow/... (URL broken at a line end)
         m = re.search(r"([A-Za-z]+)-$", a)
         if m and b[:1].islower():
             left = m.group(1)
@@ -52,6 +54,40 @@ class Joiner:
         if "had_superscript_marker" in blk.hints:
             text = re.sub(r"(?<=[A-Za-z0-9”\)]) (?=[.,;:])", "", text)
         return text
+
+
+def _group_bylines(scenes: list[dict], blocks: dict) -> list[dict]:
+    """Author blocks are laid out in a grid (name / affiliation / email stacked per author).
+    Stack blocks that sit under each other, then read the stacks row by row → one byline scene."""
+    out, run = [], []
+
+    def flush():
+        if not run:
+            return
+        items = [(blocks[s["source"][0]["block"]].bbox, s) for s in run]
+        stacks: list[list] = []
+        for bb, s in sorted(items, key=lambda t: (t[0][1], t[0][0])):
+            cx = (bb[0] + bb[2]) / 2
+            for st in stacks:
+                lb = st[-1][0]
+                if abs((lb[0] + lb[2]) / 2 - cx) < 40 and 0 <= bb[1] - lb[3] < 14:
+                    st.append((bb, s))
+                    break
+            else:
+                stacks.append([(bb, s)])
+        stacks.sort(key=lambda st: (round(st[0][0][1] / 20), st[0][0][0]))
+        lines = [" ".join(s["text"] for _, s in st) for st in stacks]
+        out.append({"kind": "byline", "text": "\n".join(lines), "source": [x for s in run for x in s["source"]]})
+        run.clear()
+
+    for sc in scenes:
+        if sc["kind"] == "byline" and (not run or run[-1]["source"][0]["page"] == sc["source"][0]["page"]):
+            run.append(sc)
+            continue
+        flush()
+        out.append(sc)
+    flush()
+    return out
 
 
 def _union(bboxes):
@@ -129,6 +165,8 @@ def assemble(pdf: Path, pages: list[Page], batches: list[dict], toc: list, out: 
             sc["text"] = (sc["text"] + "\n" + "\n".join(b.lines)).strip()
             sc["_crop"] = (b.page, _union([s["bbox"] for s in sc["source"] if s["page"] == b.page]))
             owner[b.id] = sc
+            if label == "equation":
+                last_text = None   # text after a displayed equation continues the sentence, but stays after it
             if key:
                 group_scene[key] = sc
             continue
@@ -153,6 +191,8 @@ def assemble(pdf: Path, pages: list[Page], batches: list[dict], toc: list, out: 
         # text kinds
         kind = label if label in TEXT_KINDS else "para"
         text = joiner.block_text(b)
+        if kind == "list_item":
+            text = re.sub(r"^[•◦▪▸►‣∙·\-–—]\s*", "", text)
         obvious_cont = (last_text is not None and text[:1].islower()
                         and last_text["text"][-1:] not in '.?!:"”’)]')
         if (e.get("cont") or obvious_cont) and last_text is not None and last_text["kind"] in JOINABLE:
@@ -163,6 +203,21 @@ def assemble(pdf: Path, pages: list[Page], batches: list[dict], toc: list, out: 
         scenes.append(sc)
         last_text = sc if kind in JOINABLE else None
 
+    # Captions printed ABOVE their table/figure (usual for tables): attach to the next figure/table on the page.
+    for i, sc in enumerate(scenes):
+        if sc["kind"] != "caption":
+            continue
+        for nxt in scenes[i + 1:i + 3]:
+            if nxt["kind"] in ("figure", "table") and nxt.get("caption") is None \
+                    and nxt["source"][0]["page"] == sc["source"][0]["page"]:
+                nxt["caption"] = sc["text"]
+                nxt["source"] = sc["source"] + nxt["source"]
+                sc["kind"] = "_absorbed"
+                break
+    scenes = [sc for sc in scenes if sc["kind"] != "_absorbed"]
+
+    scenes = _group_bylines(scenes, blocks)
+
     merged: list[dict] = []
     for sc in scenes:
         prev = merged[-1] if merged else None
@@ -170,10 +225,6 @@ def assemble(pdf: Path, pages: list[Page], batches: list[dict], toc: list, out: 
                 and prev["_crop"][0] == sc["_crop"][0] and (prev["caption"] is None or sc["caption"] is None)):
             prev["_crop"] = (prev["_crop"][0], _union([prev["_crop"][1], sc["_crop"][1]]))
             prev["caption"] = prev["caption"] or sc["caption"]
-            prev["source"] += sc["source"]
-            continue
-        if prev and sc["kind"] == "byline" and prev["kind"] == "byline" and prev["source"][-1]["page"] == sc["source"][0]["page"]:
-            prev["text"] += "\n" + sc["text"]
             prev["source"] += sc["source"]
             continue
         merged.append(sc)
@@ -254,5 +305,9 @@ def validate(result: dict, batches: list[dict], toc: list, pages_range: tuple[in
         missing = [t for _, t, _ in toc if not any(_norm(t) in h or h in _norm(t) for h in headings if h)]
         if missing:
             issues.append({"type": "toc_headings_not_found", "detail": missing[:20]})
+    for s in scenes:
+        if s.get("math_unverified"):
+            issues.append({"type": "math_unverified", "pages": [s["source"][0]["page"]], "detail": s["math_unverified"],
+                           "scenes": [s["n"]]})
     counts = collections.Counter(i["type"] for i in issues)
     return {"ok": not issues, "counts": dict(counts), "issues": issues}

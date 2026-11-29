@@ -13,7 +13,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from . import extract as ex
-from .assemble import assemble, validate
+from .assemble import Joiner, assemble, validate
+from .mathfix import fix_math
 from .label import label_batch, label_book
 from .llm import DeepSeek, is_peak
 from .review import write_review
@@ -73,7 +74,19 @@ async def run(args) -> int:
         print(f"      {llm.usage.summary()['cost_usd']} USD so far")
 
         print("[4/6] assemble scenes, chapters, images")
-        result = assemble(pdf, pages, batches, insp.toc, out)
+        blocks = {b.id: b for p in pages for b in p.blocks}
+        joiner = Joiner(pages)
+
+        async def build():
+            res = assemble(pdf, pages, batches, insp.toc, out)
+            res["math"] = await fix_math(llm, pdf, res, blocks, joiner, out) if args.math else {}
+            if res["math"]:
+                m = res["math"]
+                print(f"      math: {m['scenes_with_math']} scenes with math → {m['verified']} verified LaTeX, "
+                      f"{m['rejected']} kept original, {m['equations']} equations")
+            return res
+
+        result = await build()
         report = validate(result, batches, insp.toc, (first, last))
         print(f"[5/6] validate: {report['counts'] or 'no issues'}")
 
@@ -96,7 +109,7 @@ async def run(args) -> int:
                     r["_repaired"] = True
                     batches[i] = r
                 _dump(labels_path, batches)
-                result = assemble(pdf, pages, batches, insp.toc, out)
+                result = await build()
                 before = report["counts"]
                 report = validate(result, batches, insp.toc, (first, last))
                 print(f"      after repair: {report['counts'] or 'no issues'} (before: {before})")
@@ -122,7 +135,7 @@ async def run(args) -> int:
         }
         _dump(out / "book.json", book)
         full = {"title": title, "author": author, "inspection": insp.stats, "usage": usage,
-                "dropped_chars": result["dropped_chars"], "validation": report}
+                "dropped_chars": result["dropped_chars"], "math": result.get("math"), "validation": report}
         _dump(out / "debug" / "report.json", full)
         write_review(pdf, pages, batches, result, full, out)
         print(f"      {title} — {author}: {len(chapters_meta)} chapters, {result['total_scenes']} scenes, "
@@ -143,6 +156,7 @@ def main() -> None:
     ap.add_argument("--batch", type=int, default=8, help="pages per LLM call")
     ap.add_argument("--no-repair", dest="repair", action="store_false")
     ap.add_argument("--max-repair", type=int, default=6, help="max batches to re-label in repair")
+    ap.add_argument("--no-math", dest="math", action="store_false", help="skip inline-math → LaTeX step")
     ap.add_argument("--reuse-labels", action="store_true", help="re-run assembly from saved labels, no API cost")
     args = ap.parse_args()
     load_dotenv(Path(__file__).resolve().parents[2] / ".env")

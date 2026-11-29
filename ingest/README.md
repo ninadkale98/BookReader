@@ -12,8 +12,8 @@ open ../out/book/debug/review.html
 ```
 
 Flags: `--pages a-b` (test on a slice), `--thinking` (thinking on for the main pass), `--batch N` (pages per call, default 8),
-`--reuse-labels` (re-run assembly from saved labels, no API cost), `--no-repair`, `--model deepseek-v4-pro`.
+`--reuse-labels` (re-run assembly from saved labels + cached math, ~no API cost), `--no-repair`, `--no-math`, `--model deepseek-v4-pro`.
 
 Stages: inspect/reject scans (`extract.inspect`) → extract blocks/fonts/positions/figures (`extract.extract`) →
-label with deepseek-flash (`label.py`) → assemble + validate (`assemble.py`) → repair flagged batches with thinking on →
+label with deepseek-flash (`label.py`) → assemble (`assemble.py`) → inline math → verified LaTeX (`mathfix.py`) → validate → repair flagged batches with thinking on →
 write `book.json`, `chapters/*.json`, `assets/*.png`, `debug/review.html`.

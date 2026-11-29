@@ -4,6 +4,22 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-008 — 100% on both 10-page tests, inline math as verified LaTeX (2026-11-28)
+**Phase:** 3 (ingestion build)
+**Done:**
+- Golden test for the paper (`testdata/golden/attention-p1-10.json`, 106 scenes, 28 with inline math), hand-checked against page images
+- Scores: paper 106/106 scenes, 28/28 inline-math paragraphs as LaTeX; book still 17/17
+- New stage `mathfix.py`: math detected by font (CMMI/CMSY/…); only those paragraphs are cropped and sent to deepseek-flash vision → LaTeX; code verifies every non-math word equals the PDF's text (else original kept + flagged). Displayed equations also get a `latex` field.
+- Fixes: table captions printed above tables; URL broken at line end; author grid grouped per author; venue footer dropped; footnote marks ∗†‡ not math; no joining a paragraph across a displayed equation; bullets stripped from list items; markdown rejected
+- Cost (off-peak): paper $0.0087 / 10 pages (labels $0.0041 + math $0.0046) ≈ $0.0009/page; book ≈ $0.00012/page
+- Correction: the Attention paper is single-column — two-column order is NOT yet tested
+
+**Not covered yet:** math inside captions and footnotes; two-column PDFs; non-LaTeX math (Word/Cambria Math); more books
+
+**Next:** more test PDFs (two-column paper, novel with dialogue, book with photos, footnote-heavy), then full-book runs
+
+---
+
 ## cp-007 — Ingest prototype v0.1 working on 10-page slices (2026-11-28)
 **Phase:** 3 (ingestion build)
 **Done:**
