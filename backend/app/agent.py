@@ -41,7 +41,8 @@ class ChatIn(BaseModel):
     focus_from: int | None = None        # paragraphs currently on screen (n numbers)
     focus_to: int | None = None
     scene_n: int | None = None           # older clients: a single paragraph
-    quote: str | None = Field(default=None, max_length=1000)
+    quote: str | None = Field(default=None, max_length=2000)   # selected text (a word … several lines)
+    answer_language: str | None = Field(default=None, max_length=40)   # e.g. "Hindi" for Translate (my language)
     want_image: bool = False             # the app's "show me a picture" button → a picture for sure
     simpler: bool = False                # the "Explain simpler" button: same idea, simpler, same language as before
     paragraph: str | None = Field(default=None, max_length=8000)   # only when there is no book_id
@@ -318,7 +319,10 @@ async def _run(user: User, body: ChatIn, ctx: Ctx, messages: list[dict]) -> Asyn
         if body.quote:
             parts.append(f'(About this line: "{body.quote}")')
         lang_from = (ctx.last_user or body.message) if body.simpler else body.message
-        parts.append(f"[Reply in {reply_language(lang_from)}.]")
+        if body.answer_language:
+            parts.append(f"[Reply in {body.answer_language}.]")
+        else:
+            parts.append(f"[Reply in {reply_language(lang_from)}.]")
         user_turn = "\n".join(parts)
         messages.append({"role": "user", "content": user_turn})
         try:

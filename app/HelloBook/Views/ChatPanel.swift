@@ -15,26 +15,20 @@ final class ChatController: ObservableObject {
     private let model: AppModel
     private let book: Book
     private var sceneN = 1
+    private var focusFrom = 1
     @Published private(set) var quote: String?
     private var stream: Task<Void, Never>?
     private var openedByHold = false
 
     init(model: AppModel, book: Book) { self.model = model; self.book = book }
 
-    func open(scene: Int, quote: String?) async {
-        sceneN = scene
-        self.quote = quote.map { String($0.prefix(220)) }
+    /// Open on the paragraphs in the focus area (`from…to`), optionally about selected text.
+    func open(from: Int, to: Int, quote: String?) async {
+        focusFrom = min(from, to)
+        sceneN = max(from, to)
+        self.quote = quote.map { String($0.prefix(2000)) }
         if messages.isEmpty { messages = await model.chatHistory(book: book.id) }
         isOpen = true
-    }
-
-    /// Hold on the page: open straight into listening (mic only while the finger is down).
-    func holdBegan(scene: Int, sentence: String) {
-        openedByHold = true
-        Task {
-            await open(scene: scene, quote: sentence)
-            await startListening()
-        }
     }
 
     func startListening() async {
@@ -65,7 +59,7 @@ final class ChatController: ObservableObject {
 
     private var pendingId = UUID()
 
-    func send(_ text: String, simpler: Bool = false) {
+    func send(_ text: String, simpler: Bool = false, answerLanguage: String? = nil) {
         openedByHold = false
         error = nil
         let q = simpler ? nil : quote
@@ -79,7 +73,8 @@ final class ChatController: ObservableObject {
         phase = .answering
         tool = nil
         let req = API.ChatRequest(message: simpler ? "Explain simpler" : text, book_id: book.id.uuidString.lowercased(),
-                                  focus_from: max(1, sceneN - 1), focus_to: sceneN, quote: q, simpler: simpler)
+                                  focus_from: max(1, min(focusFrom, sceneN - 1)), focus_to: sceneN, quote: q,
+                                  simpler: simpler, answer_language: answerLanguage)
         stream = Task {
             for await ev in model.api.chat(req) {
                 guard let i = messages.firstIndex(where: { $0.id == answerId }) else { break }
@@ -183,7 +178,7 @@ struct ChatPanel: View {
     private func userBubble(_ m: ChatMessage) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             if let q = m.quote, !q.isEmpty {
-                Text("“\(q)”").font(Theme.ui(13)).italic().foregroundStyle(Theme.onAccent.opacity(0.7)).lineLimit(2)
+                Text("“\(q)”").font(Theme.ui(13)).italic().foregroundStyle(Theme.onAccent.opacity(0.7)).lineLimit(3)
             }
             Text(m.content).font(Theme.ui(16, .medium)).foregroundStyle(Theme.onAccent)
         }

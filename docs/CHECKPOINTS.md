@@ -4,6 +4,12 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-022 — Reader v2 (2026-11-29)
+**Done (docs/READER_V2.md):** removed tap-a-word / double-tap / hold-to-ask / gestures screen. Top bar: back · chapter name + hairline chapter progress · ☰ Contents · Aa. Contents = real hierarchy (chapters → sub-headings), current marked, jump fixed (sheet dismisses first, then jumps). Aa: text size, line spacing, focus area (on/off, position, size), side buttons left/right, my language — synced (`user_settings`, migration 20261129000002). Focus area: soft band (dim outside, faint tint inside, gradient edges); reading position + AI context = the band. Side buttons: ▶ Listen (Apple best voice, word highlight, page follows; ■ Stop) and ✦ AI. Select text → word: Meaning · Read aloud · Ask AI; more: Ask AI · Read aloud · Translate (→ AI panel, `answer_language`). Word cards (`/words/card`, `/words/image`, shared cache `word_cards`, pictures in book-assets/words/), Add to my words → `saved_words`; home has a bottom bar Books · Words. Local UI tests (`HelloBookUITests`, real taps: Contents jump, word card + save + Words tab, sentence → Ask AI, settings) pass.
+**Not yet:** default words (user will send), swipe practice, storyteller voice, bookmarks, iPad simulator check (disk full).
+
+---
+
 ## cp-021 — App icon + Xcode Cloud → TestFlight (2026-11-29)
 **Done:** app icon (teal, "Hi" bubble over an open book; `app/tools/make_icon.swift` draws teal/sunrise/sunny), "Open in Hello Book" for PDFs, `ITSAppUsesNonExemptEncryption = NO`, version 1.0. Builds now run on **Xcode Cloud** (workflow "Default", every push to `main` → iOS + macOS archive → TestFlight internal), because local signing needs the Mac keychain password. `HelloBook.xcodeproj` is now committed (run `xcodegen generate` after editing project.yml and commit it); Package.resolved pins swift-issue-reporting 2.1.2 by hand (local Xcode drops it, Xcode Cloud requires it). App Store Connect app "Hello Book: Easy Reading" (iOS + macOS), internal group "Me". Build status: `gh api repos/ninadkale98/BookReader/commits/<sha>/check-runs`.
 **Not yet:** iPad/Mac polish, Discord channel ID, Apple/Google login.

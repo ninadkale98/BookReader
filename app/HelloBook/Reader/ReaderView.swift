@@ -5,44 +5,96 @@ import UIKit
 import AppKit
 #endif
 
-/// What the reading surface tells the screen (gestures from artifact 002, screen 5).
-struct ReaderEvents {
-    var onWordTap: (_ word: String, _ rect: CGRect, _ scene: Int, _ range: NSRange) -> Void = { _, _, _, _ in }
-    var onDoubleTap: () -> Void = {}
-    var onHold: (_ scene: Int, _ sentence: String) -> Void = { _, _ in }
-    var onHoldEnd: () -> Void = {}
-    var onPosition: (_ n: Int, _ offset: Double) -> Void = { _, _ in }
-    var onScroll: () -> Void = {}
+/// What the reader can do with selected text (docs/READER_V2.md "Select text").
+enum SelectionAction: CaseIterable {
+    case meaning, readAloud, askAI, translate
+    var title: String {
+        switch self { case .meaning: "Meaning"; case .readAloud: "Read aloud"; case .askAI: "Ask AI"; case .translate: "Translate" }
+    }
+    var icon: String {
+        switch self { case .meaning: "character.book.closed"; case .readAloud: "speaker.wave.2"; case .askAI: "sparkles"; case .translate: "globe" }
+    }
+    static func menu(isWord: Bool) -> [SelectionAction] { isWord ? [.meaning, .readAloud, .askAI] : [.askAI, .readAloud, .translate] }
 }
 
-/// Continuous, non-editable book text. Scroll = read on; single tap on a word; double-tap; hold 0.5 s.
+struct ReaderSelection {
+    let text: String        // trimmed
+    let raw: String         // exactly the selected characters (for reading aloud with highlights)
+    let range: NSRange
+    let from: Int           // paragraph numbers the selection spans
+    let to: Int
+    let sentence: String    // the sentence around it (context for a single word)
+    let isWord: Bool
+}
+
+/// What the reading surface tells the screen.
+struct ReaderEvents {
+    var onPosition: (_ n: Int, _ offset: Double) -> Void = { _, _ in }        // scroll stopped (saved)
+    var onProgress: (_ n: Int, _ offset: Double) -> Void = { _, _ in }        // while scrolling (chapter bar)
+    var onScrolling: (_ active: Bool) -> Void = { _ in }
+    var onSelection: (_ action: SelectionAction, _ sel: ReaderSelection) -> Void = { _, _ in }
+}
+
+/// Lets the screen ask the reading surface things (what is in the focus area, a paragraph's text…).
+@MainActor
+final class ReaderHandle {
+    var focusScenes: () -> (Int, Int)? = { nil }
+    var paragraph: (_ n: Int) -> (text: String, range: NSRange)? = { _ in nil }
+    var nextScene: (_ after: Int) -> Int? = { _ in nil }
+    var sceneAt: (_ location: Int) -> Int? = { _ in nil }
+}
+
+/// Continuous, non-editable book text. Scroll = read on; long-press + drag = select → actions.
+/// The reading position is the line at the top of the focus area (`anchor`, a fraction of the view height).
 struct ReaderView {
     let content: BookContent
     let textSize: CGFloat
+    let lineSpacing: CGFloat
     let start: ReadingPosition?
     @Binding var jumpTo: Int?
-    var highlight: NSRange?
+    var anchor: CGFloat                       // 0 = top of the view (focus area off)
+    var band: ClosedRange<CGFloat>            // focus area, fractions of the view height
+    var highlight: NSRange?                   // word being read aloud
+    var follow: Bool                          // keep the highlighted word inside the focus area
+    let handle: ReaderHandle
     var events: ReaderEvents
 
     final class Coordinator: NSObject {
         var doc: ReaderDocument?
         var size: CGFloat = 0
+        var spacing: CGFloat = 0
         var events = ReaderEvents()
         var restored = false
         var lastSaved: (Int, Double)?
         var highlighted: NSRange?
+        var lastProgress = Date.distantPast
+        var band: ClosedRange<CGFloat> = 0...1
+        var follow = false
     }
     func makeCoordinator() -> Coordinator { Coordinator() }
 }
 
-private func topInset(_ size: CGSize) -> CGFloat { 24 }
 private func sideInset(_ width: CGFloat) -> CGFloat { max(Theme.sideMargin, (width - Theme.maxColumn) / 2) }
+
+extension ReaderLayout {
+    func selection(_ r: NSRange, doc: ReaderDocument) -> ReaderSelection? {
+        let s = storage.string as NSString
+        guard r.length > 0, NSMaxRange(r) <= s.length,
+              let from = scene(at: r.location), let to = scene(at: NSMaxRange(r) - 1) else { return nil }
+        let text = s.substring(with: r).trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        guard !text.isEmpty else { return nil }
+        let isWord = !text.contains(where: { $0.isWhitespace }) && text.contains(where: { $0.isLetter })
+        let sentence = doc.ranges[from].map { self.sentence(at: r.location, in: $0) } ?? text
+        return ReaderSelection(text: text, raw: s.substring(with: r), range: r, from: from, to: to, sentence: sentence, isWord: isWord)
+    }
+}
 
 // MARK: - iOS / iPadOS
 #if os(iOS)
-final class ReaderTextView: UITextView, UIGestureRecognizerDelegate {
+final class ReaderTextView: UITextView {
     let readerLayout: ReaderLayout
     weak var coordinator: ReaderView.Coordinator?
+    var anchor: CGFloat = 0
 
     init() {
         let storage = NSTextStorage()
@@ -55,64 +107,46 @@ final class ReaderTextView: UITextView, UIGestureRecognizerDelegate {
         readerLayout = ReaderLayout(layoutManager: lm, container: tc, storage: storage)
         super.init(frame: .zero, textContainer: tc)
         isEditable = false
-        isSelectable = false
+        isSelectable = true
+        dataDetectorTypes = []
+        tintColor = UIColor(hex: 0x7FC4B8)
         backgroundColor = UIColor(hex: 0x161616)
         showsVerticalScrollIndicator = false
         alwaysBounceVertical = true
-        contentInsetAdjustmentBehavior = .automatic
-
-        let double = UITapGestureRecognizer(target: self, action: #selector(doubleTap(_:)))
-        double.numberOfTapsRequired = 2
-        let single = UITapGestureRecognizer(target: self, action: #selector(singleTap(_:)))
-        single.require(toFail: double)                     // waits ~250 ms to rule out a double-tap
-        let hold = UILongPressGestureRecognizer(target: self, action: #selector(hold(_:)))
-        hold.minimumPressDuration = 0.5
-        hold.allowableMovement = 10
-        [double, single, hold].forEach { $0.delegate = self; addGestureRecognizer($0) }
+        contentInsetAdjustmentBehavior = .never
+        textDragInteraction?.isEnabled = false
     }
     required init?(coder: NSCoder) { fatalError() }
 
+    /// Top/bottom padding lets the first and last lines reach the focus area.
+    func insets(for size: CGSize) -> UIEdgeInsets {
+        let top = anchor > 0 ? max(24, anchor * size.height - 6) : 24
+        let bottom = anchor > 0 ? max(120, (1 - anchor) * size.height - 60) : 120
+        return UIEdgeInsets(top: top, left: sideInset(size.width), bottom: bottom, right: sideInset(size.width))
+    }
+
     override func layoutSubviews() {
-        let inset = UIEdgeInsets(top: topInset(bounds.size), left: sideInset(bounds.width), bottom: 120, right: sideInset(bounds.width))
+        let inset = insets(for: bounds.size)
         if textContainerInset != inset { textContainerInset = inset }
         super.layoutSubviews()
         if pendingScroll != nil { DispatchQueue.main.async { [weak self] in self?.runPendingScroll() } }
     }
 
-    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool { true }
-
-    private func containerPoint(_ g: UIGestureRecognizer) -> CGPoint {
-        let p = g.location(in: self)
-        return CGPoint(x: p.x - textContainerInset.left, y: p.y - textContainerInset.top)
-    }
-
-    @objc private func singleTap(_ g: UITapGestureRecognizer) {
-        guard let c = coordinator, let idx = readerLayout.characterIndex(at: containerPoint(g)),
-              let r = readerLayout.wordRange(at: idx), let n = readerLayout.scene(at: idx) else { return }
-        var rect = readerLayout.rect(of: r)
-        rect.origin.x += textContainerInset.left - contentOffset.x
-        rect.origin.y += textContainerInset.top - contentOffset.y
-        c.events.onWordTap((textStorage.string as NSString).substring(with: r), rect, n, r)
-    }
-
-    @objc private func doubleTap(_ g: UITapGestureRecognizer) { coordinator?.events.onDoubleTap() }
-
-    @objc private func hold(_ g: UILongPressGestureRecognizer) {
-        if [.ended, .cancelled, .failed].contains(g.state) { coordinator?.events.onHoldEnd(); return }
-        guard g.state == .began, let c = coordinator, let doc = c.doc else { return }
-        let p = containerPoint(g)
-        let idx = readerLayout.characterIndex(at: p)
-            ?? readerLayout.layoutManager.characterIndex(for: p, in: textContainer, fractionOfDistanceBetweenInsertionPoints: nil)
-        guard let n = readerLayout.scene(at: min(idx, max(0, textStorage.length - 1))), let pr = doc.ranges[n] else { return }
-        Haptics.tick()
-        c.events.onHold(n, readerLayout.sentence(at: idx, in: pr))
-    }
-
-    var topY: CGFloat { contentOffset.y + adjustedContentInset.top }
+    /// y of the reading line in the view's frame.
+    var anchorY: CGFloat { anchor > 0 ? anchor * bounds.height : 4 }
 
     func currentPosition() -> (Int, Double)? {
         guard let doc = coordinator?.doc else { return nil }
-        return readerLayout.position(atTopY: topY - textContainerInset.top + 4, doc: doc).map { ($0.n, $0.offset) }
+        return readerLayout.position(atTopY: contentOffset.y + anchorY - textContainerInset.top, doc: doc).map { ($0.n, $0.offset) }
+    }
+
+    func focusScenes(_ band: ClosedRange<CGFloat>) -> (Int, Int)? {
+        guard let doc = coordinator?.doc else { return nil }
+        let y0 = contentOffset.y + band.lowerBound * bounds.height - textContainerInset.top
+        let y1 = contentOffset.y + band.upperBound * bounds.height - textContainerInset.top
+        guard let a = readerLayout.position(atTopY: y0, doc: doc)?.n else { return nil }
+        let b = readerLayout.position(atTopY: y1, doc: doc)?.n ?? a
+        return (a, max(a, b))
     }
 
     /// A scroll requested before the view is on screen waits until it has a window and a real size.
@@ -137,6 +171,7 @@ final class ReaderTextView: UITextView, UIGestureRecognizerDelegate {
                 if let (cur, _) = self.currentPosition(), cur != n { self.scroll(to: n, offset: offset) }
                 UIView.animate(withDuration: 0.2) { self.alpha = 1 }
                 self.coordinator?.restored = true
+                self.coordinator?.progress(self, force: true)
             }
         }
     }
@@ -150,12 +185,24 @@ final class ReaderTextView: UITextView, UIGestureRecognizerDelegate {
         }
         layoutIfNeeded()
         guard let y = readerLayout.y(for: n, offset: offset, doc: doc) else { return }
-        let target = y + textContainerInset.top - adjustedContentInset.top - 4
-        let maxY = max(0, contentSize.height - bounds.height + adjustedContentInset.bottom)
+        let target = y + textContainerInset.top - anchorY
+        let maxY = max(0, contentSize.height - bounds.height)
         // Note: UITextView ignores `contentOffset =` for far jumps here; moving the bounds origin works.
         var b = bounds
-        b.origin.y = min(max(-adjustedContentInset.top, target), maxY)
+        b.origin.y = min(max(0, target), maxY)
         bounds = b
+    }
+
+    /// Read aloud: keep the spoken word inside the focus area (smoothly).
+    func reveal(_ r: NSRange, band: ClosedRange<CGFloat>) {
+        guard NSMaxRange(r) <= textStorage.length else { return }
+        readerLayout.layoutManager.ensureLayout(forCharacterRange: NSRange(location: 0, length: NSMaxRange(r)))
+        let rect = readerLayout.rect(of: r)
+        let y = rect.minY + textContainerInset.top - contentOffset.y          // in the view's frame
+        let top = band.lowerBound * bounds.height, bottom = band.upperBound * bounds.height
+        guard y < top || y + rect.height > bottom else { return }
+        let target = rect.minY + textContainerInset.top - (top + (bottom - top) * 0.2)
+        setContentOffset(CGPoint(x: 0, y: min(max(0, target), max(0, contentSize.height - bounds.height))), animated: true)
     }
 }
 
@@ -164,32 +211,52 @@ extension ReaderView: UIViewRepresentable {
         let v = ReaderTextView()
         v.coordinator = context.coordinator
         v.delegate = context.coordinator
+        v.anchor = anchor
+        handle.focusScenes = { [weak v, weak c = context.coordinator] in v?.focusScenes(c?.band ?? 0...1) }
+        handle.paragraph = { [weak v, weak c = context.coordinator] n in
+            guard let v, let r = c?.doc?.ranges[n], NSMaxRange(r) <= v.textStorage.length else { return nil }
+            return ((v.textStorage.string as NSString).substring(with: r), r)
+        }
+        handle.nextScene = { [weak c = context.coordinator] n in c?.doc?.order.first { $0 > n } }
+        handle.sceneAt = { [weak v] loc in v?.readerLayout.scene(at: loc) }
         return v
     }
 
     func updateUIView(_ v: ReaderTextView, context: Context) {
         let c = context.coordinator
         c.events = events
-        if c.doc == nil || c.size != textSize {
+        c.band = band
+        c.follow = follow
+        if c.doc == nil || c.size != textSize || c.spacing != lineSpacing || v.anchor != anchor {
             let keep = c.doc == nil ? nil : v.currentPosition()
-            c.size = textSize
-            c.doc = ReaderDocument(content: content, size: textSize)
-            v.textStorage.setAttributedString(c.doc!.text)
+            let rebuild = c.doc == nil || c.size != textSize || c.spacing != lineSpacing
+            v.anchor = anchor
+            if rebuild {
+                c.size = textSize
+                c.spacing = lineSpacing
+                c.doc = ReaderDocument(content: content, size: textSize, spacing: lineSpacing)
+                v.textStorage.setAttributedString(c.doc!.text)
+                c.highlighted = nil
+            }
+            v.setNeedsLayout()
             DispatchQueue.main.async {
+                v.layoutIfNeeded()
                 if let (n, off) = keep { v.scroll(to: n, offset: off) }
                 else if let s = start, !c.restored { v.restore(to: s.sceneN, offset: s.sceneOffset); return }
                 c.restored = true
+                c.progress(v, force: true)
             }
         }
         if let n = jumpTo {
-            DispatchQueue.main.async { v.scroll(to: n, offset: 0); jumpTo = nil; c.save(v) }
+            DispatchQueue.main.async { v.scroll(to: n, offset: 0); jumpTo = nil; c.save(v); c.progress(v, force: true) }
         }
         if c.highlighted != highlight {
             if let old = c.highlighted, NSMaxRange(old) <= v.textStorage.length {
                 v.textStorage.removeAttribute(.backgroundColor, range: old)
             }
             if let new = highlight, NSMaxRange(new) <= v.textStorage.length {
-                v.textStorage.addAttribute(.backgroundColor, value: UIColor(hex: 0x22332F), range: new)
+                v.textStorage.addAttribute(.backgroundColor, value: UIColor(hex: 0x2C4A44), range: new)
+                if follow { v.reveal(new, band: band) }
             }
             c.highlighted = highlight
         }
@@ -197,9 +264,32 @@ extension ReaderView: UIViewRepresentable {
 }
 
 extension ReaderView.Coordinator: UITextViewDelegate {
-    func scrollViewWillBeginDragging(_ s: UIScrollView) { events.onScroll() }
-    func scrollViewDidEndDragging(_ s: UIScrollView, willDecelerate d: Bool) { if !d, let v = s as? ReaderTextView { save(v) } }
-    func scrollViewDidEndDecelerating(_ s: UIScrollView) { if let v = s as? ReaderTextView { save(v) } }
+    func scrollViewWillBeginDragging(_ s: UIScrollView) { events.onScrolling(true) }
+    func scrollViewDidEndDragging(_ s: UIScrollView, willDecelerate d: Bool) {
+        if !d, let v = s as? ReaderTextView { save(v); events.onScrolling(false) }
+    }
+    func scrollViewDidEndDecelerating(_ s: UIScrollView) {
+        if let v = s as? ReaderTextView { save(v); events.onScrolling(false) }
+    }
+    func scrollViewDidScroll(_ s: UIScrollView) { if let v = s as? ReaderTextView { progress(v) } }
+    func scrollViewDidEndScrollingAnimation(_ s: UIScrollView) { if let v = s as? ReaderTextView { save(v) } }   // Listen follows
+
+    func textView(_ tv: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+        guard let v = tv as? ReaderTextView, let doc, let sel = v.readerLayout.selection(range, doc: doc) else { return nil }
+        let actions = SelectionAction.menu(isWord: sel.isWord).map { a in
+            UIAction(title: a.title, image: UIImage(systemName: a.icon)) { [weak self, weak v] _ in
+                v?.selectedTextRange = nil
+                self?.events.onSelection(a, sel)
+            }
+        }
+        return UIMenu(children: actions)
+    }
+
+    func progress(_ v: ReaderTextView, force: Bool = false) {
+        guard restored, force || Date().timeIntervalSince(lastProgress) > 0.12, let (n, off) = v.currentPosition() else { return }
+        lastProgress = Date()
+        events.onProgress(n, off)
+    }
 
     func save(_ v: ReaderTextView) {
         guard restored, let (n, off) = v.currentPosition() else { return }
@@ -214,9 +304,11 @@ extension ReaderView.Coordinator: UITextViewDelegate {
 
 // MARK: - macOS
 #else
-final class ReaderTextView: NSTextView, NSGestureRecognizerDelegate {
+final class ReaderTextView: NSTextView {
     var readerLayout: ReaderLayout!
     weak var coordinator: ReaderView.Coordinator?
+    var anchor: CGFloat = 0
+    private var menuSelection: ReaderSelection?
 
     static func make() -> (NSScrollView, ReaderTextView) {
         let storage = NSTextStorage()
@@ -229,9 +321,10 @@ final class ReaderTextView: NSTextView, NSGestureRecognizerDelegate {
         let tv = ReaderTextView(frame: .zero, textContainer: tc)
         tv.readerLayout = ReaderLayout(layoutManager: lm, container: tc, storage: storage)
         tv.isEditable = false
-        tv.isSelectable = false
+        tv.isSelectable = true
         tv.drawsBackground = true
         tv.backgroundColor = NSColor(hex: 0x161616)
+        tv.selectedTextAttributes = [.backgroundColor: NSColor(hex: 0x2C4A44)]
         tv.isVerticallyResizable = true
         tv.isHorizontallyResizable = false
         tv.autoresizingMask = [.width]
@@ -244,24 +337,7 @@ final class ReaderTextView: NSTextView, NSGestureRecognizerDelegate {
         sv.autohidesScrollers = true
         sv.documentView = tv
         sv.contentView.postsBoundsChangedNotifications = true
-        tv.installGestures()
         return (sv, tv)
-    }
-
-    private func installGestures() {
-        let double = NSClickGestureRecognizer(target: self, action: #selector(doubleClick(_:)))
-        double.numberOfClicksRequired = 2
-        let single = NSClickGestureRecognizer(target: self, action: #selector(singleClick(_:)))
-        single.numberOfClicksRequired = 1
-        let hold = NSPressGestureRecognizer(target: self, action: #selector(hold(_:)))
-        hold.minimumPressDuration = 0.5
-        hold.allowableMovement = 10
-        [double, single, hold].forEach { $0.delegate = self; addGestureRecognizer($0) }
-    }
-
-    func gestureRecognizer(_ g: NSGestureRecognizer, shouldRequireFailureOf other: NSGestureRecognizer) -> Bool {
-        (g as? NSClickGestureRecognizer)?.numberOfClicksRequired == 1
-            && (other as? NSClickGestureRecognizer)?.numberOfClicksRequired == 2
     }
 
     override func setFrameSize(_ newSize: NSSize) {
@@ -270,37 +346,42 @@ final class ReaderTextView: NSTextView, NSGestureRecognizerDelegate {
         if textContainerInset != inset { textContainerInset = inset }
     }
 
-    private func containerPoint(_ g: NSGestureRecognizer) -> CGPoint {
-        let p = g.location(in: self)
-        return CGPoint(x: p.x - textContainerOrigin.x, y: p.y - textContainerOrigin.y)
+    /// Right-click / two-finger click on selected text → our actions only.
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard let doc = coordinator?.doc, let sel = readerLayout.selection(selectedRange(), doc: doc) else { return nil }
+        menuSelection = sel
+        let m = NSMenu()
+        for (i, a) in SelectionAction.menu(isWord: sel.isWord).enumerated() {
+            let item = NSMenuItem(title: a.title, action: #selector(runAction(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = i
+            item.image = NSImage(systemSymbolName: a.icon, accessibilityDescription: nil)
+            m.addItem(item)
+        }
+        return m
     }
 
-    @objc private func singleClick(_ g: NSClickGestureRecognizer) {
-        guard let c = coordinator, let idx = readerLayout.characterIndex(at: containerPoint(g)),
-              let r = readerLayout.wordRange(at: idx), let n = readerLayout.scene(at: idx),
-              let clip = enclosingScrollView?.contentView else { return }
-        var rect = readerLayout.rect(of: r)
-        rect.origin.x += textContainerOrigin.x
-        rect.origin.y += textContainerOrigin.y - clip.bounds.minY
-        c.events.onWordTap((string as NSString).substring(with: r), rect, n, r)
+    @objc private func runAction(_ item: NSMenuItem) {
+        guard let sel = menuSelection else { return }
+        let a = SelectionAction.menu(isWord: sel.isWord)[item.tag]
+        setSelectedRange(NSRange(location: sel.range.location, length: 0))
+        coordinator?.events.onSelection(a, sel)
     }
 
-    @objc private func doubleClick(_ g: NSClickGestureRecognizer) { coordinator?.events.onDoubleTap() }
-
-    @objc private func hold(_ g: NSPressGestureRecognizer) {
-        if [.ended, .cancelled, .failed].contains(g.state) { coordinator?.events.onHoldEnd(); return }
-        guard g.state == .began, let c = coordinator, let doc = c.doc else { return }
-        let p = containerPoint(g)
-        let idx = readerLayout.characterIndex(at: p)
-            ?? readerLayout.layoutManager.characterIndex(for: p, in: textContainer!, fractionOfDistanceBetweenInsertionPoints: nil)
-        guard let n = readerLayout.scene(at: min(idx, max(0, (string as NSString).length - 1))), let pr = doc.ranges[n] else { return }
-        Haptics.tick()
-        c.events.onHold(n, readerLayout.sentence(at: idx, in: pr))
-    }
+    private var clipHeight: CGFloat { enclosingScrollView?.contentView.bounds.height ?? bounds.height }
+    var anchorY: CGFloat { anchor > 0 ? anchor * clipHeight : 4 }
 
     func currentPosition() -> (Int, Double)? {
         guard let doc = coordinator?.doc, let clip = enclosingScrollView?.contentView else { return nil }
-        return readerLayout.position(atTopY: clip.bounds.minY - textContainerOrigin.y + 4, doc: doc).map { ($0.n, $0.offset) }
+        return readerLayout.position(atTopY: clip.bounds.minY + anchorY - textContainerOrigin.y, doc: doc).map { ($0.n, $0.offset) }
+    }
+
+    func focusScenes(_ band: ClosedRange<CGFloat>) -> (Int, Int)? {
+        guard let doc = coordinator?.doc, let clip = enclosingScrollView?.contentView else { return nil }
+        let y0 = clip.bounds.minY + band.lowerBound * clip.bounds.height - textContainerOrigin.y
+        let y1 = clip.bounds.minY + band.upperBound * clip.bounds.height - textContainerOrigin.y
+        guard let a = readerLayout.position(atTopY: y0, doc: doc)?.n else { return nil }
+        return (a, max(a, readerLayout.position(atTopY: y1, doc: doc)?.n ?? a))
     }
 
     func scroll(to n: Int, offset: Double) {
@@ -309,8 +390,24 @@ final class ReaderTextView: NSTextView, NSGestureRecognizerDelegate {
             readerLayout.layoutManager.ensureLayout(forCharacterRange: NSRange(location: 0, length: NSMaxRange(r)))
         }
         guard let y = readerLayout.y(for: n, offset: offset, doc: doc) else { return }
-        let target = max(0, y + textContainerOrigin.y - 4)
+        let target = max(0, y + textContainerOrigin.y - anchorY)
         sv.contentView.scroll(to: NSPoint(x: 0, y: target))
+        sv.reflectScrolledClipView(sv.contentView)
+    }
+
+    func reveal(_ r: NSRange, band: ClosedRange<CGFloat>) {
+        guard let sv = enclosingScrollView, NSMaxRange(r) <= (string as NSString).length else { return }
+        readerLayout.layoutManager.ensureLayout(forCharacterRange: NSRange(location: 0, length: NSMaxRange(r)))
+        let rect = readerLayout.rect(of: r)
+        let h = sv.contentView.bounds.height
+        let y = rect.minY + textContainerOrigin.y - sv.contentView.bounds.minY
+        let top = band.lowerBound * h, bottom = band.upperBound * h
+        guard y < top || y + rect.height > bottom else { return }
+        let target = max(0, rect.minY + textContainerOrigin.y - (top + (bottom - top) * 0.2))
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.3
+            sv.contentView.animator().setBoundsOrigin(NSPoint(x: 0, y: target))
+        }
         sv.reflectScrolledClipView(sv.contentView)
     }
 }
@@ -319,7 +416,15 @@ extension ReaderView: NSViewRepresentable {
     func makeNSView(context: Context) -> NSScrollView {
         let (sv, tv) = ReaderTextView.make()
         tv.coordinator = context.coordinator
+        tv.anchor = anchor
         context.coordinator.observe(sv, tv)
+        handle.focusScenes = { [weak tv, weak c = context.coordinator] in tv?.focusScenes(c?.band ?? 0...1) }
+        handle.paragraph = { [weak tv, weak c = context.coordinator] n in
+            guard let tv, let r = c?.doc?.ranges[n], NSMaxRange(r) <= (tv.string as NSString).length else { return nil }
+            return ((tv.string as NSString).substring(with: r), r)
+        }
+        handle.nextScene = { [weak c = context.coordinator] n in c?.doc?.order.first { $0 > n } }
+        handle.sceneAt = { [weak tv] loc in tv?.readerLayout.scene(at: loc) }
         return sv
     }
 
@@ -327,24 +432,34 @@ extension ReaderView: NSViewRepresentable {
         guard let v = sv.documentView as? ReaderTextView else { return }
         let c = context.coordinator
         c.events = events
-        if c.doc == nil || c.size != textSize {
+        c.band = band
+        c.follow = follow
+        if c.doc == nil || c.size != textSize || c.spacing != lineSpacing || v.anchor != anchor {
             let keep = c.doc == nil ? nil : v.currentPosition()
-            c.size = textSize
-            c.doc = ReaderDocument(content: content, size: textSize)
-            v.textStorage?.setAttributedString(c.doc!.text)
+            let rebuild = c.doc == nil || c.size != textSize || c.spacing != lineSpacing
+            v.anchor = anchor
+            if rebuild {
+                c.size = textSize
+                c.spacing = lineSpacing
+                c.doc = ReaderDocument(content: content, size: textSize, spacing: lineSpacing)
+                v.textStorage?.setAttributedString(c.doc!.text)
+                c.highlighted = nil
+            }
             DispatchQueue.main.async {
                 if let (n, off) = keep { v.scroll(to: n, offset: off) }
                 else if let s = start, !c.restored { v.scroll(to: s.sceneN, offset: s.sceneOffset) }
                 c.restored = true
+                c.progress(v, force: true)
             }
         }
         if let n = jumpTo {
-            DispatchQueue.main.async { v.scroll(to: n, offset: 0); jumpTo = nil; c.save(v) }
+            DispatchQueue.main.async { v.scroll(to: n, offset: 0); jumpTo = nil; c.save(v); c.progress(v, force: true) }
         }
         if c.highlighted != highlight, let ts = v.textStorage {
             if let old = c.highlighted, NSMaxRange(old) <= ts.length { ts.removeAttribute(.backgroundColor, range: old) }
             if let new = highlight, NSMaxRange(new) <= ts.length {
-                ts.addAttribute(.backgroundColor, value: NSColor(hex: 0x22332F), range: new)
+                ts.addAttribute(.backgroundColor, value: NSColor(hex: 0x2C4A44), range: new)
+                if follow { v.reveal(new, band: band) }
             }
             c.highlighted = highlight
         }
@@ -357,12 +472,21 @@ extension ReaderView.Coordinator {
         NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification, object: sv.contentView,
                                                queue: .main) { [weak self, weak tv] _ in
             guard let self, let tv else { return }
-            self.events.onScroll()
+            self.events.onScrolling(true)
+            self.progress(tv)
             pending?.cancel()
-            let w = DispatchWorkItem { [weak self, weak tv] in if let tv { self?.save(tv) } }
+            let w = DispatchWorkItem { [weak self, weak tv] in
+                if let tv { self?.save(tv); self?.events.onScrolling(false) }
+            }
             pending = w
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: w)   // "whenever scrolling stops"
         }
+    }
+
+    func progress(_ v: ReaderTextView, force: Bool = false) {
+        guard restored, force || Date().timeIntervalSince(lastProgress) > 0.12, let (n, off) = v.currentPosition() else { return }
+        lastProgress = Date()
+        events.onProgress(n, off)
     }
 
     func save(_ v: ReaderTextView) {

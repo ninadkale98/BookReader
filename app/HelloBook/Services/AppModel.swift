@@ -13,6 +13,14 @@ final class AppModel: ObservableObject {
     @Published var chapters: [UUID: [Chapter]] = [:]
     @Published var textSize: Double = Double(Theme.readingDefault)
     @Published var gesturesSeen = false
+    // Aa (synced in user_settings)
+    @Published var lineSpacing: Double = 1.6
+    @Published var focusOn = true
+    @Published var focusShift: Double = 0          // −0.3…0.3 of the screen height from the device default
+    @Published var focusSize = 1                   // 0 small · 1 medium · 2 large
+    @Published var railLeft = false
+    @Published var myLanguage: String?             // Translate + word cards
+    @Published var savedWords: [SavedWord] = []
 
     let supabase = SupabaseClient(supabaseURL: Config.supabaseURL, supabaseKey: Config.supabasePublishableKey)
     lazy var api = API(model: self)
@@ -25,6 +33,7 @@ final class AppModel: ObservableObject {
             try await signIn()
             try await refresh()
             await loadSettings()
+            await loadWords()
             phase = .ready
         } catch {
             phase = .failed(Self.friendly(error))
@@ -121,19 +130,61 @@ final class AppModel: ObservableObject {
 
     // MARK: settings (synced)
     private func loadSettings() async {
-        struct S: Decodable { let text_size: Int; let gestures_seen: Bool }
-        if let s: [S] = try? await supabase.from("user_settings").select("text_size,gestures_seen").execute().value,
-           let first = s.first {
-            textSize = Double(first.text_size)
-            gesturesSeen = first.gestures_seen
+        struct S: Decodable {
+            let text_size: Int; let gestures_seen: Bool; let line_spacing: Double; let focus_on: Bool
+            let focus_shift: Double; let focus_size: Int; let rail_left: Bool; let my_language: String?
+        }
+        if let s: [S] = try? await supabase.from("user_settings")
+            .select("text_size,gestures_seen,line_spacing,focus_on,focus_shift,focus_size,rail_left,my_language")
+            .execute().value, let f = s.first {
+            textSize = Double(f.text_size)
+            gesturesSeen = f.gestures_seen
+            lineSpacing = f.line_spacing
+            focusOn = f.focus_on
+            focusShift = f.focus_shift
+            focusSize = f.focus_size
+            railLeft = f.rail_left
+            myLanguage = f.my_language
         }
     }
 
     func saveSettings() {
         guard let uid = userId else { return }
-        struct Row: Encodable { let user_id: UUID; let text_size: Int; let gestures_seen: Bool }
-        let row = Row(user_id: uid, text_size: Int(textSize.rounded()), gestures_seen: gesturesSeen)
+        struct Row: Encodable {
+            let user_id: UUID; let text_size: Int; let gestures_seen: Bool; let line_spacing: Double; let focus_on: Bool
+            let focus_shift: Double; let focus_size: Int; let rail_left: Bool; let my_language: String?
+        }
+        let row = Row(user_id: uid, text_size: Int(textSize.rounded()), gestures_seen: gesturesSeen,
+                      line_spacing: (lineSpacing * 10).rounded() / 10, focus_on: focusOn,
+                      focus_shift: (focusShift * 100).rounded() / 100, focus_size: focusSize, rail_left: railLeft,
+                      my_language: myLanguage)
         Task { try? await supabase.from("user_settings").upsert(row, onConflict: "user_id").execute() }
+    }
+
+    // MARK: my words
+    func loadWords() async {
+        if let w: [SavedWord] = try? await supabase.from("saved_words")
+            .select("id,word,card,sentence,book_id,image_path,created_at").order("created_at", ascending: false)
+            .execute().value {
+            savedWords = w
+        }
+    }
+
+    func isSaved(_ word: String) -> Bool { savedWords.contains { $0.word.lowercased() == word.lowercased() } }
+
+    func saveWord(_ card: WordCard, sentence: String?, bookId: UUID?) async {
+        guard !isSaved(card.word) else { return }
+        struct Row: Encodable { let word: String; let card: WordCard; let sentence: String?; let book_id: UUID?; let image_path: String? }
+        let row = Row(word: card.word.lowercased(), card: card, sentence: sentence, book_id: bookId, image_path: card.imagePath)
+        if let saved: SavedWord = try? await supabase.from("saved_words").insert(row)
+            .select("id,word,card,sentence,book_id,image_path,created_at").single().execute().value {
+            savedWords.insert(saved, at: 0)
+        }
+    }
+
+    func removeWord(_ w: SavedWord) async {
+        savedWords.removeAll { $0.id == w.id }
+        _ = try? await supabase.from("saved_words").delete().eq("id", value: w.id.uuidString).execute()
     }
 
     nonisolated static func friendly(_ error: Error) -> String {

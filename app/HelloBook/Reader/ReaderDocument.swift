@@ -17,7 +17,7 @@ struct ReaderDocument {
     let ranges: [Int: NSRange]
     let order: [Int]
 
-    init(content: BookContent, size: CGFloat) {
+    init(content: BookContent, size: CGFloat, spacing: CGFloat = Theme.lineHeight) {
         let out = NSMutableAttributedString()
         var ranges: [Int: NSRange] = [:]
         var order: [Int] = []
@@ -42,7 +42,7 @@ struct ReaderDocument {
             #endif
             return p
         }
-        let normal = style(size * Theme.lineHeight, after: size * 0.75)
+        let normal = style(size * spacing, after: size * 0.75)
 
         for (i, sc) in content.scenes.enumerated() {
             var attrs: [NSAttributedString.Key: Any] = [.font: body, .foregroundColor: ink, .paragraphStyle: normal,
@@ -74,13 +74,13 @@ struct ReaderDocument {
             case "equation":
                 s = sc.latex ?? sc.text ?? ""
                 attrs[.foregroundColor] = secondary
-                attrs[.paragraphStyle] = style(size * Theme.lineHeight, after: size * 0.75, align: .center)
+                attrs[.paragraphStyle] = style(size * spacing, after: size * 0.75, align: .center)
             case "list_item":
                 s = "•  " + (sc.text ?? "")
-                attrs[.paragraphStyle] = style(size * Theme.lineHeight, after: size * 0.4, indent: size * 0.6)
+                attrs[.paragraphStyle] = style(size * spacing, after: size * 0.4, indent: size * 0.6)
             case "quote":
                 s = sc.text ?? ""
-                attrs[.paragraphStyle] = style(size * Theme.lineHeight, after: size * 0.75, indent: size * 1.2)
+                attrs[.paragraphStyle] = style(size * spacing, after: size * 0.75, indent: size * 1.2)
             case "reference", "caption":
                 s = sc.text ?? ""
                 attrs[.font] = Theme.readingFont(size * 0.8)

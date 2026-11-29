@@ -1,0 +1,86 @@
+import XCTest
+
+/// Real taps in the simulator (local only — not part of the archive). Screenshots go to /tmp/hb-ui/.
+final class ReaderFlowTests: XCTestCase {
+    let app = XCUIApplication()
+
+    override func setUp() {
+        continueAfterFailure = false
+        try? FileManager.default.createDirectory(atPath: "/tmp/hb-ui", withIntermediateDirectories: true)
+        app.launch()
+    }
+
+    func shot(_ name: String) {
+        try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/hb-ui/\(name).png"))
+    }
+
+    func openBook() {
+        XCTAssertTrue(app.tabBars.buttons["Books"].waitForExistence(timeout: 20), "bottom bar with Books")
+        XCTAssertTrue(app.tabBars.buttons["Words"].exists, "bottom bar with Words")
+        let start = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Pride and Prejudice'")).firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 20))
+        start.tap()
+        XCTAssertTrue(app.buttons["Contents"].waitForExistence(timeout: 20), "top bar")
+        sleep(2)
+    }
+
+    func testContentsJump() {
+        openBook()
+        app.buttons["Contents"].tap()
+        let ch = app.buttons["Chapter 7"]
+        XCTAssertTrue(ch.waitForExistence(timeout: 5))
+        shot("contents")
+        ch.tap()
+        sleep(3)
+        shot("after-jump")
+        let title = app.staticTexts["chapterTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        XCTAssertEqual(title.label, "Chapter 7", "top bar shows the chapter jumped to")
+        XCTAssertTrue(app.textViews.firstMatch.value.map { "\($0)".contains("CHAPTER 7") } ?? true)
+    }
+
+    func testWordMeaning() {
+        openBook()
+        let text = app.textViews.firstMatch
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.42)).press(forDuration: 1.0)
+        let meaning = app.menuItems["Meaning"].exists ? app.menuItems["Meaning"] : app.buttons["Meaning"]
+        XCTAssertTrue(meaning.waitForExistence(timeout: 5), "word menu shows Meaning")
+        shot("word-menu")
+        meaning.tap()
+        XCTAssertTrue(app.buttons["Add to my words"].waitForExistence(timeout: 30), "word card")
+        sleep(6)
+        shot("word-card")
+        app.buttons["Add to my words"].tap()
+        XCTAssertTrue(app.buttons["Saved"].waitForExistence(timeout: 10), "saved")
+        app.swipeDown(velocity: .fast)
+        sleep(1)
+        app.buttons["Back to books"].tap()
+        sleep(1)
+        shot("home")
+        app.tabBars.buttons["Words"].tap()
+        sleep(2)
+        shot("words")
+    }
+
+    func testSettings() {
+        openBook()
+        app.buttons["Reading settings"].tap()
+        sleep(2)
+        shot("settings")
+    }
+
+    func testSentenceAskAI() {
+        openBook()
+        let text = app.textViews.firstMatch
+        let a = text.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.40))
+        a.press(forDuration: 1.0, thenDragTo: text.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.47)))
+        sleep(1)
+        let ask = app.menuItems["Ask AI"].exists ? app.menuItems["Ask AI"] : app.buttons["Ask AI"]
+        shot("sentence-menu")
+        XCTAssertTrue(ask.waitForExistence(timeout: 5), "selection menu shows Ask AI")
+        XCTAssertTrue(app.menuItems["Translate"].exists || app.buttons["Translate"].exists, "and Translate")
+        ask.tap()
+        sleep(12)
+        shot("ask-ai")
+    }
+}

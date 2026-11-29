@@ -54,6 +54,7 @@ extension API {
         let focus_to: Int
         let quote: String?
         let simpler: Bool
+        var answer_language: String? = nil     // Translate → "my language"
     }
 
     func chat(_ r: ChatRequest) -> AsyncStream<ChatEvent> {

@@ -54,11 +54,26 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": HelloBook/HelloBook-macOS.entitlements
         "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": HelloBook/HelloBook-iOS.entitlements
+  HelloBookUITests:         # local only: real taps in the simulator (not archived)
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: HelloBookUITests
+    dependencies:
+      - target: HelloBook
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ninadkale.hellobook.uitests
+        TEST_TARGET_NAME: HelloBook
+        GENERATE_INFOPLIST_FILE: YES
 schemes:
   HelloBook:                # shared scheme (Xcode Cloud needs it)
     build:
       targets:
         HelloBook: all
+    test:
+      targets:
+        - HelloBookUITests
     run:
       config: Debug
     archive:

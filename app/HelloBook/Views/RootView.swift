@@ -2,10 +2,12 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Route: Hashable { case reader(Book) }
+enum Tab: Hashable { case books, words }
 
 struct RootView: View {
     @EnvironmentObject var model: AppModel
     @State private var path: [Route] = []
+    @State private var tab: Tab = .books
     @State private var picking = false
     @State private var importing: (data: Data, name: String)?
     @State private var pickError: String?
@@ -22,15 +24,27 @@ struct RootView: View {
                     Button("Try again") { Task { await model.start() } }.buttonStyle(PillButton())
                 }.padding(32)
             case .ready:
-                NavigationStack(path: $path) {
-                    Group {
-                        if model.books.isEmpty { FirstLaunchView(addBook: { picking = true }) }
-                        else { ShelfView(addBook: { picking = true }, open: open) }
+                TabView(selection: $tab) {
+                    NavigationStack(path: $path) {
+                        Group {
+                            if model.books.isEmpty { FirstLaunchView(addBook: { picking = true }) }
+                            else { ShelfView(addBook: { picking = true }, open: open) }
+                        }
+                        .navigationDestination(for: Route.self) { r in
+                            switch r { case .reader(let b): ReaderScreen(book: b) }
+                        }
                     }
-                    .navigationDestination(for: Route.self) { r in
-                        switch r { case .reader(let b): ReaderScreen(book: b) }
-                    }
+                    .tabItem { Label("Books", systemImage: "books.vertical") }
+                    .tag(Tab.books)
+                    WordsView()
+                        .tabItem { Label("Words", systemImage: "character.book.closed") }
+                        .tag(Tab.words)
                 }
+                .tint(Theme.accent)
+                #if os(iOS)
+                .toolbarBackground(Theme.background, for: .tabBar)
+                .toolbarBackground(.visible, for: .tabBar)
+                #endif
             }
         }
         .task {
@@ -79,6 +93,7 @@ struct RootView: View {
         Task {      // a PDF can arrive while the account is still starting
             for _ in 0..<150 where model.phase != .ready { try? await Task.sleep(for: .milliseconds(200)) }
             guard model.phase == .ready else { return }
+            tab = .books
             path = []
             importing = (d, url.lastPathComponent)
         }

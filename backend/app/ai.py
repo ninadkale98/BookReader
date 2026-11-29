@@ -145,7 +145,8 @@ async def generate_image(prompt: str, model: str = DEFAULT_IMAGE_MODEL) -> bytes
 
 
 async def make_image(user_id: str, *, explain: str | None = None, context: str | None = None,
-                     prompt: str | None = None, book_id: str | None = None, model: str | None = None) -> dict:
+                     prompt: str | None = None, book_id: str | None = None, model: str | None = None,
+                     path: str | None = None) -> dict:
     """Scene (if explaining a word) → FLUX → Storage → usage. Used by /images and by the agent's draw tool."""
     import uuid
     model = model or DEFAULT_IMAGE_MODEL
@@ -154,9 +155,9 @@ async def make_image(user_id: str, *, explain: str | None = None, context: str |
     scene_cost, scene = 0.0, prompt
     if explain:
         scene, scene_cost = await scene_for(explain, context)
-    img = await generate_image(scene.strip().rstrip(".") + ". Friendly clean cartoon illustration, plain background.",
-                               model)
-    path = f"{user_id}/chat/{uuid.uuid4()}.jpg"
+    img = await generate_image(scene.strip().rstrip(".") + ". Friendly clean cartoon illustration, plain background, "
+                               "no text, no letters, no numbers, no signs or labels anywhere.", model)
+    path = path or f"{user_id}/chat/{uuid.uuid4()}.jpg"
     db = supa()
     await db.upload("book-assets", path, img, "image/jpeg")
     cost = round(IMAGE_MODELS[model][3] + scene_cost, 6)
