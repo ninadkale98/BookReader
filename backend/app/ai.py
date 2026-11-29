@@ -3,7 +3,7 @@
 POST /transcribe  audio (16-bit PCM WAV or Ogg Opus, ≤120 s, ≤8 MB) → {text, duration_ms}   [DeepSeek ASR]
 POST /chat        {message, book_id?, scene_n?, paragraph?} → streamed answer (Server-Sent Events)
                   The model sees only the paragraph in focus + the user's message.
-POST /images      {prompt, book_id?} → illustration (Cloudflare Workers AI, FLUX.1 [schnell], 2 steps, ~2 s),
+POST /images      {explain | prompt, context?, book_id?} → 1024² illustration (Cloudflare Workers AI, FLUX.2 [klein] 9B, ~6–9 s),
                   stored in Storage book-assets/{user}/chat/…; the app signs the path to show it.
 """
 from __future__ import annotations
@@ -168,10 +168,11 @@ async def chat(body: ChatIn, user: User = Depends(current_user)):
 # ------------------------------------------------------------------ images
 CF_BASE = "https://api.cloudflare.com/client/v4/accounts/{acct}/ai/run/@cf/black-forest-labs/"
 IMAGE_MODELS = {
-    # model: (form style, price per image in USD at the size used) — Workers AI pricing 2026-11-28
-    # measured 2026-11-28: schnell 2 steps ≈ 1.5–2.2 s; klein ≈ 6–8 s whatever the size; schnell 1 step had 16–34 s spikes
-    "flux-1-schnell": ("json", 0.00042),            # fixed 1024×1024, 2 steps: 4 tiles×4.8 + 2×9.6 = 38.4 neurons
-    "flux-2-klein-4b": ("multipart", 0.000287),     # 512×512 = 1 output tile (26 neurons), slower
+    # model: (request style, size, USD per image) — Workers AI pricing page, 2026-11-28.
+    # klein-9b chosen as default: follows multi-part scenes reliably (hands, faces, layout); ~6–9 s.
+    "flux-2-klein-9b": ("multipart", 1024, 0.015),     # first megapixel = $0.015
+    "flux-1-schnell": ("json", 1024, 0.00042),         # fixed 1024², 2 steps; fast (~1.5 s) but breaks complex scenes
+    "flux-2-klein-4b": ("multipart", 512, 0.000287),   # 1 output tile
 }
 
 
@@ -180,7 +181,7 @@ class ImageIn(BaseModel):
     explain: str | None = Field(default=None, min_length=1, max_length=200)   # OR a word/idea to illustrate
     context: str | None = Field(default=None, max_length=3000)                # e.g. the paragraph it appears in
     book_id: str | None = None
-    model: str = "flux-1-schnell"
+    model: str = "flux-2-klein-9b"
 
 
 SCENE_SYSTEM = """You write prompts for a fast image model that illustrates word meanings for readers.
@@ -215,21 +216,23 @@ async def scene_for(word: str, context: str | None) -> tuple[str, float]:
     return scene, cost
 
 
-async def generate_image(prompt: str, model: str = "flux-1-schnell") -> bytes:
+async def generate_image(prompt: str, model: str = "flux-2-klein-9b") -> bytes:
     import base64
     acct, token = os.environ.get("CLOUDFLARE_ACCOUNT_ID"), os.environ.get("CLOUDFLARE_API_TOKEN")
     if not (acct and token):
         raise HTTPException(503, "image generation is not configured")
-    style, _ = IMAGE_MODELS[model]
+    style, size, _ = IMAGE_MODELS[model]
     url = CF_BASE.format(acct=acct) + model
     headers = {"Authorization": f"Bearer {token}"}
     async with httpx.AsyncClient(timeout=60) as http:
         if style == "multipart":
-            r = await http.post(url, headers=headers, files={"prompt": (None, prompt), "width": (None, "512"),
-                                                               "height": (None, "512")})
+            r = await http.post(url, headers=headers, files={"prompt": (None, prompt), "width": (None, str(size)),
+                                                               "height": (None, str(size))})
         else:
             r = await http.post(url, headers=headers, json={"prompt": prompt, "steps": 2})
     data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+    if r.status_code == 429 or "daily free allocation" in str(data.get("errors")):
+        raise HTTPException(429, "image limit reached for today (Cloudflare free allowance) — upgrade to Workers Paid")
     if r.status_code != 200 or not data.get("success"):
         raise HTTPException(502, f"image generation failed ({r.status_code}): {str(data.get('errors'))[:200]}")
     return base64.b64decode(data["result"]["image"])
@@ -254,5 +257,5 @@ async def images(body: ImageIn, user: User = Depends(current_user)):
     await db.upload("book-assets", path, img, "image/jpeg")
     await db.insert("usage_events", {"user_id": user.id, "book_id": body.book_id, "kind": "image",
                                      "model": body.model, "units": 1,
-                                     "cost_usd": round(IMAGE_MODELS[body.model][1] + scene_cost, 6)}, returning=False)
+                                     "cost_usd": round(IMAGE_MODELS[body.model][2] + scene_cost, 6)}, returning=False)
     return {"path": path, "bucket": "book-assets", "bytes": len(img), "model": body.model, "scene": scene}
