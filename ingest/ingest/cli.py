@@ -92,24 +92,31 @@ async def run(args) -> int:
         report = validate(result, batches, insp.toc, (first, last))
         print(f"[5/6] validate: {report['counts'] or 'no issues'}")
 
-        # Repair: re-label batches containing flagged pages, with thinking on (bounded: once).
+        # Repair (bounded): re-label ONLY the flagged pages, with light thinking, within a page budget.
         if not report["ok"] and args.repair and not args.reuse_labels:
-            flagged = {pg for i in report["issues"] if i["type"] in ("label_problems", "possible_missed_join")
-                       for pg in i.get("pages", [])}
-            redo = [i for i, r in enumerate(batches) if flagged & set(r["_pages"])][: args.max_repair]
-            if redo:
-                print(f"      repair: re-labelling {len(redo)} batch(es) with thinking on: "
-                      f"{[batches[i]['_pages'][0] for i in redo]}")
+            flagged = sorted({pg for i in report["issues"] if i["type"] in ("label_problems", "possible_missed_join")
+                              for pg in i.get("pages", []) if first <= pg <= last})
+            budget = max(1, round(len(pages) * args.repair_share))      # e.g. 3% of the pages
+            flagged = flagged[:budget]
+            if flagged:
+                print(f"      repair: re-labelling page(s) {flagged} (budget {budget} of {len(pages)} pages)")
                 by_no = {p.number: p for p in pages}
 
-                async def fix(i):
-                    bp = [by_no[n] for n in batches[i]["_pages"]]
-                    ctx = by_no.get(bp[0].number - 1) or (before if bp[0].number == first else None)
-                    return i, await label_batch(llm, bp, ctx, ask_book=(i == 0), toc=insp.toc,
-                                                thinking=True, step="repair")
-                for i, r in await asyncio.gather(*(fix(i) for i in redo)):
-                    r["_repaired"] = True
-                    batches[i] = r
+                async def fix(pg):
+                    ctx = by_no.get(pg - 1) or (before if pg == first else None)
+                    return pg, await label_batch(llm, [by_no[pg]], ctx, ask_book=False, toc=insp.toc,
+                                                 thinking=True, step="repair", effort="low")
+                for pg, r in await asyncio.gather(*(fix(pg) for pg in flagged)):
+                    if r.get("_problems"):
+                        continue                              # keep the original labels if the repair failed
+                    ids = {b.id for b in by_no[pg].blocks}
+                    for bt in batches:
+                        if pg in bt["_pages"]:
+                            old = bt["blocks"]
+                            pos = next((k for k, e in enumerate(old) if e.get("id") in ids), len(old))
+                            rest = [e for e in old if e.get("id") not in ids]
+                            bt["blocks"] = rest[:pos] + r["blocks"] + rest[pos:]
+                            bt.setdefault("_repaired_pages", []).append(pg)
                 _dump(labels_path, batches)
                 result = await build()
                 before = report["counts"]
@@ -120,6 +127,7 @@ async def run(args) -> int:
         title = book_meta.get("title") or insp.title or pdf.stem
         author = book_meta.get("author") or insp.author
         print("[6/6] write book JSON + review.html")
+        shutil.rmtree(out / "chapters", ignore_errors=True)     # never leave stale chapter files behind
         chapters_meta = []
         for ch in result["chapters"]:
             fname = f"chapters/{ch['chapter']:04d}.json"
@@ -157,7 +165,8 @@ def main() -> None:
     ap.add_argument("--thinking", action="store_true", help="thinking on for the main labelling pass")
     ap.add_argument("--batch", type=int, default=8, help="pages per LLM call")
     ap.add_argument("--no-repair", dest="repair", action="store_false")
-    ap.add_argument("--max-repair", type=int, default=6, help="max batches to re-label in repair")
+    ap.add_argument("--repair-share", type=float, default=0.03,
+                    help="max share of pages that may be re-labelled in repair (default 3%%, at least 1 page)")
     ap.add_argument("--no-math", dest="math", action="store_false", help="skip inline-math → LaTeX step")
     ap.add_argument("--reuse-labels", action="store_true", help="re-run assembly from saved labels, no API cost")
     args = ap.parse_args()

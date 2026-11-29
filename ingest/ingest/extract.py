@@ -391,7 +391,12 @@ def _merge_overlapping(raw: list[list[dict]]) -> list[list[dict]]:
                 ix = max(0, min(a[2], b[2]) - max(a[0], b[0]))
                 iy = max(0, min(a[3], b[3]) - max(a[1], b[1]))
                 small = min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1])) or 1
-                if ix * iy > 0.5 * small:
+                min_h = min(a[3] - a[1], b[3] - b[1]) or 1
+                size = max(max((max(r["sizes"], default=0) for r in groups[i]), default=0),
+                           max((max(r["sizes"], default=0) for r in groups[j]), default=0)) or 10
+                xgap = max(a[0], b[0]) - min(a[2], b[2])          # negative = overlapping in x
+                side_by_side = iy > 0.3 * min_h and xgap < 0.5 * size   # pieces of the same lines
+                if ix * iy > 0.5 * small or side_by_side:
                     merged = groups[i] + groups[j]
                     merged.sort(key=lambda r: (round((r["bbox"][1] + r["bbox"][3]) / 2 / 4), r["bbox"][0]))
                     groups[i] = merged

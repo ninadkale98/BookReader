@@ -73,6 +73,50 @@ class Joiner:
         return text
 
 
+def _heading_signature(text: str) -> str:
+    t = text.strip().lower()
+    m = re.match(r"^(chapter|part|book|section|lecture|unit|appendix)\s+([0-9]+|[ivxlcdm]+|[a-z]+)\b", t)
+    if m:
+        return m.group(1) + " #"
+    m = re.match(r"^(\d+(\.\d+)*)\.?\s", t)
+    if m:
+        return "#" + ".#" * m.group(1).count(".")
+    if re.match(r"^[ivxlcdm]+\.\s", t):
+        return "roman."
+    if re.match(r"^[a-z]\.\s", t):
+        return "letter."
+    return ""
+
+
+def _normalise_heading_levels(scenes: list[dict], blocks: dict, toc: list) -> None:
+    """Each batch labels heading levels on its own; make them consistent for the whole book.
+    1) a heading that matches the PDF's built-in table of contents takes that level;
+    2) otherwise headings that look alike (font size, bold, numbering pattern) share the majority level."""
+    heads = [s for s in scenes if s["kind"] == "heading"]
+    if not heads:
+        return
+    toc_level = {re.sub(r"[^a-z0-9]+", " ", t.lower()).strip(): lvl for lvl, t, _ in toc}
+    groups: dict[tuple, list[dict]] = collections.defaultdict(list)
+    for h in heads:
+        b = blocks.get(h["source"][0].get("block", ""))
+        key = (round((b.size if b else 0) * 2) / 2, bool(b and b.bold), _heading_signature(h["text"]))
+        h["_key"] = key
+        groups[key].append(h)
+    for key, hs in groups.items():
+        votes = collections.Counter(h.get("level", 1) for h in hs)
+        top = max(votes.values())
+        level = min(l for l, n in votes.items() if n == top)
+        for h in hs:
+            h["level"] = level
+    for h in heads:
+        t = re.sub(r"[^a-z0-9]+", " ", h["text"].lower()).strip()
+        for name, lvl in toc_level.items():
+            if name and (t == name or (len(name) > 8 and (name in t or t in name))):
+                h["level"] = lvl
+                break
+        h.pop("_key", None)
+
+
 def _group_bylines(scenes: list[dict], blocks: dict) -> list[dict]:
     """Author blocks are laid out in a grid (name / affiliation / email stacked per author).
     Stack blocks that sit under each other, then read the stacks row by row → one byline scene."""
@@ -370,6 +414,8 @@ def assemble(pdf: Path, pages: list[Page], batches: list[dict], toc: list, out: 
             name = f"{sc['kind']}_p{page_no}_{seen[(sc['kind'], page_no)]}.png"
             render_region(pdf, page_no, bbox, assets / name)
             sc["image"] = f"assets/{name}"
+
+    _normalise_heading_levels(scenes, blocks, toc)
 
     # Chapters: split at the top heading level.
     levels = [s["level"] for s in scenes if s["kind"] == "heading"]

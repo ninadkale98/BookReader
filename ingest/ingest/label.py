@@ -40,18 +40,19 @@ Hint first_line_indented / first_line_flush: in books that start paragraphs with
 Labels:
 """ + "\n".join(f"- {k}: {v}" for k, v in LABELS.items()) + """
 
-For every block of the pages to label, output one entry. Output entries in true READING ORDER of the book (multi-column pages: finish the left column before the right; a figure goes where it belongs in the reading flow, usually next to its caption).
-Fields:
-- "id": block id (required; every block exactly once)
-- "label": one of the labels above (required)
-- "level": 1, 2 or 3 — only for "heading"
-- "cont": true when this block CONTINUES the previous content block of the same kind (a paragraph broken by a column break, page break, figure or footnote; a sentence that carries on). Look at the previous page's last content block given as CONTEXT. Otherwise omit.
-- "of": for "caption", "figure_text" and "table": the id of the figure (or of the first table block) it belongs to, if any.
-Do NOT output or change any text.
+For every block of the pages to label, output one entry, as a short string. Output entries in true READING ORDER of the book (multi-column pages: finish the left column before the right; a figure goes where it belongs in the reading flow, usually next to its caption).
+Entry format: "<id> <label>" plus optional words:
+- a level 1, 2 or 3 — only for heading ("p12_b3 heading 1")
+- cont — when this block CONTINUES the previous content block of the same kind (a paragraph broken by a column break, page break, figure or footnote; a sentence that carries on). Look at the previous page's last content block given as CONTEXT.
+- of=<id> — for caption, figure_text and table: the figure (or first table block) it belongs to
+Every block id exactly once. Do NOT output or change any text.
 
 Respond with json only, exactly this shape:
-{"blocks": [{"id": "p12_b1", "label": "header"}, {"id": "p12_b2", "label": "para", "cont": true}, {"id": "p12_b3", "label": "heading", "level": 1}, {"id": "p12_f1", "label": "figure"}, {"id": "p12_b4", "label": "caption", "of": "p12_f1"}], "book": {"title": "...", "author": "..."}}
+{"blocks": ["p12_b1 header", "p12_b2 para cont", "p12_b3 heading 1", "p12_f1 figure", "p12_b4 caption of=p12_f1"], "book": {"title": "...", "author": "..."}}
 Include "book" only if asked."""
+
+
+MAX_CHARS, HEAD, TAIL = 260, 150, 90   # long paragraphs: the start and end are enough to label them
 
 
 def _fmt_block(b) -> str:
@@ -60,7 +61,7 @@ def _fmt_block(b) -> str:
         return f"{b.id} | x{x0}-{x1} y{y0}-{y1} | [FIGURE]"
     flags = "".join(f for f, on in ((" bold", b.bold), (" italic", b.italic)) if on)
     hints = f" | hints: {', '.join(b.hints)}" if b.hints else ""
-    text = b.text if len(b.text) <= 1200 else b.text[:600] + " … " + b.text[-500:]
+    text = b.text if len(b.text) <= MAX_CHARS else b.text[:HEAD] + " … " + b.text[-TAIL:]
     text = text.replace('"', "'")
     return f'{b.id} | x{x0}-{x1} y{y0}-{y1} | {b.size}pt{flags}{hints} | "{text}"'
 
@@ -85,6 +86,28 @@ def build_prompt(pages: list[Page], context_page: Page | None, ask_book: bool, t
     return "\n".join(out)
 
 
+def parse_entries(result: dict) -> None:
+    """Accept compact string entries ("p12_b2 para cont") or full objects; normalise to objects in place."""
+    out = []
+    for e in result.get("blocks", []):
+        if isinstance(e, str):
+            parts = e.split()
+            if len(parts) < 2:
+                continue
+            d = {"id": parts[0], "label": parts[1]}
+            for w in parts[2:]:
+                if w == "cont":
+                    d["cont"] = True
+                elif w.isdigit():
+                    d["level"] = int(w)
+                elif w.startswith("of="):
+                    d["of"] = w[3:]
+            out.append(d)
+        elif isinstance(e, dict):
+            out.append(e)
+    result["blocks"] = out
+
+
 def check_batch(result: dict, pages: list[Page]) -> list[str]:
     want = {b.id for p in pages for b in p.blocks}
     got = [e.get("id") for e in result.get("blocks", [])]
@@ -105,11 +128,13 @@ def check_batch(result: dict, pages: list[Page]) -> list[str]:
 
 
 async def label_batch(llm: DeepSeek, pages: list[Page], context_page: Page | None, *, ask_book: bool,
-                      toc: list, thinking: bool, step: str = "label") -> dict:
+                      toc: list, thinking: bool, step: str = "label", effort: str | None = None) -> dict:
     prompt = build_prompt(pages, context_page, ask_book, toc)
     result, problems = {}, ["not run"]
     for _ in range(2):
-        result = await llm.json_chat(SYSTEM, prompt, thinking=thinking, step=step)
+        result = await llm.json_chat(SYSTEM, prompt, thinking=thinking, effort=effort, step=step,
+                                     max_tokens=8000 if thinking else 16000)
+        parse_entries(result)
         problems = check_batch(result, pages)
         if not problems:
             break

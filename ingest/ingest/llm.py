@@ -72,7 +72,7 @@ class DeepSeek:
         self.usage = Usage()
         self.client = httpx.AsyncClient(timeout=httpx.Timeout(600.0, connect=20.0))
 
-    async def json_chat(self, system: str, user, *, thinking: bool = False,
+    async def json_chat(self, system: str, user, *, thinking: bool = False, effort: str | None = None,
                         max_tokens: int = 16000, step: str = "label", retries: int = 3) -> dict:
         body = {
             "model": self.model,
@@ -84,6 +84,8 @@ class DeepSeek:
         }
         if not thinking:
             body["temperature"] = 0   # repeatable labels (ignored in thinking mode)
+        elif effort:
+            body["reasoning_effort"] = effort   # "low" keeps repair thinking short and cheap
         last_err = None
         for attempt in range(retries):
             try:

@@ -4,6 +4,23 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-010 — Cost optimisation: no more re-doing whole batches (2026-11-28)
+**Phase:** 3 (ingestion build)
+**Done:**
+- Repair re-labels ONLY flagged pages, light thinking (reasoning_effort low), capped at 3% of pages (min 1)
+- Labeller sees only start+end of long paragraphs (≤260 chars per block)
+- Compact label answers ("p12_b2 para cont") — output tokens halved
+- Side-by-side fragments of the same lines merged in code (IEEE/LaTeX inline math) → fewer mistakes, fewer repairs
+- Heading levels made consistent across the whole book (look-alike headings + PDF outline) — fixes chapter splitting
+- Validator no longer flags text after a displayed equation; stale chapter files cleared on rewrite
+**Measured (off-peak prices; peak = 2x):**
+- The Lessons of History, full 111 pages: $0.011 → $0.0088, 18 s → 15 s, 18 chapters with correct titles
+- Pride and Prejudice, full 479 pages: $0.070 → $0.052, 63 s → 53 s, 62 chapters (front matter + 61)
+- arXiv 2308.16522 (8-page IEEE paper): $0.044 → $0.010, 250 s → 21 s, 48/51 math paragraphs verified, no repair needed
+- Test suite: lessons, attention, pride, crs PERFECT; scanned rejected; bert/nasa/word-math unchanged issues
+
+---
+
 ## cp-009 — 7-PDF test suite; 4 perfect, 3 with known issues (2026-11-28)
 **Phase:** 3 (ingestion build)
 **Done:**
