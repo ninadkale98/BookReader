@@ -17,7 +17,7 @@
 
 ## AI agent
 - [ ] **Design the full agent architecture** (discuss together): tools (read nearby paragraphs, search book without spoilers, outline, past chats), memory/summaries, when to use images, model choice. Current version is deliberately simple: paragraph in focus + message → answer.
-- [x] Images: `POST /images` — FLUX.2 [klein] 4B 512px on Cloudflare (~$0.0003, ~8 s; free ~10k neurons/day); FLUX.1 schnell fallback (1024px, ~2 s).
+- [x] Images: `POST /images` — FLUX.1 schnell, 2 steps, on Cloudflare: ~1.5–2 s, ~$0.0004/image, free ~260/day. (klein-4b: $0.0003 but 6–8 s.) Possibly cheaper+faster: DeepInfra schnell 512px (~$0.00013–0.00025, untested, needs account).
 - [ ] Let the agent decide when to draw an image (part of the agent design); for now the app calls /images explicitly.
 - [ ] Marathi speech-to-text (DeepSeek ASR chosen 2026-11-28): not in its official list; synthetic test mostly right (~5 misspelt words). Test real Marathi + Hinglish clips; fallback candidates: Sarvam AI (Indian languages), ElevenLabs Scribe, Whisper.
 - [ ] Hinglish transcripts come back fully in Devanagari (English words transliterated) — decide if OK.

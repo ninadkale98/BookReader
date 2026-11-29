@@ -3,7 +3,7 @@
 POST /transcribe  audio (16-bit PCM WAV or Ogg Opus, ≤120 s, ≤8 MB) → {text, duration_ms}   [DeepSeek ASR]
 POST /chat        {message, book_id?, scene_n?, paragraph?} → streamed answer (Server-Sent Events)
                   The model sees only the paragraph in focus + the user's message.
-POST /images      {prompt, book_id?} → small illustration (Cloudflare Workers AI, FLUX.2 [klein] 4B, 512×512),
+POST /images      {prompt, book_id?} → illustration (Cloudflare Workers AI, FLUX.1 [schnell], 2 steps, ~2 s),
                   stored in Storage book-assets/{user}/chat/…; the app signs the path to show it.
 """
 from __future__ import annotations
@@ -168,18 +168,19 @@ async def chat(body: ChatIn, user: User = Depends(current_user)):
 CF_BASE = "https://api.cloudflare.com/client/v4/accounts/{acct}/ai/run/@cf/black-forest-labs/"
 IMAGE_MODELS = {
     # model: (form style, price per image in USD at the size used) — Workers AI pricing 2026-11-28
-    "flux-2-klein-4b": ("multipart", 0.000287),     # 512×512 = 1 output tile, ~8 s
-    "flux-1-schnell": ("json", 0.00063),            # fixed 1024×1024, 4 steps, ~2 s
+    # measured 2026-11-28: schnell 2 steps ≈ 1.5–2.2 s; klein ≈ 6–8 s whatever the size; schnell 1 step had 16–34 s spikes
+    "flux-1-schnell": ("json", 0.00042),            # fixed 1024×1024, 2 steps: 4 tiles×4.8 + 2×9.6 = 38.4 neurons
+    "flux-2-klein-4b": ("multipart", 0.000287),     # 512×512 = 1 output tile (26 neurons), slower
 }
 
 
 class ImageIn(BaseModel):
     prompt: str = Field(min_length=3, max_length=1500)
     book_id: str | None = None
-    model: str = "flux-2-klein-4b"
+    model: str = "flux-1-schnell"
 
 
-async def generate_image(prompt: str, model: str = "flux-2-klein-4b") -> bytes:
+async def generate_image(prompt: str, model: str = "flux-1-schnell") -> bytes:
     import base64
     acct, token = os.environ.get("CLOUDFLARE_ACCOUNT_ID"), os.environ.get("CLOUDFLARE_API_TOKEN")
     if not (acct and token):
@@ -192,7 +193,7 @@ async def generate_image(prompt: str, model: str = "flux-2-klein-4b") -> bytes:
             r = await http.post(url, headers=headers, files={"prompt": (None, prompt), "width": (None, "512"),
                                                                "height": (None, "512")})
         else:
-            r = await http.post(url, headers=headers, json={"prompt": prompt, "steps": 4})
+            r = await http.post(url, headers=headers, json={"prompt": prompt, "steps": 2})
     data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
     if r.status_code != 200 or not data.get("success"):
         raise HTTPException(502, f"image generation failed ({r.status_code}): {str(data.get('errors'))[:200]}")
