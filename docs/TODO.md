@@ -18,8 +18,8 @@
 ## AI agent
 - [ ] **Design the full agent architecture** (discuss together): tools (read nearby paragraphs, search book without spoilers, outline, past chats), memory/summaries, when to use images, model choice. Current version is deliberately simple: paragraph in focus + message → answer.
 - [x] Images: `POST /images` default **FLUX.1 schnell, 4 steps**, 1024², ~2.3 s, ~$0.0006/image, ~170 free/day (chosen 2026-11-28). `explain` mode: DeepSeek writes a text-free scene first.
-- [ ] **Better images later:** switch to FLUX.2 [klein] 9B (`IMAGE_MODEL=flux-2-klein-9b`, $0.015/image, handles multi-part/abstract scenes) once on Cloudflare Workers Paid ($5/month + usage).
-- [ ] Re-test `/images` live (blocked 2026-11-28: free daily allowance used up by model comparisons).
+- [ ] **Better images later:** switch to FLUX.2 [klein] 9B (`IMAGE_MODEL=flux-2-klein-9b`, $0.015/image, handles multi-part/abstract scenes) for paid app users (Cloudflare Workers Paid is now active, so it's just `IMAGE_MODEL=flux-2-klein-9b` or per-request `model`).
+- [x] `/images` re-tested live after Cloudflare Workers Paid upgrade (2026-11-28): ~3.6–4.1 s incl. DeepSeek scene, ~$0.0007/image.
 - [ ] Let the agent decide when to draw an image (part of the agent design); for now the app calls /images explicitly.
 - [ ] Marathi speech-to-text (DeepSeek ASR chosen 2026-11-28): not in its official list; synthetic test mostly right (~5 misspelt words). Test real Marathi + Hinglish clips; fallback candidates: Sarvam AI (Indian languages), ElevenLabs Scribe, Whisper.
 - [ ] Hinglish transcripts come back fully in Devanagari (English words transliterated) — decide if OK.
