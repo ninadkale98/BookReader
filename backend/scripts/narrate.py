@@ -19,6 +19,7 @@ import argparse
 import difflib
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -155,6 +156,9 @@ def main() -> None:
         tmp = Path(tempfile.mkdtemp(prefix="hb-narrate-"))
         t_start, made, audio_s = time.time(), 0, 0.0
         for s in todo:
+            while shutil.disk_usage(tmp).free < 300 * 1024 * 1024:        # never fill the Mac's disk
+                print(f"  paused: only {shutil.disk_usage(tmp).free // 2**20} MB free — waiting", flush=True)
+                time.sleep(120)
             text = s["text"]
             say = spoken(text)
             wav, m4a = tmp / f"{s['n']}.wav", tmp / f"{s['n']}.m4a"
