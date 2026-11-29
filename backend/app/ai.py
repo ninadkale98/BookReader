@@ -185,7 +185,10 @@ class ImageIn(BaseModel):
 
 SCENE_SYSTEM = """You write prompts for a fast image model that illustrates word meanings for readers.
 Given a word or idea (and maybe the sentence it appears in), describe ONE clear, friendly cartoon scene that shows
-its meaning in the context. Rules: never write the word itself or any text/letters/signs in the scene (the image model
+its meaning in the context. Pick the most obvious everyday situation that anyone would recognise at a glance.
+For abstract words (verbs like "mitigate", qualities like "humble"), make the meaning visible: show the situation AND
+what the word does to it in the same picture (e.g. a problem and the thing that makes it smaller), with big, simple
+props and clear facial expressions. Rules: never write the word itself or any text/letters/signs in the scene (the image model
 would print them); show people with complete faces and natural poses; family-friendly and tasteful; simple
 background; 1–2 sentences, under 60 words, English. Respond in json: {"scene": "..."}"""
 
