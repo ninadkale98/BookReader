@@ -10,7 +10,7 @@ from app import worker  # noqa: E402
 
 class FakeDB:
     def __init__(self):
-        self.tables = {t: [] for t in ("books", "chapters", "scenes", "notes", "ingest_jobs", "usage_events")}
+        self.tables = {t: [] for t in ("books", "chapters", "scenes", "notes", "ingest_jobs", "usage_events", "chat_messages")}
         self.files = {}
 
     def _match(self, row, match):

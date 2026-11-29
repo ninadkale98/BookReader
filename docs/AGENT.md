@@ -1,6 +1,6 @@
 # AI agent ("hold to ask") — design draft
 
-Status: **proposal, not built.** Prices checked 2026-11-28 (sources at the bottom).
+Status: **simple version built** (`/transcribe`, `/chat`: paragraph + message → streamed answer). Full agent design postponed (TODO). Prices checked 2026-11-28 (sources at the bottom).
 
 ## Flow
 ```
@@ -9,6 +9,12 @@ hold ─► record (16 kHz mono WAV, mic only while held) ─► release
      ─► POST /chat (SSE stream) ─► agent loop on deepseek-flash ─► answer streams in, spoken by Apple voice
                                         └─ tools: read paragraphs, search book, outline, generate image
 ```
+
+## Decided (2026-11-28)
+- STT: **DeepSeek ASR** (Apple on-device rejected: poor quality). Transcript after release is fine.
+- Agent: keep simple for now — paragraph + message → answer; full design later.
+- Images: FLUX.2 [klein] acceptable (cheapest).
+- Tested: English/Hindi transcripts perfect; Marathi (synthetic voice) understandable with ~5 misspellings; Hinglish → all Devanagari. ~1.3–2.1 s per clip.
 
 ## 1. Speech → text (multilingual)
 - **Apple on-device can't do it:** SpeechTranscriber/DictationTranscriber need a fixed locale and have **no Hindi** (en-IN only). So transcription runs on the server.

@@ -8,7 +8,8 @@ It talks to this API only for things that need trust or heavy work:
   POST   /books/{id}/retry    re-queue a failed book
   DELETE /books/{id}          delete a book and all its files
   GET    /me/usage            today's AI spend and the daily limit
-  (milestone 2) POST /chat, POST /transcribe, POST /images
+  POST   /transcribe          voice → text (DeepSeek ASR, auto language)
+  POST   /chat                paragraph in focus + message → streamed answer (SSE)
 """
 from __future__ import annotations
 
@@ -42,6 +43,9 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="BookReader API", version="0.1.0", lifespan=lifespan)
+
+from . import ai  # noqa: E402  (after config is loaded)
+app.include_router(ai.router)
 
 
 @app.get("/health")
