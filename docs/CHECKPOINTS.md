@@ -4,6 +4,12 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-021 — App icon + Xcode Cloud → TestFlight (2026-11-29)
+**Done:** app icon (teal, "Hi" bubble over an open book; `app/tools/make_icon.swift` draws teal/sunrise/sunny), "Open in Hello Book" for PDFs, `ITSAppUsesNonExemptEncryption = NO`, version 1.0. Builds now run on **Xcode Cloud** (workflow "Default", every push to `main` → iOS + macOS archive → TestFlight internal), because local signing needs the Mac keychain password. `HelloBook.xcodeproj` is now committed (run `xcodegen generate` after editing project.yml and commit it); Package.resolved pins swift-issue-reporting 2.1.2 by hand (local Xcode drops it, Xcode Cloud requires it). App Store Connect app "Hello Book: Easy Reading" (iOS + macOS), internal group "Me". Build status: `gh api repos/ninadkale98/BookReader/commits/<sha>/check-runs`.
+**Not yet:** iPad/Mac polish, Discord channel ID, Apple/Google login.
+
+---
+
 ## cp-020 — Milestone 2 + free library (2026-11-29)
 **Done:** tap a word → syllables ("neigh·bour·hood") + "sounds like" ("nay-ber-hood", bundled CMU dictionary, BSD) + Apple voice; hold to ask → "Listening…" + wave → DeepSeek ASR → streamed answer, pictures, "Explain simpler" (`simpler` flag on `/chat`). Free library: `books.is_public` (migration 20261129000001, RLS lets every signed-in reader see public books, their chapters/scenes/covers; positions and chats stay private; only the owner can change/delete). Platform account `library@hellobook.invalid` (credentials in backend/.env) owns Pride and Prejudice; add more with `backend/scripts/library_add.py PDF`. App: shelf "Free library" section, new users land on Pride and Prejudice ("FREE BOOK · Start reading"), "now reading" = your latest reading position. Agent loads own-or-public books. Verified with a brand-new account in the simulator (cover, open, ask).
 **Not yet:** app icon, iPad/Mac polish, TestFlight (needs App Store Connect app record + API key).

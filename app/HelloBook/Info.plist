@@ -42,7 +42,7 @@
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.books</string>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
-	<false/>
+	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Hold anywhere on the page to ask a question about the book with your voice.</string>
 	<key>UIAppFonts</key>
