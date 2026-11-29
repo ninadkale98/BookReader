@@ -2,7 +2,7 @@
 
 Platforms: iPhone · iPad · Mac (one SwiftUI codebase)
 
-Status: **Phase 2 — first decisions made (D1–D6). Brainstorming the book-parsing pipeline (based on Velocity's container job).**
+Status: **Phase 2 — decisions D1–D9. Detailing the ingestion pipeline (`docs/INGESTION.md`), to be built first.**
 
 Source: design artifact `docs/artifacts/001-*` (published from claude.ai, "Book reader app", Iteration 1 = 10 screens, plus a "Later" page with 11 screens).
 
@@ -174,6 +174,9 @@ flowchart LR
 | D4 | Which LLM | **Deferred.** DeepSeek likely for book parsing; teacher model TBD. | Backend makes the model swappable, so the app doesn't care. |
 | D5 | Sync | **iCloud** (CloudKit). | |
 | D6 | AI calls | **App → our own backend → model provider.** No API keys in the app. | Safe for App Store; lets us switch models freely. |
+| D7 | Book parsing approach | **Option F3: extract text layer with code + DeepSeek (deepseek-flash) labels blocks.** Detailed design in `docs/INGESTION.md`. | Cheap (~$0.15–0.30 per novel), no GPU, high quality; LLM labels, code keeps exact text and image positions. |
+| D8 | What to build first | **The ingestion pipeline, as a standalone tool (PDF → book JSON), before the app.** | Once every book is in one known JSON shape, the reader and the AI agent are much easier. |
+| D9 | Paid service | **The app will be a paid service.** | Per-book and per-question AI costs are covered by the subscription. |
 
 ### What the decisions changed vs the artifact
 - Screen 6/7 gone → the "pronunciation dictionary" work disappears entirely (unless word pronunciation comes back another way — see open Q).
@@ -186,7 +189,7 @@ flowchart LR
 1. **Word pronunciation:** with tap-a-word gone, is hearing a single word dropped completely in iteration 1? Or should the teacher handle it ("how do I say *neighbourhood*?" → answer spoken by the Apple voice)?
 2. **Chat history in iteration 1:** the AI won't see past chats, but should the chat sheet still **save and show** them (grouped by day/scene, as drawn)? I'd say yes — cheap, and ready for the iteration 2 agent.
 3. **iPad & Mac:** in iteration 1, or iPhone first? (Mac mapping proposal in section D.)
-4. **Parsing pipeline:** which option in section F? (my leaning: F3)
+4. ~~Parsing pipeline~~ → D7 (F3). Ingestion questions now live in `docs/INGESTION.md`.
 5. **Typical PDFs:** novels/e-books, or also papers/textbooks/scans like Velocity handled? Can we reuse Velocity's test PDFs?
 6. **Backend:** reuse Velocity's FastAPI backend/infra (Azure), or a new small one?
 7. **Where is the PDF kept:** upload to backend storage, or stays on the device/iCloud and only text goes to the backend?

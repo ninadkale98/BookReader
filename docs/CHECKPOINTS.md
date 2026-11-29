@@ -4,6 +4,20 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-004 — Ingestion pipeline design draft (2026-11-28)
+**Phase:** 2
+**Done:**
+- Wrote `docs/INGESTION.md`: "code cuts, LLM labels" principle, image handling, 8-stage pipeline, book JSON contract, cost estimate with official deepseek-flash prices, standalone-tool-first plan, agent hooks
+- Recorded D7 (option F3 + DeepSeek), D8 (build ingestion first, standalone), D9 (paid service)
+
+**Decided:** D7–D9
+
+**Next:**
+- User answers INGESTION.md open questions (book types, images as scenes, no-retype, dedupe, scans, Python + PDF library licence)
+- Then: collect 10–20 test PDFs and plan the first build of the `ingest` tool
+
+---
+
 ## cp-003 — First decisions + Velocity parsing review (2026-11-28)
 **Phase:** 2
 **Done:**

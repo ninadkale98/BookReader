@@ -5,6 +5,7 @@ A book reading app for iPhone, iPad and Mac (one SwiftUI codebase).
 ## Layout
 - `docs/WHITEBOARD.md` — the planning board: requirements → architecture → build plan
 - `docs/artifacts/` — design artifacts (mockups, diagrams) dropped in for reference
+- `docs/INGESTION.md` — design of the PDF → book JSON pipeline (built first)
 - `docs/CHECKPOINTS.md` — log of every checkpoint: what was decided/done, and what's next
 - App source will live in `app/` once Phase 3 starts
 
