@@ -4,6 +4,20 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-003 — First decisions + Velocity parsing review (2026-11-28)
+**Phase:** 2
+**Done:**
+- Recorded decisions D1–D6 (gestures cut to swipe/double-tap/hold; Apple voice; teacher v1 = paragraph + question; LLM deferred; iCloud sync; own backend)
+- Reviewed Velocity's container job (Dolphin on Azure GPU) and wrote parsing options F1–F4 + the "scene contract" idea
+- Reference clone of Velocity at `~/Developer/_ref/Velocity` (not part of this repo)
+
+**Decided:** D1–D6 (see whiteboard Decisions table)
+
+**Next:**
+- User picks a parsing option (leaning F3) and answers open questions 1–7
+
+---
+
 ## cp-002 — Design artifact 001 captured + first brainstorm (2026-11-28)
 **Phase:** 1 → 2
 **Done:**

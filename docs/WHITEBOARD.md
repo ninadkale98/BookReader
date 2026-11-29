@@ -2,7 +2,7 @@
 
 Platforms: iPhone · iPad · Mac (one SwiftUI codebase)
 
-Status: **Phase 1 → 2 — Requirements captured from design artifact 001; brainstorming how to build it. Nothing decided yet.**
+Status: **Phase 2 — first decisions made (D1–D6). Brainstorming the book-parsing pipeline (based on Velocity's container job).**
 
 Source: design artifact `docs/artifacts/001-*` (published from claude.ai, "Book reader app", Iteration 1 = 10 screens, plus a "Later" page with 11 screens).
 
@@ -21,10 +21,10 @@ The audience appears to be **English learners / people who want reading support*
 | 1 | First launch | No books → one big dashed card → PDF-only file picker → screen 3. Cancel = stay. |
 | 2 | Shelf (home) | Big "Now reading" card (title, author, "Chapter N · Scene M", progress = scenes read ÷ total) + Resume. "Your books": others, newest first, 3 per row, "Not started"/"Chapter N". Add-PDF tile. Cover = first page image, fallback colour block with title/author (Literata). No delete yet. |
 | 3 | Getting the book ready | Background: extract text in reading order (any layout, multi-column) → split into scenes (join broken paragraphs + hyphenation, strip page numbers/headers/footers/footnotes, chapter headings = own short scene) → index book for teacher. One progress bar for all 3 steps. "Start reading" enabled once **first chapter** is ready ("Almost ready…" before). X cancels. |
-| 4 | Gestures (once) | 85% dark overlay over first scene, 5 gestures listed. Tap anywhere dismisses. Shown once per install; re-openable from panel. |
+| 4 | Gestures (once) | 85% dark overlay over first scene, **3 gestures** listed (swipe, double-tap, hold). Tap anywhere dismisses. Shown once per install; re-openable from panel. |
 | 5 | Reading | No buttons/top bar; 2 px book-progress line at top. Current scene bright, neighbours dim, edges fade. Swipe up/down = next/prev scene (~250 ms). Save position on every change. Screen stays awake. |
-| 6 | Tap a word | Single tap (<10 px move, no 2nd tap within 250 ms) → TTS says the word now; teal highlight + bubble: syllables (neigh·bour·hood) + "sounds like" (nay-ber-hood). Pronunciation dictionary, cached, **no AI**. Same word again = replay. Hides after 3 s / next tap / swipe. Works on dim scenes too. |
-| 7 | Pinch | Text 18–28 px, step 1, default 21. "A 26 A" pill, hides 1 s after lift. Current scene stays put. One global setting = same as panel slider. |
+| ~~6~~ | ~~Tap a word~~ **REMOVED (D1)** | Single tap (<10 px move, no 2nd tap within 250 ms) → TTS says the word now; teal highlight + bubble: syllables (neigh·bour·hood) + "sounds like" (nay-ber-hood). Pronunciation dictionary, cached, **no AI**. Same word again = replay. Hides after 3 s / next tap / swipe. Works on dim scenes too. |
+| ~~7~~ | ~~Pinch~~ **REMOVED (D1)** — text size only via panel slider | Text 18–28 px, step 1, default 21. "A 26 A" pill, hides 1 s after lift. Current scene stays put. One global setting = same as panel slider. |
 | 8 | Double-tap panel | Sheet: title, "N% read", "Chapter N · Scene M", progress, text-size slider (live), Show gestures, Back to shelf. Close by swipe down / tap dimmed area / Continue reading. |
 | 9 | Hold to ask | Hold 0.3 s → light haptic → teacher chat slides up, recording starts. Full chat history for this book, grouped by day + scene. Live streaming speech-to-text in dashed bubble. Attaches the relevant line from current scene (sentence sharing words with the question, else first sentence, max 2 lines). Release = send. Nothing said = close quietly. Mic only while finger down. |
 | 10 | Teacher answers | Question → teal bubble with scene line. Answer in **simple English**, streams as text **and is spoken automatically**. "Hear again", "Explain simpler" (new turn). Follow-ups: type, or hold the mic button. Teacher = agent with whole book, current position, ALL earlier chats for this book; may refer back ("same joke as yesterday's line"). Swipe down closes; speech stops. |
@@ -71,18 +71,18 @@ flowchart TB
 - *Leaning:* on-device first (1, falling back to 2 for scanned pages), and optionally a cheap LLM pass only on pages the heuristics flag as doubtful. Build a test set of ~10 real PDFs early.
 - Must be **incremental**: chapter 1 ready → "Start reading" unlocks while the rest continues.
 
-**2. The reading surface (screens 5–7)** — five gestures on text that must not fight each other.
+**2. The reading surface (screen 5)** — now only 3 gestures (D1): swipe, double-tap, hold. No per-word hit-testing needed → can likely be plain SwiftUI.
 - Tap-a-word needs exact word hit-testing → a custom text view (TextKit 2 inside UIKit/AppKit, wrapped for SwiftUI), not plain SwiftUI `Text`.
 - Gesture arbitration: tap waits 250 ms for double-tap; hold fires at 0.3 s; movement >10 px = swipe; two fingers = pinch. One central gesture engine rather than stacked SwiftUI gestures.
 - Scene list rendered as a vertically snapping list; "keep current scene in place while resizing".
 
-**3. Tap a word — pronunciation without AI (screen 6)**
+**3. ~~Tap a word — pronunciation without AI (screen 6)~~** — removed by D1
 - Sound: Apple's built-in text-to-speech (on-device, instant, free; premium voices sound good).
 - Syllables: Apple's built-in hyphenation API gives break points (neigh·bour·hood) — free, offline.
 - "Sounds like" spelling: an open pronunciation dictionary (CMUdict, ~130k words, American) converted to friendly respelling ("nay-ber-hood"). Bundled, cached.
 - Gap: names and rare words not in the dictionary → show syllables only? or allow one cheap AI call? (open question)
 
-**4. The teacher (screens 9–10)** — "knows the whole book + all past chats".
+**4. The teacher (screens 9–10)** — ⚠️ superseded by D3: iteration 1 sends only current paragraph + question; agent design deferred to iteration 2. Options below kept for reference.
 - Option 1: **Whole book in the prompt** + prompt caching. Current Claude models take 1M tokens; a novel is ~150–250k. Simplest and smartest: the teacher truly "knows the whole book". Cost per question with caching is small after the first one in a session (see C).
 - Option 2: **Search index (RAG)**: chunk + embed the book, send only relevant passages + nearby scenes. Cheaper per question, works for huge books, but the teacher only "sees" what retrieval finds.
 - Option 3: **On-device Apple Foundation Models** — free/private but the model is small with a short context; can't hold a book. Not suitable for the teacher; maybe useful for small tasks later.
@@ -97,6 +97,8 @@ flowchart TB
 - PDF file itself: iCloud too (for covers / re-processing), or keep only on the importing device. Open question.
 
 ### C. AI cost & where the API key lives
+> ⚠️ Key question settled by D6 (own backend). The whole-book cost table below no longer applies to iteration 1 (D3: paragraph + question only, so each question is tiny). Kept for the iteration 2 agent discussion.
+
 - **The app cannot contain the Claude API key** if anyone else will use it — it can be extracted from the app. Needs a small backend (e.g. a serverless function) that holds the key, checks the user, and forwards requests. For **personal use only**, the key could live in the device Keychain and the app calls Claude directly (simpler, but not App Store–safe).
 - Rough teacher cost, book of 200k tokens, whole-book-in-prompt with caching (list prices, Nov 2026):
 
@@ -113,7 +115,46 @@ flowchart TB
 - iPad: same gestures; wider reading column; maybe the chat as a side panel instead of a bottom sheet.
 - Mac: no touch. Proposed mapping — scroll / arrow keys = next/prev scene · click a word = hear it · **hold Space** (or hold mouse) = ask teacher · trackpad pinch or ⌘+/⌘− = text size · double-click or Esc = panel. Needs your call.
 
-### E. Proposed data model (sketch)
+### F. Book parsing — learning from Velocity's container job
+**What Velocity does** (`velocityread98/Velocity`, `container_job/` + `backend/process_book_online.py`):
+1. Backend uploads the PDF to Azure Blob → starts an **Azure Container Apps GPU job** (`dolphin-pdf-processor`).
+2. The job runs **Dolphin** (ByteDance's document-parsing vision model) on **vLLM + CUDA** over every page image.
+3. Output: `recognition_json` — per page, a list of elements with `label`, `bbox`, `text`, `reading_order`. Labels seen: `para`, `half_para`, `sec_0..3` (headings), `header`, `foot`, `fnote`, `cap`, `fig`, `tab`, `equ`, `reference`, `watermark`, `list`.
+4. Job writes `status.json`; backend **polls** it, downloads results.
+5. Backend fixes headings using the PDF's own table of contents (+ an LLM, gpt-5-mini, to match TOC titles to blocks), then builds a chapter tree (`toc.json`).
+6. Extras: Nutrient PDF viewer, OpenAI vector store for chat, BetterStack logs, Discord notifications.
+
+**Why it matters for us:** Dolphin's labels map almost 1:1 to what screen 3 needs:
+| Dolphin label | Our scene rule |
+|---|---|
+| `para` | → one scene |
+| `half_para` | paragraph broken across page/column → **join** with the next part |
+| `sec_N` | chapter/section heading → its own short scene; `sec_0/1` = chapter boundary |
+| `header`, `foot`, `fnote`, `watermark`, page numbers | **drop** |
+| `fig`, `tab`, `equ`, `cap` | skip in iteration 1 (or a placeholder scene) |
+
+**What's too big for us:** GPU container, 7 GB+ image, model weights in Git LFS, Azure job orchestration, polling, Nutrient, vector stores. A novel doesn't need a vision model on every page.
+
+**Options, smallest first:**
+- **F1 — All on device, no backend.** iPhone/Mac extracts text with PDFKit (+ Apple Vision document recognition for scanned pages), heuristics label blocks (repeated top/bottom lines = header/footer, small edge numbers = page numbers, big short lines = headings, line ending mid-sentence at page end = `half_para`). Free, private, offline. Weakest on messy layouts.
+- **F2 — Same idea as Velocity, but smaller infra.** Keep Dolphin, run it on a **serverless GPU** that scales to zero (pay per second), triggered by the backend; same labels/JSON. Best quality on complex/scanned PDFs, but still the heaviest to run and maintain.
+- **F3 — Text-layer + cheap LLM labeler (my leaning).** For PDFs that already contain text (most e-books): extract blocks with positions — on device (PDFKit) or on the backend (PyMuPDF), CPU only. Send each page's blocks (text + position + font size) to an LLM (e.g. DeepSeek) that returns **Dolphin-style labels** + "joins with previous" flags, using structured JSON output. No GPU, cents per book, and it handles headers/footers/hyphenation/chapters well. Pages with no text layer (scans) → OCR with Apple Vision on device, or fall back to F2.
+- **F4 — Hybrid on device + backend.** Device does extraction (F1), backend LLM only fixes pages the heuristics flag as doubtful. Cheapest per book, most moving parts.
+
+**Common to all options — the "scene contract":** every parser outputs the same `scenes.json` (chapters → scenes with text, kind, source page). The app only ever reads that, so we can switch parsers (heuristics → LLM → Dolphin) without touching the app. We can also reuse Velocity's label set as our internal vocabulary.
+
+**Incremental delivery (screen 3: "Start reading once chapter 1 is ready"):** process pages in order, in batches (e.g. 10 pages); publish scenes as each batch finishes; app shows progress and unlocks reading after the first chapter boundary.
+
+```mermaid
+flowchart LR
+    PDF[PDF on device] --> EX[Extract text blocks<br/>PDFKit / Vision OCR]
+    EX -->|blocks per page| BE[Our backend]
+    BE --> LBL[LLM labeler<br/>e.g. DeepSeek, JSON out]
+    LBL --> ASM[Assemble: join half_para,<br/>drop header/foot, chapters]
+    ASM -->|scenes.json, batch by batch| APP[App: SwiftData + iCloud]
+```
+
+### G. Proposed data model (sketch)
 - **Book**: id, title, author, cover, source PDF ref, import status, total scenes, created/opened dates
 - **Chapter**: book, index, title, first scene index
 - **Scene**: book, global index, chapter, text, kind (heading / paragraph)
@@ -125,23 +166,30 @@ flowchart TB
 ---
 
 ## Decisions
-| # | Question | Options | Decision | Why |
-|---|---|---|---|---|
-| 1 | | | | |
+| # | Question | Decision | Why / notes |
+|---|---|---|---|
+| D1 | Which gestures on the reading screen? | **Swipe up/down, double-tap, hold. No pinch, no tap-a-word.** Screens 6 and 7 removed; text size only via the panel slider. | Fewer gestures = no conflicts, simpler reading surface. Double-tap no longer has to wait to rule out a single tap. |
+| D2 | Voice | **Apple built-in voice (AVSpeechSynthesizer) for all speech.** | Free, on-device, instant. |
+| D3 | Teacher in iteration 1 | **Send only current paragraph + user's question to the AI.** No whole book, no memory. | Real agent (can query the book, past chats, etc.) is designed in iteration 2. |
+| D4 | Which LLM | **Deferred.** DeepSeek likely for book parsing; teacher model TBD. | Backend makes the model swappable, so the app doesn't care. |
+| D5 | Sync | **iCloud** (CloudKit). | |
+| D6 | AI calls | **App → our own backend → model provider.** No API keys in the app. | Safe for App Store; lets us switch models freely. |
+
+### What the decisions changed vs the artifact
+- Screen 6/7 gone → the "pronunciation dictionary" work disappears entirely (unless word pronunciation comes back another way — see open Q).
+- Teacher answers no longer "know the whole book" or say "same joke as yesterday" — iteration 1 only sees the paragraph.
+- "Index the whole book for the teacher" step on screen 3 is **not needed in iteration 1** → import = extract + split only.
 
 ---
 
 ## Open questions (for you)
-1. **Who is this for?** Just you/family, or public App Store? (decides: backend vs Keychain key, sign-in, cost control)
-2. **Teacher knowledge:** whole book, or only up to where the reader is (no spoilers)?
-3. **AI budget:** roughly what per-question / per-month cost is OK? (Opus vs Sonnet vs Haiku; whole-book vs RAG)
-4. **Teacher voice:** Apple built-in voice OK, or a more natural cloud voice (extra cost)?
-5. **iPad & Mac:** are they in iteration 1, or iPhone first? If Mac is in, OK with the keyboard/mouse mapping in D?
-6. **Words not in the dictionary** (names, rare words): syllables only, or allow an AI fallback?
-7. **PDF files across devices:** sync the original PDF to all devices, or only the processed text?
-8. **Typical PDFs:** clean e-book PDFs, or also scanned/photographed books and textbooks with columns/footnotes? (Can you share 3–5 real examples for testing?)
-9. **Language:** English books only for now?
-10. **Book copyright:** these are your own legally-owned PDFs — fine for personal use; if public, we should note that books are sent to the AI provider.
+1. **Word pronunciation:** with tap-a-word gone, is hearing a single word dropped completely in iteration 1? Or should the teacher handle it ("how do I say *neighbourhood*?" → answer spoken by the Apple voice)?
+2. **Chat history in iteration 1:** the AI won't see past chats, but should the chat sheet still **save and show** them (grouped by day/scene, as drawn)? I'd say yes — cheap, and ready for the iteration 2 agent.
+3. **iPad & Mac:** in iteration 1, or iPhone first? (Mac mapping proposal in section D.)
+4. **Parsing pipeline:** which option in section F? (my leaning: F3)
+5. **Typical PDFs:** novels/e-books, or also papers/textbooks/scans like Velocity handled? Can we reuse Velocity's test PDFs?
+6. **Backend:** reuse Velocity's FastAPI backend/infra (Azure), or a new small one?
+7. **Where is the PDF kept:** upload to backend storage, or stays on the device/iCloud and only text goes to the backend?
 
 ---
 
