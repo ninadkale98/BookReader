@@ -182,6 +182,17 @@ revoke all on function public.user_cost_today(uuid) from public, anon, authentic
 grant execute on function public.claim_ingest_job(text, int, int) to service_role;
 grant execute on function public.user_cost_today(uuid) to service_role;
 
+-- ---------------------------------------------------------------- Explicit table privileges
+-- Don't depend on the project's "grant API access automatically" setting: say exactly what each role may do.
+-- RLS policies below still decide WHICH rows.
+revoke all on all tables in schema public from anon, authenticated;
+grant select on public.books, public.chapters, public.scenes, public.notes,
+                public.chat_messages, public.usage_events                          to authenticated;
+grant select, insert, update, delete on public.reading_positions, public.user_settings to authenticated;
+grant update (opened_at) on public.books                                             to authenticated;
+grant all on all tables in schema public to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
 -- ---------------------------------------------------------------- Row Level Security
 alter table public.books             enable row level security;
 alter table public.chapters          enable row level security;
@@ -197,8 +208,6 @@ alter table public.usage_events      enable row level security;
 create policy books_select on public.books for select to authenticated using (user_id = auth.uid());
 create policy books_update on public.books for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 -- no delete policy: deleting goes through the API (DELETE /books/{id}) so the stored files are removed too
-revoke update on public.books from authenticated;
-grant  update (opened_at) on public.books to authenticated;
 
 -- book content: readable by the book's owner
 create policy chapters_select on public.chapters for select to authenticated

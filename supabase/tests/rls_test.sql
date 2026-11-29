@@ -33,7 +33,10 @@ do $$ begin
   begin perform public.claim_ingest_job('x'); raise exception 'FAIL: A claimed a job';
   exception when insufficient_privilege then raise notice 'PASS A cannot claim jobs'; end;
 end $$;
-select pg_temp.expect((select count(*) from public.ingest_jobs) = 0, 'A cannot see job queue');
+do $$ begin
+  begin perform count(*) from public.ingest_jobs; raise exception 'FAIL: A read the job queue';
+  exception when insufficient_privilege then raise notice 'PASS A cannot see job queue'; end;
+end $$;
 select pg_temp.expect((select count(*) from public.usage_events) = 1, 'A sees own usage');
 
 -- ---------- user B
@@ -49,11 +52,17 @@ do $$ begin
         raise exception 'FAIL: B attached a position to A''s book';
   exception when insufficient_privilege then raise notice 'PASS B cannot attach position to A''s book'; end;
 end $$;
-with d as (delete from public.books returning 1) select pg_temp.expect((select count(*) from d) = 0, 'B cannot delete A''s book');
+do $$ begin
+  begin delete from public.books; raise exception 'FAIL: B could run a delete on books';
+  exception when insufficient_privilege then raise notice 'PASS B cannot delete A''s book (deletes only via API)'; end;
+end $$;
 
 -- ---------- anonymous
 set role anon; reset request.jwt.claim.sub;
-select pg_temp.expect((select count(*) from public.books) = 0, 'anonymous sees nothing');
+do $$ begin
+  begin perform count(*) from public.books; raise exception 'FAIL: anonymous read books';
+  exception when insufficient_privilege then raise notice 'PASS anonymous sees nothing'; end;
+end $$;
 
 -- ---------- service role: job queue
 reset role; set role service_role;
