@@ -95,7 +95,10 @@ def score(out_dir: Path, golden_path: Path) -> dict:
                 ok = False
                 misses.append(f"NO LATEX in {label[:40]}")
         ends_ok += ok
-        if ps["kind"] == gs["kind"]:
+        level_ok = not gs.get("level") or ps.get("level") == gs["level"]
+        if not level_ok:
+            misses.append(f"LEVEL {label[:30]}: want {gs['level']} got {ps.get('level')}")
+        if ps["kind"] == gs["kind"] and level_ok:
             kinds_ok += 1
         else:
             misses.append(f"KIND {(gs.get('start') or gs['kind'])[:30]}: want {gs['kind']} got {ps['kind']}")

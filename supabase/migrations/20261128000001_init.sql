@@ -193,10 +193,10 @@ alter table public.chat_messages     enable row level security;
 alter table public.ingest_jobs       enable row level security;   -- no policies: service role only
 alter table public.usage_events      enable row level security;
 
--- books: the owner can read; can update only the "opened_at" style fields (column grants below); can delete
+-- books: the owner can read and update only opened_at (column grant below)
 create policy books_select on public.books for select to authenticated using (user_id = auth.uid());
 create policy books_update on public.books for update to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
-create policy books_delete on public.books for delete to authenticated using (user_id = auth.uid());
+-- no delete policy: deleting goes through the API (DELETE /books/{id}) so the stored files are removed too
 revoke update on public.books from authenticated;
 grant  update (opened_at) on public.books to authenticated;
 

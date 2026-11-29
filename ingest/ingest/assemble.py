@@ -108,13 +108,28 @@ def _normalise_heading_levels(scenes: list[dict], blocks: dict, toc: list) -> No
         level = min(l for l, n in votes.items() if n == top)
         for h in hs:
             h["level"] = level
+    def bare(x: str) -> str:   # drop section numbers / "Chapter 3" prefixes for matching
+        x = re.sub(r"[^a-z0-9]+", " ", x.lower()).strip()
+        return re.sub(r"^((chapter|part|section)\s+)?([0-9]+(\s[0-9]+)*|[ivxlcdm]+)\s+", "", x).strip()
+
+    toc_bare = [(bare(t), lvl) for lvl, t, _ in toc if bare(t)]
     for h in heads:
-        t = re.sub(r"[^a-z0-9]+", " ", h["text"].lower()).strip()
-        for name, lvl in toc_level.items():
-            if name and (t == name or (len(name) > 8 and (name in t or t in name))):
-                h["level"] = lvl
-                break
+        t = bare(h["text"])
+        exact = [lvl for name, lvl in toc_bare if name == t]
+        if exact:
+            h["level"] = exact[0]
+        else:
+            near = [(len(name), lvl) for name, lvl in toc_bare
+                    if len(name) > 8 and len(t) > 8 and (name in t or t in name)
+                    and min(len(name), len(t)) >= 0.6 * max(len(name), len(t))]
+            if near:
+                h["level"] = max(near)[1]          # the longest (most specific) match wins
         h.pop("_key", None)
+    # Outlines often nest everything under the book title (chapters at level 2): make the top level 1.
+    top = min(h["level"] for h in heads)
+    if top > 1:
+        for h in heads:
+            h["level"] -= top - 1
 
 
 def _group_bylines(scenes: list[dict], blocks: dict) -> list[dict]:

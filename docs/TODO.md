@@ -7,7 +7,7 @@
 - [ ] Word math: test a Word PDF with equations in running text (need sample); formula grids in table cells.
 - [ ] Look at full-book validator flags on Lessons of History: very_long_paragraph, possible_broken_hyphen, toc_headings_not_found.
 - [ ] Optional: schedule ingestion off-peak (DeepSeek half price) when the user doesn't need the book immediately.
-- [ ] Heading levels still vary between runs (fresh Attention run lost chapter "4 Why Self-Attention") — add heading-level checks to the golden scorer.
+- [x] Heading levels: outline matching bug fixed ('Attention' matched '4 Why Self-Attention'); scorer now checks levels.
 - [ ] LLM labels vary slightly between runs (±1–2 scenes) — consider voting or caching.
 
 ## Backend
@@ -16,4 +16,6 @@
 - [ ] Hosting choice (Fly.io / Railway / Render / Cloud Run) once Supabase project exists.
 
 ## App
+- [ ] Read scenes in pages (PostgREST returns at most ~1000 rows per request; a novel has ~2,100 paragraphs).
+- [ ] Check Supabase plan upload limit vs MAX_PDF_MB.
 - [ ] Redesign reading UI as continuous reading (D16).
