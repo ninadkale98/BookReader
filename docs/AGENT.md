@@ -2,6 +2,39 @@
 
 Status: **simple version built** (`/transcribe`, `/chat`: paragraph + message → streamed answer). Full agent design postponed (TODO). Prices checked 2026-11-28 (sources at the bottom).
 
+## Proposed agent v1 (minimal) — 2026-11-29, awaiting approval
+
+**Shape:** one endpoint (`POST /chat`, streaming), one model (deepseek-flash, thinking off), **3 tools**, at most **3 tool rounds** per question. No classifier, no vector DB, no long-term memory yet.
+
+**What the model always gets (cheap, fixed size):**
+1. System prompt: "Your teacher" persona; answer in the user's language and script; simple words; short unless asked.
+2. Book card: title, author, chapter list (titles only), and where the reader is (chapter N, paragraph n of total).
+3. **In focus:** the paragraphs currently on screen (app sends `focus_from..focus_to`; server reads the exact text, max ~1,500 words).
+4. **Recent chat** for this book: last 6 messages, so follow-ups ("explain simpler", "and the next line?") work.
+5. The user's question (+ the quoted line if they selected one).
+
+**Tools (the model decides when to call them):**
+| Tool | Does | Limit |
+|---|---|---|
+| `read_book(from_n, to_n)` | exact paragraphs anywhere in the book ("what happened in the last chapter?") | ≤ 30 paragraphs per call |
+| `search_book(query)` | Postgres full-text search over the book → best matching paragraphs with their numbers | **only up to the reader's position** (no spoilers) unless the user asks about later parts |
+| `draw(explain, context)` | the existing image pipeline (DeepSeek writes a text-free scene → FLUX) | ≤ 1 image per answer |
+
+General questions ("who was Napoleon?") → the model just answers; no tool needed.
+
+**Streaming to the app (SSE):** `delta` (text pieces) · `tool` ("searching the book…") · `image` (path, arrives when ready) · `done` (full text, cost).
+
+**Cost guard:** ~3–6k input tokens per question (mostly cache hits) + ≤ 1 image → **≈ $0.001 without image, ≈ $0.0016 with**. Existing per-user daily cap applies.
+
+**Saved:** both messages in `chat_messages` (with paragraph in focus, tool calls, image path), cost in `usage_events`.
+
+**Not in v1 (later):** whole-book summaries / "story so far", memory across books, web search, spoken answers, Marathi, choosing a better image model per question.
+
+**Decisions needed:**
+1. Spoilers: search only up to the reader's position by default? (proposed: yes)
+2. Images: only when the user asks ("show me / draw") **or** when explaining a concrete word — max 1 per answer? (proposed: yes)
+3. Memory: last 6 messages of this book's chat enough for v1? (proposed: yes)
+
 ## Flow
 ```
 hold ─► record (16 kHz mono WAV, mic only while held) ─► release
