@@ -58,7 +58,11 @@ def verify(llm_text: str, pdf_plain: str, math_text: str) -> tuple[bool, str, fl
     if llm_text.count("$") % 2:
         return False, "unbalanced $", 0.0
     outside = re.sub(r"\$[^$]*\$", " ", llm_text)
-    inside_letters_words = set(re.findall(r"[A-Za-z]+", re.sub(r"\\[A-Za-z]+", " ", "".join(re.findall(r"\$([^$]*)\$", llm_text)))))
+    inside_raw = "".join(re.findall(r"\$([^$]*)\$", llm_text))
+    inside_letters_words = set(re.findall(r"[A-Za-z]+", re.sub(r"\\[A-Za-z]+", " ", inside_raw)))
+    # words written as LaTeX operators (\max, \log …) still count as words that moved into the formula
+    inside_letters_words |= {c for c in re.findall(r"\\([A-Za-z]+)", inside_raw)
+                             if c in ("max", "min", "log", "exp", "sin", "cos", "arg", "lim", "sup", "inf", "det")}
     pdf_tokens = re.findall(r"[A-Za-z]+", pdf_plain)
     llm_tokens = re.findall(r"[A-Za-z]+", outside)
     math_tokens = set(re.findall(r"[A-Za-z]+", math_text))
@@ -75,6 +79,16 @@ def verify(llm_text: str, pdf_plain: str, math_text: str) -> tuple[bool, str, fl
             continue                                   # math-font word written as plain text
         if op == "replace" and all(t in inside_letters_words for t in a) and all(t in math_tokens for t in b):
             continue
+        if op in ("replace", "delete"):
+            # sub/superscript words glued to the next word in the PDF text ('priorfrom' = 'prior' + 'from')
+            A, B = "".join(a), "".join(b)
+            for w in sorted((w for w in inside_letters_words if len(w) >= 2), key=len, reverse=True):
+                if A == B:
+                    break
+                if w in A and len(A) > len(B):
+                    A = A.replace(w, "", 1)
+            if A == B:
+                continue
         return False, f"text differs: PDF {' '.join(pdf_tokens[max(0,i1-3):i2+3])!r} vs LLM {' '.join(llm_tokens[max(0,j1-3):j2+3])!r}", 0.0
     inside = "".join(re.findall(r"\$([^$]*)\$", llm_text))
     m1, m2 = collections.Counter(_latex_letters(inside)), collections.Counter(_letters(math_text))

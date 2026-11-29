@@ -414,7 +414,10 @@ def validate(result: dict, batches: list[dict], toc: list, pages_range: tuple[in
             issues.append({"type": "label_problems", "pages": r["_pages"], "detail": r["_problems"]})
     scenes = [s for ch in result["chapters"] for s in ch["scenes"]]
     text_scenes = [s for s in scenes if s["kind"] in JOINABLE]
+    after_equation = {id(b) for a, b in zip(scenes, scenes[1:]) if a["kind"] == "equation"}
     for a, b in zip(text_scenes, text_scenes[1:]):
+        if id(b) in after_equation:
+            continue      # "where x is …" after a displayed equation is correctly its own scene
         if a["text"][-1:] not in '.?!:;"”’)]' and b["text"][:1].islower():
             issues.append({"type": "possible_missed_join", "pages": [a["source"][-1]["page"], b["source"][0]["page"]],
                            "detail": f"…{a['text'][-60:]} ‖ {b['text'][:60]}…", "scenes": [a["n"], b["n"]]})
