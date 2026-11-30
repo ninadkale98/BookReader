@@ -3,9 +3,20 @@
 **Goal (user):** actually learn the words I save and use them in real life — but it must feel like swiping, never
 like homework. No sessions, no typing, no speaking drills. Simple, clear, smart: the app decides, I just swipe.
 
-## 1. The Words tab = a swipe feed
-- Open Words → straight into a feed of cards. Swipe as many or as few as you like; no start, no end, no score screen.
-- Top of the tab: **5 new · 12 learning · 30 known** and a **Talk with Vincent** button (§4).
+## 0. Two kinds of word lists — practised separately
+- **My words** — the words I saved while reading.
+- **Bundles** — situation word lists made by us, from the user's own book *The Book of Vocabulary for Every Moment*
+  (`docs/artifacts/vocabulary-for-every-moment.pdf`; the user is the author — its meanings can be used as they are).
+  10 bundles: Workplace · Social & casual · Academic · Travel · Problem solving · Health · Money · Emotional ·
+  Formal events · Hobbies — each with words, phrasal verbs and idioms (≈ 75 entries per bundle, ≈ 750 in all).
+- The Words tab shows **My words** and the **bundles** as cards. **Tap one → its own swipe feed opens** (only that
+  list). Never mixed. Same learning structure for every list (cards, word page, three stages, Vincent).
+- **Browse** (optional, not the default): a button inside a list opens it as a plain dictionary to scroll — tap any
+  entry → the word page.
+
+## 1. A list's swipe feed
+- Open a list → straight into its feed of cards. Swipe as many or as few as you like; no start, no end, no score screen.
+- Top of the feed: **5 new · 12 learning · 30 known** (for that list) and a **Talk with Vincent** button (§4).
 - The app picks the next word and the kind of card (§3); nothing to plan or choose.
 
 ### Card types (mixed automatically)
@@ -43,7 +54,7 @@ One scrolling page, in this order:
 
 ## 4. Talk with Vincent
 - **Per word** — on the word page (§2.6).
-- **All my words** — the Words tab button: Vincent picks 3–4 of your Learning words (or tap chips to choose the
+- **The whole list** — the button on a list's feed (My words or a bundle): Vincent picks 3–4 of its Learning words (or tap chips to choose the
   words you want), chats about your day or the book, uses each word naturally and asks questions that invite you to
   use it. Voice only. At the end: "You used *reluctant* and *defiant* 👍" — words used well count toward Known.
 
