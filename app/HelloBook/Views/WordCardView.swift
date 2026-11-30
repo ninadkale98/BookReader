@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 /// Word card (Meaning): word + how to say it · picture · meaning (and here) · my language · how to use it ·
@@ -16,6 +17,7 @@ struct WordCardView: View {
     @State private var error: String?
     @State private var busy = false
     @State private var pickLanguage = false
+    @State private var wordPlayer: AVAudioPlayer?
 
     init(request: WordCardRequest, askAI: @escaping (WordCard) -> Void) {
         self.request = request; self.saved = nil; self.askAI = askAI
@@ -84,14 +86,12 @@ struct WordCardView: View {
                 }
             }
             Spacer()
-            if let say = request?.say {                       // the narrator saying it (no device voice)
-                Button { say() } label: {
+            Button { Task { await sayWord() } } label: {
                     Image(systemName: "speaker.wave.2.fill").font(.system(size: 18)).foregroundStyle(Theme.accent)
                         .frame(width: 48, height: 48).glass(Circle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Say it")
-            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Say it")
         }
     }
 
@@ -208,6 +208,20 @@ struct WordCardView: View {
             }
         }
         if let p = imagePath { imageURL = await model.coverURL(p) }
+    }
+}
+
+extension WordCardView {
+    /// Vincent says the word (HeyGen Voice Turbo, made once per word and shared). No device voice.
+    func sayWord() async {
+        guard let path = try? await model.api.wordSay(word), let url = await model.coverURL(path),
+              let (data, _) = try? await URLSession.shared.data(from: url) else { return }
+        #if os(iOS)
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+        try? AVAudioSession.sharedInstance().setActive(true)
+        #endif
+        wordPlayer = try? AVAudioPlayer(data: data)
+        wordPlayer?.play()
     }
 }
 

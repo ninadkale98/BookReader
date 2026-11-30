@@ -45,6 +45,7 @@ class ChatIn(BaseModel):
     answer_language: str | None = Field(default=None, max_length=40)   # e.g. "Hindi" for Translate (my language)
     want_image: bool = False             # the app's "show me a picture" button → a picture for sure
     simpler: bool = False                # the "Explain simpler" button: same idea, simpler, same language as before
+    talk: bool = False                   # Talk mode: the reader speaks and HEARS the answer (spoken style, no pictures)
     paragraph: str | None = Field(default=None, max_length=8000)   # only when there is no book_id
 
 
@@ -352,6 +353,10 @@ async def _run(user: User, body: ChatIn, ctx: Ctx, messages: list[dict]) -> Asyn
         if body.quote:
             parts.append(f'(About this line: "{body.quote}")')
         lang_from = (ctx.last_user or body.message) if body.simpler else body.message
+        if body.talk:
+            parts.append("[Talk mode: the reader is talking with you by voice and will HEAR your answer read aloud. "
+                         "Reply like a warm conversation: 2–4 short spoken sentences, no lists, no symbols or markdown, "
+                         "numbers in words. You may end with one short question back to keep the discussion going.]")
         if body.answer_language:
             parts.append(f"[Reply in {body.answer_language}.]")
         else:
@@ -363,7 +368,8 @@ async def _run(user: User, body: ChatIn, ctx: Ctx, messages: list[dict]) -> Asyn
                 for rnd in range(MAX_ROUNDS + 1):
                     last = rnd == MAX_ROUNDS
                     force = "draw" if (rnd == 0 and body.want_image) else None
-                    text, calls, usage = await _llm_round(http, messages, None if last else TOOLS, force, on_text)
+                    tools = [t for t in TOOLS if not (body.talk and t["function"]["name"] == "draw")]
+                    text, calls, usage = await _llm_round(http, messages, None if last else tools, force, on_text)
                     usages.append(usage)
                     if text and answer and not answer.endswith(("\n", " ")):
                         answer += " "

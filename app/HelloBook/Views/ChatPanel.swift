@@ -120,7 +120,7 @@ final class ChatController: ObservableObject {
 
     private var pendingId = UUID()
 
-    func send(_ text: String, simpler: Bool = false, answerLanguage: String? = nil) {
+    func send(_ text: String, simpler: Bool = false, answerLanguage: String? = nil, talk spoken: Bool = false) {
         openedByHold = false
         error = nil
         let q = simpler ? nil : quote
@@ -135,12 +135,16 @@ final class ChatController: ObservableObject {
         tool = nil
         let req = API.ChatRequest(message: simpler ? "Explain simpler" : text, book_id: book.id.uuidString.lowercased(),
                                   focus_from: max(1, min(focusFrom, sceneN - 1)), focus_to: sceneN, quote: q,
-                                  simpler: simpler, answer_language: answerLanguage)
+                                  simpler: simpler, answer_language: answerLanguage, talk: spoken)
+        var spokenUpTo = 0                                  // Talk mode: characters already sent to the voice
+        if spoken { talk.expectAnswer() }
         stream = Task {
             for await ev in model.api.chat(req) {
                 guard let i = messages.firstIndex(where: { $0.id == answerId }) else { break }
                 switch ev {
-                case .delta(let t): messages[i].content += t; tool = nil
+                case .delta(let t):
+                    messages[i].content += t; tool = nil
+                    if spoken { spokenUpTo = speakSentences(messages[i].content, from: spokenUpTo, final: false) }
                 case .tool(let label): tool = label
                 case .image(let p): messages[i].images = (messages[i].images ?? []) + [ChatImage(path: p)]
                 case .done(let full): if !full.isEmpty { messages[i].content = full }
@@ -150,10 +154,87 @@ final class ChatController: ObservableObject {
             tool = nil
             phase = .idle
             finishHandsFree(resume: false)             // the answer is on screen; press play to carry on
+            if spoken, !Task.isCancelled, let a = messages.first(where: { $0.id == answerId }) {
+                _ = speakSentences(a.content, from: spokenUpTo, final: true)
+                talk.answerDone()
+            }
         }
     }
 
+    // MARK: - Talk mode (voice conversation)
+    @Published private(set) var talkMode = false
+    let talk = TalkEngine()
+    /// Called when Talk mode ends (the reading screen resumes narration if it was playing).
+    var onTalkEnded: (() -> Void)?
+
+    func startTalk() async {
+        guard !talkMode else { return }
+        error = nil
+        guard await TalkEngine.requestPermissions() else {
+            error = "Talk needs the microphone and speech recognition — allow them in Settings."; return
+        }
+        if phase == .listening { _ = recorder.stop(); phase = .idle; locked = false }
+        talk.token = { [model] in try await model.accessToken() }
+        talk.onTurn = { [weak self] wav in self?.talkTurn(wav) }
+        talk.onInterrupt = { [weak self] in self?.stream?.cancel(); self?.phase = .idle }
+        do { try talk.start() } catch {
+            #if DEBUG
+            talkLog("start failed: \(error)")
+            #endif
+            self.error = "Couldn’t start Talk mode."; return
+        }
+        talkMode = true
+        isOpen = true
+    }
+
+    func endTalk() {
+        guard talkMode else { return }
+        talk.stop()
+        stream?.cancel()
+        phase = .idle
+        talkMode = false
+        let f = onTalkEnded
+        onTalkEnded = nil
+        f?()
+    }
+
+    /// The reader said "…done": transcribe (DeepSeek), drop the trailing "done", ask with a spoken-style answer.
+    private func talkTurn(_ wav: Data) {
+        phase = .hearing
+        Task {
+            let raw = (try? await model.api.transcribe(wav, bookId: book.id)) ?? ""
+            let text = raw.replacingOccurrences(of: #"[\s,.!?]*\bdone\b[\s,.!?]*$"#, with: "",
+                                                options: [.regularExpression, .caseInsensitive])
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard talkMode else { return }
+            if text.isEmpty { phase = .idle; talk.listen(); return }
+            send(text, talk: true)
+        }
+    }
+
+    /// Hand finished sentences of the streaming answer to the voice; returns how far has been spoken.
+    private func speakSentences(_ text: String, from: Int, final: Bool) -> Int {
+        let ns = text as NSString
+        guard from < ns.length else { return from }
+        let rest = ns.substring(from: from)
+        var end = 0
+        if final { end = (rest as NSString).length }
+        else if let re = try? NSRegularExpression(pattern: #"[.!?…]["”’')]*\s"#) {
+            let ms = re.matches(in: rest, range: NSRange(location: 0, length: (rest as NSString).length))
+            if let last = ms.last { end = NSMaxRange(last.range) }
+        }
+        guard end > 0 else { return from }
+        let chunk = (rest as NSString).substring(to: end)
+        if let re = try? NSRegularExpression(pattern: #"[^.!?…]+[.!?…]*["”’')]*"#) {
+            for m in re.matches(in: chunk, range: NSRange(location: 0, length: (chunk as NSString).length)) {
+                talk.say((chunk as NSString).substring(with: m.range))
+            }
+        } else { talk.say(chunk) }
+        return from + end
+    }
+
     func close() {
+        endTalk()
         defer { finishHandsFree() }
         if phase == .listening { _ = recorder.stop() }
         stream?.cancel()
@@ -204,9 +285,25 @@ struct ChatPanel: View {
     }
 
     private var header: some View {
+        ZStack(alignment: .trailing) {
+            headerText.frame(maxWidth: .infinity)
+            if !chat.talkMode {
+                Button { Task { await chat.startTalk() } } label: {
+                    Label("Talk", systemImage: "headphones").font(Theme.ui(13, .medium)).foregroundStyle(Theme.accent)
+                        .padding(.horizontal, 12).frame(height: 32).glass(Capsule())
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, 16)
+                .accessibilityHint("Talk with the AI by voice; it answers out loud")
+            }
+        }
+    }
+
+    private var headerText: some View {
         VStack(spacing: 2) {
-            Text("Ask about this book").font(Theme.ui(18, .medium)).foregroundStyle(Theme.text)
-            Text(chat.phase == .listening ? (chat.locked ? "Listening… tap the lock to send" : "Listening… let go to send")
+            Text(chat.talkMode ? "Talk" : "Ask about this book").font(Theme.ui(18, .medium)).foregroundStyle(Theme.text)
+            Text(chat.talkMode ? "Say “done” when you finish · talk any time to interrupt"
+             : chat.phase == .listening ? (chat.locked ? "Listening… tap the lock to send" : "Listening… let go to send")
              : "Knows this book and your past chats")
                 .font(Theme.ui(13)).foregroundStyle(chat.phase == .listening ? Theme.accent : Theme.dim)
         }
@@ -291,7 +388,8 @@ struct ChatPanel: View {
     private var pendingQuote: String? { chat.quote }
 
     @ViewBuilder private var inputBar: some View {
-        if chat.locked { lockedBar } else { typingBar }
+        if chat.talkMode { TalkBar(chat: chat, talk: chat.talk) }
+        else if chat.locked { lockedBar } else { typingBar }
     }
 
     /// Locked recording: ✕ cancel · timer · 🔒 tap to send.
@@ -473,5 +571,77 @@ extension View {
     func holdToTalk(chat: ChatController, delay: Double = 0.25, onTap: (() -> Void)? = nil,
                     begin: @escaping () -> Void) -> some View {
         modifier(HoldToTalk(chat: chat, delay: delay, onTap: onTap, begin: begin))
+    }
+}
+
+
+// MARK: - Talk mode bar: the orb shows whose turn it is · pause · end
+struct TalkBar: View {
+    @ObservedObject var chat: ChatController
+    @ObservedObject var talk: TalkEngine
+
+    var body: some View {
+        HStack(spacing: 18) {
+            Button { talk.togglePause() } label: {
+                Image(systemName: talk.state == .paused ? "mic.slash.fill" : "pause.fill")
+                    .font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.secondary)
+                    .frame(width: 46, height: 46).glass(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(talk.state == .paused ? "Resume listening" : "Pause")
+            VStack(spacing: 8) {
+                Orb(state: talk.state, level: CGFloat(talk.level))
+                    .frame(width: 92, height: 92)
+                    .onTapGesture { if talk.state == .speaking { talk.stopSpeaking(); talk.listen() } }
+                Text(status).font(Theme.ui(13, .medium)).foregroundStyle(Theme.secondary).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+            Button { chat.endTalk() } label: {
+                Image(systemName: "xmark").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.secondary)
+                    .frame(width: 46, height: 46).glass(Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("End Talk")
+        }
+        .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 26)
+    }
+
+    private var status: String {
+        switch talk.state {
+        case .listening: return chat.phase == .hearing ? "Got it…" : (talk.heard.isEmpty ? "Listening…" : "“\(talk.heard.suffix(40))”")
+        case .thinking: return "Thinking…"
+        case .speaking: return "Speaking — talk to interrupt"
+        case .paused: return "Paused"
+        case .off: return ""
+        }
+    }
+}
+
+/// Soft orb: ripples with your voice (listening), breathes (thinking), glows teal (speaking).
+struct Orb: View {
+    let state: TalkEngine.State
+    let level: CGFloat
+    var body: some View {
+        TimelineView(.animation) { t in
+            let time = t.date.timeIntervalSinceReferenceDate
+            let breathe = 0.5 + 0.5 * sin(time * (state == .thinking ? 3 : 1.2))
+            let scale: CGFloat = {
+                switch state {
+                case .listening: return 0.82 + 0.25 * max(0, level - 0.35) / 0.65
+                case .thinking: return 0.86 + 0.06 * breathe
+                case .speaking: return 0.9 + 0.08 * CGFloat(abs(sin(time * 5)))
+                default: return 0.8
+                }
+            }()
+            ZStack {
+                Circle().fill(Theme.accent.opacity(state == .paused ? 0.08 : 0.16 + 0.1 * breathe)).scaleEffect(scale * 1.25)
+                Circle().fill(RadialGradient(colors: [Theme.accent.opacity(state == .paused ? 0.3 : 0.95), Color(hex: 0x3E8F87)],
+                                             center: .topLeading, startRadius: 2, endRadius: 70))
+                    .scaleEffect(scale)
+                Image(systemName: state == .speaking ? "waveform" : state == .thinking ? "ellipsis" : "mic.fill")
+                    .font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.onAccent)
+            }
+        }
+        .accessibilityHidden(true)
     }
 }

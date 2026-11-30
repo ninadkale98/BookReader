@@ -26,3 +26,17 @@ OmniVoice weights are CC-BY-NC → personal use only.
 4. **App:** music on/off + volume; narrator + music mixed live (two players).
 5. **Cloud:** winner runs on a pay-per-second GPU (RunPod/Modal) — upload a book → narrated in ~15 min.
    Commercial launch needs a commercially licensed model (Chatterbox/Kokoro/CosyVoice/VoxCPM).
+
+
+## Talk mode + word pronunciation (built 2026-11-29, not pushed yet)
+- Voice: **HeyGen Voice 1.0 Turbo, "Vincent"** via **OpenRouter** (`OPENROUTER_API_KEY`; $4 / 1M characters ≈ $0.0014
+  per spoken answer; measured ≈0.7–0.9 s to first sound). No device voice anywhere (user decision).
+- Backend: `POST /speech {text}` streams PCM 44.1 kHz mono; `GET /words/say?word=` saves `words/audio/<word>.wav`
+  once (shared). `/chat` takes `talk: true` → spoken-style answers (2–4 sentences, may ask back, no pictures).
+- App: AI panel → **Talk** (headphones) or AirPods double press. `TalkEngine`: AVAudioEngine with voice processing
+  (echo cancellation), Apple on-device speech recognizer only to spot the last word **"done"** (ends the turn) and
+  the reader talking over Vincent (**interrupt**); the turn audio (16 kHz WAV) is transcribed by DeepSeek. Answer is
+  split into sentences as it streams; each goes to `/speech`; one player node, no gaps. Stays on until ✕; pause
+  button; orb shows listening / thinking / speaking. Engine restarts itself on audio configuration changes.
+- Word cards: the speaker plays Vincent saying the word.
+- Needs on device: "done" detection and interrupting (can't be tested in the simulator).

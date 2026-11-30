@@ -446,6 +446,16 @@ struct ReaderScreen: View {
                 }
             }
             if args.contains("-hbNight") { model.nightMode = 1 }
+            if let i = args.firstIndex(of: "-hbTalkSay"), i + 1 < args.count {    // Talk mode with an injected question
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+                    guard let chat = chatHolder.chat else { return }
+                    Task {
+                        await chat.open(from: 1, to: 3, quote: nil)
+                        await chat.startTalk()
+                        chat.send(args[i + 1], talk: true)
+                    }
+                }
+            }
             if args.contains("-hbHandsFree") {                 // simulate an AirPods double press
                 DispatchQueue.main.asyncAfter(deadline: .now() + 8) { RemoteControls.shared.next?() }
             }
@@ -673,22 +683,18 @@ struct ReaderScreen: View {
         updateNowPlaying()
     }
 
-    /// AirPods double press while the app is open: pause, listen to the question hands-free, answer (read aloud),
-    /// then carry on reading from the same line.
+    /// AirPods double press while the app is open: Talk mode (speak with the AI; it answers out loud). When Talk ends,
+    /// the story carries on if it was playing.
     private func askHandsFree() {
         let wasPlaying = narrator.isPlaying
         narrator.stop()
-        let chat = chatHolder.chat ?? ChatController(model: model, book: book)
-        chatHolder.chat = chat
-        chat.onHandsFreeDone = { resume in if wasPlaying && resume { startListen(at: nil) } else { updateNowPlaying() } }
+        guard let chat = chatHolder.chat, !chat.talkMode else { return }
+        chat.onTalkEnded = { if wasPlaying { startListen(at: nil) } else { updateNowPlaying() } }
         let line = handle.lineAtDot()
         let f = handle.focusScenes() ?? (line?.n ?? 1, line?.n ?? 1)
-        #if os(iOS)
-        AudioServicesPlaySystemSound(1113)                  // "listening" chime in the AirPods
-        #endif
         Task {
-            await chat.open(from: min(f.0, line?.n ?? f.0), to: max(f.1, line?.n ?? f.1), quote: line?.text)
-            await chat.askHandsFree()
+            await chat.open(from: min(f.0, line?.n ?? f.0), to: max(f.1, line?.n ?? f.1), quote: nil)
+            await chat.startTalk()
         }
     }
 

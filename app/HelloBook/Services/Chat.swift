@@ -55,6 +55,7 @@ extension API {
         let quote: String?
         let simpler: Bool
         var answer_language: String? = nil     // Translate → "my language"
+        var talk: Bool = false                 // Talk mode: spoken-style answer
     }
 
     func chat(_ r: ChatRequest) -> AsyncStream<ChatEvent> {

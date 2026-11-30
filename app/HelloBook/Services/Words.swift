@@ -42,6 +42,18 @@ extension API {
         return try JSONDecoder().decode(R.self, from: data).card
     }
 
+    /// The word spoken by Vincent (made once, shared) → storage path of a WAV.
+    func wordSay(_ word: String) async throws -> String {
+        var c = URLComponents(url: Config.apiURL.appending(path: "words/say"), resolvingAgainstBaseURL: false)!
+        c.queryItems = [URLQueryItem(name: "word", value: word)]
+        var req = URLRequest(url: c.url!)
+        req.setValue("Bearer \(try await model.accessToken())", forHTTPHeaderField: "Authorization")
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        guard (resp as? HTTPURLResponse)?.statusCode == 200 else { throw Failure(message: "Couldn’t say this word.") }
+        struct R: Decodable { let path: String }
+        return try JSONDecoder().decode(R.self, from: data).path
+    }
+
     func wordImage(_ word: String, sentence: String?) async throws -> (path: String, caption: String?) {
         struct Body: Encodable { let word: String; let sentence: String? }
         struct R: Decodable { let path: String; let caption: String? }

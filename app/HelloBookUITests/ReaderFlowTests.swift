@@ -185,6 +185,25 @@ final class ReaderFlowTests: XCTestCase {
         }
     }
 
+    /// Talk mode with an injected question (local server): answer is spoken by Vincent, then it listens again.
+    func testTalkMode() {
+        app.terminate()
+        app.launchArguments = ["-hbAPI", "http://127.0.0.1:8931", "-hbOpen", "Pride and Prejudice",
+                               "-hbTalkSay", "Why does Mrs Bennet care so much about Mr Bingley?"]
+        app.launch()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for _ in 0..<3 {
+            let allow = springboard.buttons["Allow"]
+            if allow.waitForExistence(timeout: 8) { allow.tap() } else { break }
+        }
+        XCTAssertTrue(app.staticTexts["Talk"].waitForExistence(timeout: 15), "Talk mode on")
+        sleep(3); shot("talk-a")
+        sleep(6); shot("talk-b")
+        sleep(10); shot("talk-c")
+        app.buttons["End Talk"].tap()
+        sleep(1); shot("talk-ended")
+    }
+
     func testSettings() {
         openBook()
         app.buttons["Reading settings"].tap()
