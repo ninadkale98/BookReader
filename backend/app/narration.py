@@ -790,7 +790,7 @@ async def run_once(db: Supabase, worker: str) -> bool:
                                                   "select": "id", "limit": "1"})
         if warm:
             return False
-    jobs = await db.rpc("claim_narration_job_v3", {"worker": worker})
+    jobs = await db.rpc("claim_narration_job_v4", {"worker": worker})
     if not jobs:
         return False
     job = jobs[0]

@@ -82,4 +82,4 @@ def test_cold_worker_leaves_next_book_to_warm_gpu(monkeypatch):
     db = FakeQueue(warm=True)
     assert run(narration.run_once(db, "w2")) is False and db.rpcs == []      # another worker's GPU is warm
     db = FakeQueue(warm=False)
-    assert run(narration.run_once(db, "w2")) is False and db.rpcs == ["claim_narration_job_v3"]
+    assert run(narration.run_once(db, "w2")) is False and db.rpcs == ["claim_narration_job_v4"]
