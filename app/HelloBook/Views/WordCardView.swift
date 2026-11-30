@@ -12,6 +12,7 @@ struct WordCardView: View {
 
     @State private var card: WordCard?
     @State private var imagePath: String?
+    @State private var caption: String?
     @State private var imageURL: URL?
     @State private var error: String?
     @State private var busy = false
@@ -25,6 +26,7 @@ struct WordCardView: View {
         self.request = nil; self.saved = saved; self.askAI = nil
         _card = State(initialValue: saved.card)
         _imagePath = State(initialValue: saved.imagePath ?? saved.card.imagePath)
+        _caption = State(initialValue: saved.card.imageCaption)
     }
 
     private var word: String { card?.word ?? saved?.word ?? request?.word ?? "" }
@@ -35,6 +37,9 @@ struct WordCardView: View {
                 VStack(alignment: .leading, spacing: 20) {
                     header
                     picture
+                    if let caption {
+                        section("In the picture") { Text(caption.replacingOccurrences(of: "In the picture, ", with: "").capitalizedFirst) }
+                    }
                     if let card { details(card) }
                     else if let error {
                         Text(error).font(Theme.ui(15)).foregroundStyle(Color(hex: 0xE08A7B))
@@ -158,7 +163,7 @@ struct WordCardView: View {
                 Button {
                     guard let card else { return }
                     busy = true
-                    var c = card; c.imagePath = imagePath
+                    var c = card; c.imagePath = imagePath; c.imageCaption = caption
                     Task { await model.saveWord(c, sentence: request?.sentence, bookId: request?.bookId); busy = false }
                 } label: {
                     Label(isSaved ? "Saved" : "Add to my words", systemImage: isSaved ? "checkmark" : "plus")
@@ -194,9 +199,12 @@ struct WordCardView: View {
                 return
             }
         }
-        if imagePath == nil {
+        if imagePath == nil || (caption == nil && saved == nil) {
             // the picture is cached under the word the reader selected (the card may show its base form)
-            imagePath = try? await model.api.wordImage(request?.word ?? word, sentence: request?.sentence)
+            if let img = try? await model.api.wordImage(request?.word ?? word, sentence: request?.sentence) {
+                imagePath = img.path
+                caption = img.caption
+            }
         }
         if let p = imagePath { imageURL = await model.coverURL(p) }
     }
@@ -244,4 +252,8 @@ struct FlowLayout: Layout {
             x += sz.width + spacing; row = max(row, sz.height)
         }
     }
+}
+
+private extension String {
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }

@@ -105,16 +105,32 @@ async def word_card(body: CardIn, user: User = Depends(current_user)):
     return {"card": card}
 
 
+CAPTION_SYSTEM = """A reading app shows a picture to explain a word. Write ONE short, warm sentence (max 30 words,
+very simple English) that tells the reader what is happening in the picture and how that shows the word's meaning.
+Start with "In the picture," and end by connecting it to the word, e.g. "…— that's what 'mitigate' means: making a
+problem smaller." Respond in json: {"caption": "..."}"""
+
+
 @router.post("/words/image")
 async def word_image(body: ImageIn, user: User = Depends(current_user)):
+    """Picture for a word + a caption that explains how the picture shows the word (both shared, made once)."""
     word = norm(body.word)
     db = supa()
-    rows = await db.select("word_cards", {"word": f"eq.{word}", "image_path": "not.is.null", "select": "image_path",
-                                          "limit": "1"})
+    rows = await db.select("word_cards", {"word": f"eq.{word}", "image_path": "not.is.null",
+                                          "select": "image_path,image_caption", "limit": "1"})
     if rows:
-        return {"path": rows[0]["image_path"]}
+        return {"path": rows[0]["image_path"], "caption": rows[0].get("image_caption")}
     await _budget_ok(user)
     slug = re.sub(r"[^a-z0-9]+", "-", word)[:50] or "word"
     out = await make_image(user.id, explain=body.word, context=body.sentence, path=f"words/{slug}.jpg")
-    await db.update("word_cards", {"word": f"eq.{word}"}, {"image_path": out["path"]})
-    return {"path": out["path"]}
+    caption = None
+    try:
+        cap, c = await _ask(CAPTION_SYSTEM, f"Word: {body.word.strip()}\nThe picture shows: {out.get('scene')}", 120)
+        caption = (cap.get("caption") or "").strip() or None
+        await db.insert("usage_events", {"user_id": user.id, "kind": "word_card", "model": CHAT_MODEL, "units": 1,
+                                         "cost_usd": round(c, 6)}, returning=False)
+    except HTTPException:
+        pass                                                # the picture still works without its caption
+    await db.update("word_cards", {"word": f"eq.{word}"},
+                    {"image_path": out["path"], "image_caption": caption, "image_scene": out.get("scene")})
+    return {"path": out["path"], "caption": caption}

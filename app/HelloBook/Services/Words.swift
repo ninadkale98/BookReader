@@ -11,9 +11,11 @@ struct WordCard: Codable, Hashable {
     var examples: [String]?
     var translation: String?
     var imagePath: String?
+    var imageCaption: String?       // "In the picture, … — that's what X means"
     enum CodingKeys: String, CodingKey {
         case word, meaning, etymology, similar, examples, translation
         case partOfSpeech = "part_of_speech", inContext = "in_context", imagePath = "image_path"
+        case imageCaption = "image_caption"
     }
 }
 
@@ -40,11 +42,12 @@ extension API {
         return try JSONDecoder().decode(R.self, from: data).card
     }
 
-    func wordImage(_ word: String, sentence: String?) async throws -> String {
+    func wordImage(_ word: String, sentence: String?) async throws -> (path: String, caption: String?) {
         struct Body: Encodable { let word: String; let sentence: String? }
-        struct R: Decodable { let path: String }
+        struct R: Decodable { let path: String; let caption: String? }
         let data = try await post("words/image", Body(word: word, sentence: sentence.map { String($0.prefix(1000)) }))
-        return try JSONDecoder().decode(R.self, from: data).path
+        let r = try JSONDecoder().decode(R.self, from: data)
+        return (r.path, r.caption)
     }
 
     private func post<B: Encodable>(_ path: String, _ body: B) async throws -> Data {
