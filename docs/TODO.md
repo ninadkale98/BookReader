@@ -7,6 +7,8 @@
 - [ ] Meaning on a character's name → their People card instead of the dictionary card (not built yet)
 - [x] Easy English pill at the reading line (simpler version under the paragraph; on/off in Aa)
 - [x] Bookmarks (top bar icon; Contents tab "Bookmarks"). No highlights.
+- [x] Talk mode: voice conversation with Vincent (HeyGen Turbo via OpenRouter), say "done", interrupt by talking, AirPods double press (cp-027)
+- [x] ✦ hold-to-talk + slide up to lock; word pronunciation with Vincent; gapless narration (cp-027)
 - [ ] NEXT: automatic narration on upload (cloud GPU, ≈$0.10–0.20/book) + expressive narration + music (docs/NARRATION.md)
 - [ ] END: Words practice — swipe cards; user will provide a design doc
 - [ ] VERY END: Sign in with Apple + account recovery (before anyone else uses the app); rotate keys pasted in chat
@@ -46,7 +48,7 @@
 - [ ] Let the agent decide when to draw an image (part of the agent design); for now the app calls /images explicitly.
 - [ ] ~~Marathi speech-to-text quality~~ — skipped for now (2026-11-29). Notes: DeepSeek ASR chosen 2026-11-28; not in its official list; synthetic test mostly right (~5 misspelt words). Test real Marathi + Hinglish clips; fallback candidates: Sarvam AI (Indian languages), ElevenLabs Scribe, Whisper.
 - [ ] Hinglish transcripts come back fully in Devanagari (English words transliterated) — decide if OK.
-- [ ] ~~Spoken answers (TTS)~~ — no device voice at all (user, 2026-11-29); skipped for now (2026-11-28/29). Options noted: Apple (free, Hindi, no Marathi), Gemini Flash-Lite TTS, Sarvam, ElevenLabs.
+- [x] Spoken answers — Talk mode with Vincent (HeyGen Turbo); no device voice at all (user, 2026-11-29). Earlier notes (2026-11-28/29). Options noted: Apple (free, Hindi, no Marathi), Gemini Flash-Lite TTS, Sarvam, ElevenLabs.
 
 ## App
 - [x] Read scenes in pages (BookLoader pages 1000 rows).
