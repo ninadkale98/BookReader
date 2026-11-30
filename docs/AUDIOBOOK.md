@@ -132,3 +132,34 @@ The adapter in stage 4 makes this a configuration choice, not a rewrite.
 2. Provider adapter + synthesis + QA + store, as a Fly `narrate` job (chapter 1 first).
 3. Music library (piano family first) + cues + the app's music player with ducking, volume and on/off.
 4. Whole-book run end to end; measure time and cost; listen.
+
+## Status — built 2026-11-30 (measured)
+**Voice:** Fish Drama 3, full FP8 checkpoint (never int4), served by SGLang-Omni on a rented Runpod GPU. Boot script
+`backend/gpu/drama3_boot.sh` (publishes its log on :8001; pod self-destructs with its pod-scoped key after
+`POD_MAX_MINUTES` or 10 idle minutes). Pre-built server image: `backend/gpu/Dockerfile` → GitHub Actions
+`drama3-image` → GHCR. **First build failed (2026-11-30): the free runner ran out of disk** — the base image
+(`hongccc/sglang-omni:dev`) is ~19 GB compressed / ~40 GB unpacked. Next try: a slimmer image FROM an NVIDIA CUDA
+runtime base, or a bigger runner. Not needed for secure-cloud pods (boot 3.7–8 min); it matters for flaky community hosts.
+
+**Men Without Women (7 stories, 1,445 paragraphs, 347k characters)**, `backend/scripts/audiobook.py` from the Mac:
+- director: whole book in 27 s (DeepSeek, cents); casts 2–7 characters per story, first-person stories detected.
+- voices: 21 characters designed (OmniVoice, local, 2 min). Narrator = deep British (voice-samples/narrator-ref.wav).
+- GPU: secure H100, healthy after 3.7 min (image cached on host; 8 min when not); chapter 1 + gate (14/14) then the
+  rest: 2,415 lines, 6.8 h audio in 8.3 min of synthesis (40–51× real time). Session 12.3 min ≈ **$0.76**.
+- ⇒ a 500k-character book ≈ $1.10 on secure H100, ≈ $0.70 on community H100.
+- old OmniVoice narration kept as `narrations.voice = 'omnivoice-m1'` (restore = copy back to 'narrator-m1').
+
+**Automatic narration for uploads (server):** `backend/app/narration.py` + `narration_jobs` table
+(`supabase/migrations/20261130000011_narration_jobs.sql`). A processed book is queued (AUTO_NARRATE=1); the Fly worker
+claims it after the ingest queue is empty: director → cast from the voice library (`backend/app/voice_library.json`,
+38 designed voices + narrator, clips in Storage `book-assets/library/voices/`) → one secure GPU session (chapter 1
+first, quality gate) → pod deleted → per paragraph word timings (faster-whisper base.en on the worker's CPU,
+performance-4x) → Storage + `narrations`. Caps: NARRATE_BOOK_CAP_USD (3), NARRATE_DAILY_CAP_USD (6). A narration
+failure never marks the book failed; Discord alert.
+
+**Known limits / next:**
+- The voice library and character voices are OmniVoice designs (CC-BY-NC): regenerate with a commercial designer
+  (Qwen3-TTS VoiceDesign, Apache, same SGLang-Omni) before a public launch.
+- Fish Drama 3 licence: "Hosted Service" clause — ask Fish (business@fish.audio) before launch.
+- Word timings on the GPU pod instead of the worker CPU would cut a book's finish time.
+- Mood-following music (library of beds + cues); today the app has one piano loop, off by default.

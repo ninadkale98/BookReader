@@ -5,6 +5,24 @@ mkdir -p /root/logs
 exec > >(tee -a /root/logs/boot.log) 2>&1
 (cd /root/logs && python3 -m http.server 8001 >/dev/null 2>&1 || /opt/sglang/bin/python -m http.server 8001 >/dev/null 2>&1) &
 set -x
+# Self-destruct (no orphaned GPUs, even if the server that started this pod dies): the pod deletes itself with its own
+# pod-scoped key after POD_MAX_MINUTES, or after 10 idle minutes (GPU at 0%) once the server is up.
+selfdestruct() {
+  { set +x; } 2>/dev/null                     # never echo the key into the (published) boot log
+  code=$(curl -s -o /dev/null -w '%{http_code}' -X DELETE -H "Authorization: Bearer $RUNPOD_API_KEY" \
+         "https://api.runpod.io/v2/pods/$RUNPOD_POD_ID")
+  echo "self-destruct: HTTP $code"
+  [ "${code:-0}" -lt 300 ] 2>/dev/null || runpodctl remove pod "$RUNPOD_POD_ID"
+}
+( set +x; sleep $(( ${POD_MAX_MINUTES:-60} * 60 )); echo "max lifetime reached: deleting pod"; selfdestruct ) &
+( set +x; idle=0
+  until curl -s -o /dev/null -w '%{http_code}' localhost:8000/health | grep -q 200; do sleep 20; done
+  while true; do
+    u=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits | head -1 | tr -d ' ')
+    if [ "${u:-0}" -lt 3 ]; then idle=$((idle+30)); else idle=0; fi
+    if [ $idle -ge ${POD_IDLE_SECONDS:-600} ]; then echo "idle ${idle}s: deleting pod"; selfdestruct; fi
+    sleep 30
+  done ) &
 date; nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
 which python3 pip pip3 uv sgl-omni; python3 --version; ls /opt /opt/sglang 2>/dev/null | head -30
 cd /root

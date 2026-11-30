@@ -59,6 +59,13 @@ class Supabase:
                 out += r.json()
         return out
 
+    async def upsert(self, table: str, rows: list[dict] | dict) -> None:
+        """Insert, or update rows whose primary key already exists."""
+        rows = rows if isinstance(rows, list) else [rows]
+        await self._req("POST", f"/rest/v1/{table}", content=json.dumps(rows),
+                        headers={"Content-Type": "application/json",
+                                 "Prefer": "resolution=merge-duplicates,return=minimal"})
+
     async def update(self, table: str, match: dict[str, str], values: dict) -> list[dict]:
         r = await self._req("PATCH", f"/rest/v1/{table}", params=match, content=json.dumps(values),
                             headers={"Content-Type": "application/json", "Prefer": "return=representation"})

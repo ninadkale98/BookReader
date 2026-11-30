@@ -36,7 +36,8 @@ async def pending_jobs() -> int:
     queued = await supa().select("ingest_jobs", {"status": "eq.queued", "select": "id", "limit": "100"})
     stuck = await supa().select("ingest_jobs", {"status": "eq.running", "locked_at": f"lt.{stale}",
                                                 "select": "id", "limit": "100"})
-    return len(queued) + len(stuck)
+    narr = await supa().select("narration_jobs", {"status": "eq.queued", "select": "id", "limit": "100"})
+    return len(queued) + len(stuck) + len(narr)
 
 
 async def scale_once() -> dict:

@@ -98,6 +98,9 @@ async def process_job(db: Supabase, job: dict) -> None:
             "ingest_seconds": round(time.time() - t0, 1),
         })
     log.info("book %s ready: %d scenes, $%s, %.1fs", book_id, len(scenes), usage.get("cost_usd"), time.time() - t0)
+    from . import narration
+    if narration.enabled():                                      # full-cast audiobook, automatically
+        await narration.enqueue(db, book_id)
 
 
 async def run_once(db: Supabase) -> bool:
@@ -131,6 +134,9 @@ async def loop(stop: threading.Event | None = None, idle_exit: float = 0) -> Non
         while not (stop and stop.is_set()):
             try:
                 busy = await run_once(db)
+                if not busy:                                     # no books to process: narrate one, if queued
+                    from . import narration
+                    busy = await narration.run_once(db, WORKER_ID)
             except Exception as e:          # noqa: BLE001 — e.g. Supabase briefly unreachable
                 log.exception("worker loop error")
                 notify.alert("Worker can't reach the queue", repr(e), key="worker-loop", level="warn")

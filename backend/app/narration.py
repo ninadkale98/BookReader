@@ -1,0 +1,535 @@
+"""Automatic full-cast narration (docs/AUDIOBOOK.md) — the server version of scripts/audiobook.py.
+
+A book that finishes processing gets a `narration_jobs` row (AUTO_NARRATE=1). A worker claims it and:
+  1. director — DeepSeek casts every chapter and labels every piece (speaker, direction, tag, pause);
+     code splits narration / quoted speech, the AI never rewrites the text. Runs BEFORE any GPU starts.
+  2. cast     — each character gets a voice from the designed voice library (app/voice_library.json);
+     a character keeps their voice across the whole book; the narrator is the user's deep British voice.
+  3. voice    — ONE Runpod GPU pod (Fish Drama 3, SGLang-Omni) narrates every piece, chapter 1 first, and is
+     deleted at the end. The pod also deletes itself (idle 10 min / max lifetime) if this worker dies.
+  4. timings  — per paragraph: pieces joined with the director's pauses → faster-whisper word timings (CPU) →
+     AAC → Storage → `narrations` rows under the voice the app plays. Paragraphs whose words weren't heard
+     are skipped (logged), never uploaded.
+Costs are capped per book and per day.
+"""
+from __future__ import annotations
+
+import asyncio
+import base64
+import datetime as dt
+import difflib
+import io
+import json
+import logging
+import os
+import re
+import subprocess
+import tempfile
+import time
+import wave
+from pathlib import Path
+
+import httpx
+
+from . import notify
+from .supa import Supabase
+
+log = logging.getLogger("narration")
+
+AUTO = os.environ.get("AUTO_NARRATE", "0") == "1"
+VOICE = "narrator-m1"                      # narrations.voice the app plays
+FOLDER = "cast-fish3"                      # Storage folder for these clips
+IMAGE = os.environ.get("NARRATE_IMAGE", "hongccc/sglang-omni:dev")
+GPUS = [("NVIDIA H100 80GB HBM3", 4.39), ("NVIDIA H200", 5.29)]          # secure cloud (reliable boots)
+BOOK_CAP = float(os.environ.get("NARRATE_BOOK_CAP_USD", "3"))
+DAILY_CAP = float(os.environ.get("NARRATE_DAILY_CAP_USD", "6"))
+RP = "https://api.runpod.io/v2"
+DS = os.environ.get("DEEPSEEK_BASE_URL", "https://api.deepseek.com").rstrip("/")
+SPEAK = {"title", "byline", "heading", "para", "quote", "list_item"}
+TAGS = {"[sighs]", "[laughs]", "[chuckles]", "[clears throat]", "[gasps]", "[scoffs]", "[pauses]"}
+AGES = ["child", "teenager", "young adult", "middle-aged", "elderly"]
+PITCHES = ["very low pitch", "low pitch", "moderate pitch", "high pitch", "very high pitch"]
+LIB = json.loads((Path(__file__).parent / "voice_library.json").read_text())
+BOOT = Path(__file__).resolve().parents[1] / "gpu" / "drama3_boot.sh"
+
+
+def enabled() -> bool:
+    return AUTO and bool(os.environ.get("RUNPOD_API_KEY")) and bool(os.environ.get("DEEPSEEK_API_KEY"))
+
+
+async def enqueue(db: Supabase, book_id: str) -> None:
+    """Queue a book for narration (no-op if one is already open)."""
+    try:
+        await db.insert("narration_jobs", {"book_id": book_id}, returning=False)
+    except Exception as e:                                         # noqa: BLE001 — unique index: already queued
+        log.info("narration for %s not queued: %s", book_id, str(e)[:120])
+
+
+# ---------------------------------------------------------------- text → pieces (code only)
+WORD = re.compile(r"[\w’'\-]+", re.UNICODE)
+
+
+def norm(w: str) -> str:
+    return re.sub(r"[^\w]", "", w.lower().replace("’", "'"))
+
+
+def spoken_text(t: str) -> str:
+    t = t.replace("$", " ")
+    m = re.match(r"^((?:[A-Z][A-Z’'\-]*\s+){2,})", t)              # SMALL-CAPS openings read as words
+    if m:
+        run = m.group(1)
+        t = run[0] + run[1:].lower() + t[len(run):]
+    return t
+
+
+def split_pieces(text: str) -> list[dict]:
+    out, i = [], 0
+    while i < len(text):
+        j = text.find("“", i)
+        if j < 0:
+            out.append({"quote": False, "text": text[i:]})
+            break
+        if j > i:
+            out.append({"quote": False, "text": text[i:j]})
+        k = text.find("”", j + 1)
+        end = len(text) if k < 0 else k + 1
+        out.append({"quote": True, "text": text[j:end]})
+        i = end
+    pieces = [{"quote": p["quote"], "text": s} for p in out
+              if (s := p["text"].strip(" ,;—-")) and re.search(r"\w", s)]
+    return pieces or [{"quote": False, "text": text}]
+
+
+def line_for(p: dict) -> str:
+    t = p["text"].strip("“”").strip() if p["quote"] else p["text"]
+    t = spoken_text(t)
+    if p.get("tag"):
+        t = f'{p["tag"]} {t}'
+    return f'[{p["direction"]}] {t}' if p.get("direction") else t
+
+
+# ---------------------------------------------------------------- director
+CAST_SYSTEM = """You cast a full-cast audiobook. You get one complete chapter (or story) of a book. Respond in json:
+{"first_person_narrator": "name of the 'I' who tells it, or null if third person",
+ "cast": [{"name": "the name the text uses most", "aliases": ["other names/titles used in dialogue tags"],
+           "gender": "male|female", "age": "child|teenager|young adult|middle-aged|elderly",
+           "pitch": "very low pitch|low pitch|moderate pitch|high pitch|very high pitch",
+           "voice": "max 12 words: timbre and manner of speaking", "lines": rough number of quoted lines}]}
+Include everyone who speaks a quoted line (unnamed ones by role: "the bartender"). Do NOT include the first-person
+narrator. At most 14 entries. Base gender and age on the text."""
+
+SCRIPT_SYSTEM = """You are the director of a full-cast audiobook. You get the cast, a few paragraphs of context, and
+numbered pieces of the text (narration or QUOTE). The words are fixed — never change them. Respond in json:
+{"pieces": [{"id": <number>, "speaker": "narrator" or an exact cast name,
+             "direction": "3-8 plain words: how THIS piece is said, specific to the moment",
+             "tag": "" or one of [sighs] [laughs] [chuckles] [clears throat] [gasps] [scoffs] [pauses] — rarely,
+             "pause_after": seconds: 0.12-0.3 inside a paragraph; 0.35-1.2 at a paragraph's end}]}
+Every piece gets an entry, in order. A QUOTE goes to whoever says it (follow "she said", names, turn-taking).
+In a first-person story the 'I' narrator's quotes go to "narrator". Narration is always "narrator", directed to the
+scene's mood but never acting a character. Vary the directions; literary, not a cartoon. If unsure: "narrator"."""
+
+
+async def ask(http: httpx.AsyncClient, system: str, user: str, max_tokens: int) -> tuple[dict, float]:
+    req = {"model": "deepseek-flash", "thinking": {"type": "disabled"}, "temperature": 0.3, "max_tokens": max_tokens,
+           "response_format": {"type": "json_object"},
+           "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+    for attempt in range(4):
+        try:
+            r = await http.post(f"{DS}/chat/completions", json=req,
+                                headers={"Authorization": f"Bearer {os.environ['DEEPSEEK_API_KEY']}"})
+            r.raise_for_status()
+            d = r.json()
+            u = d.get("usage", {})
+            cost = (u.get("prompt_tokens", 0) * 0.1 + u.get("completion_tokens", 0) * 0.4) / 1e6   # rough, flash
+            return json.loads(d["choices"][0]["message"]["content"]), cost
+        except Exception as e:                                     # noqa: BLE001
+            log.warning("director retry %d: %s", attempt + 1, str(e)[:120])
+            await asyncio.sleep(3 + 5 * attempt)
+    raise RuntimeError("director failed")
+
+
+async def direct(book: dict, scenes: list[dict]) -> tuple[dict, float]:
+    paras = [s for s in scenes if s["kind"] in SPEAK and (s.get("text") or "").strip()]
+    by_ch: dict[int, list[dict]] = {}
+    for s in paras:
+        by_ch.setdefault(s["chapter"], []).append(s)
+    sem = asyncio.Semaphore(8)
+    cost = 0.0
+
+    async with httpx.AsyncClient(timeout=300) as http:
+        async def call(system, user, mt):
+            nonlocal cost
+            async with sem:
+                d, c = await ask(http, system, user, mt)
+                cost += c
+                return d
+
+        async def chapter(ch: int) -> tuple[int, dict]:
+            rows = by_ch[ch]
+            full = "\n\n".join(r["text"] for r in rows)
+            cd = await call(CAST_SYSTEM, f"Book: {book.get('title')} by {book.get('author') or 'unknown'}.\n\n{full[:120000]}", 3000)
+            cast, seen = [], set()
+            for c in cd.get("cast") or []:
+                if isinstance(c, dict) and c.get("name") and c["name"] not in seen:
+                    seen.add(c["name"])
+                    cast.append({"name": c["name"].strip(),
+                                 "aliases": [a for a in (c.get("aliases") or []) if isinstance(a, str)],
+                                 "gender": c.get("gender") if c.get("gender") in ("male", "female") else "male",
+                                 "age": c.get("age") if c.get("age") in AGES else "middle-aged",
+                                 "pitch": c.get("pitch") if c.get("pitch") in PITCHES else "moderate pitch",
+                                 "voice": str(c.get("voice") or "")[:120], "lines": int(c.get("lines") or 0)})
+            names = {c["name"] for c in cast}
+            fp = cd.get("first_person_narrator")
+            head = (f"Book: {book.get('title')}. Chapter {ch}. "
+                    + (f"Told in first person by {fp} (their quotes → narrator).\n" if fp else "Told in third person.\n")
+                    + "Cast:\n" + ("\n".join(f'- {c["name"]} (also: {", ".join(c["aliases"]) or "—"}): '
+                                             f'{c["gender"]}, {c["age"]}, {c["voice"]}' for c in cast) or "- (none)") + "\n")
+            pieces = []
+            for r in rows:
+                for k, p in enumerate(split_pieces(r["text"])):
+                    pieces.append({"id": len(pieces), "n": r["n"], "quote": p["quote"], "text": p["text"], "kind": r["kind"]})
+            for p, nxt in zip(pieces, pieces[1:] + [None]):
+                p["last_in_para"] = nxt is None or nxt["n"] != p["n"]
+            ns = [r["n"] for r in rows]
+            windows = [ns[i:i + 28] for i in range(0, len(ns), 28)]
+
+            async def label(win):
+                ctx = "\n".join(r["text"] for r in rows if r["n"] in set([n for n in ns if n < win[0]][-4:]))
+                mine = [p for p in pieces if p["n"] in set(win)]
+                listing = "\n".join(f'{p["id"]} [¶{p["n"]}] {"QUOTE" if p["quote"] else "NARRATION"}: {p["text"]}' for p in mine)
+                d = await call(SCRIPT_SYSTEM, head + (f"\nContext:\n{ctx}\n" if ctx else "") + "\nPieces:\n" + listing, 8000)
+                return d.get("pieces") or []
+
+            labelled = [x for part in await asyncio.gather(*(label(w) for w in windows)) for x in part]
+            by_id = {x.get("id"): x for x in labelled if isinstance(x, dict)}
+            for p in pieces:
+                x = by_id.get(p["id"], {})
+                sp = x.get("speaker", "narrator")
+                p["speaker"] = sp if (p["quote"] and sp in names) else "narrator"
+                p["direction"] = re.sub(r"[\[\]]", "", str(x.get("direction") or ""))[:80].strip()
+                p["tag"] = x.get("tag") if x.get("tag") in TAGS else ""
+                try:
+                    pa = float(x.get("pause_after"))
+                except (TypeError, ValueError):
+                    pa = 0.5 if p["last_in_para"] else 0.18
+                p["pause_after"] = min(1.3, max(0.1, pa)) if p["last_in_para"] else min(0.4, max(0.1, pa))
+                if p["kind"] in ("heading", "title", "byline"):
+                    p["direction"], p["pause_after"] = p["direction"] or "clear, unhurried, a title", 1.2
+            return ch, {"first_person_narrator": fp, "cast": cast, "pieces": pieces}
+
+        chapters = dict(await asyncio.gather(*(chapter(ch) for ch in sorted(by_ch))))
+    return chapters, cost
+
+
+def cast_voices(chapters: dict) -> dict[str, dict]:
+    """name (normalised) → library voice; a character keeps one voice for the whole book, and within a chapter no
+    two characters share a voice. Closest match on gender, then age, then pitch."""
+    lib = LIB["voices"]
+    chosen: dict[str, dict] = {}
+    used_global: dict[str, int] = {}
+    for ch in sorted(chapters):
+        taken = {chosen[norm(c["name"])]["id"] for c in chapters[ch]["cast"] if norm(c["name"]) in chosen}
+        for c in sorted(chapters[ch]["cast"], key=lambda c: -c["lines"]):
+            key = norm(c["name"])
+            if key in chosen:
+                continue
+            def score(v):
+                return ((v["gender"] != c["gender"]) * 100 + abs(AGES.index(v["age"]) - AGES.index(c["age"])) * 10
+                        + abs(PITCHES.index(v["pitch"]) - PITCHES.index(c["pitch"])) * 3 + used_global.get(v["id"], 0))
+            options = [v for v in lib if v["id"] not in taken] or lib
+            v = min(options, key=score)
+            chosen[key] = v
+            taken.add(v["id"])
+            used_global[v["id"]] = used_global.get(v["id"], 0) + 1
+    return chosen
+
+
+# ---------------------------------------------------------------- Runpod
+def rp_headers() -> dict:
+    return {"Authorization": f"Bearer {os.environ['RUNPOD_API_KEY']}"}
+
+
+async def start_pod(http: httpx.AsyncClient, max_minutes: int) -> tuple[str, float]:
+    for gpu, price in GPUS:
+        body = {"name": "hellobook-narrate", "image": IMAGE, "cloud": "SECURE", "gpu": {"id": gpu, "count": 1},
+                "disk": 120, "ports": ["8000/http", "8001/http"], "env": {"POD_MAX_MINUTES": str(max_minutes)},
+                "entrypoint": ["bash", "-c", BOOT.read_text()]}
+        r = await http.post(f"{RP}/pods", json=body, headers=rp_headers())
+        if r.status_code < 300:
+            return r.json()["id"], price
+        log.warning("pod %s: %s %s", gpu, r.status_code, r.text[:160])
+    raise RuntimeError("no secure GPU available")
+
+
+async def delete_pod(http: httpx.AsyncClient, pod: str) -> None:
+    for _ in range(6):
+        try:
+            r = await http.delete(f"{RP}/pods/{pod}", headers=rp_headers())
+            if r.status_code in (200, 204, 404):
+                log.info("pod %s deleted (%s)", pod, r.status_code)
+                return
+        except httpx.HTTPError:
+            pass
+        await asyncio.sleep(5)
+    notify.alert("GPU pod not deleted", f"pod {pod} — delete it in Runpod (it self-destructs within its lifetime)",
+                 key="pod-delete")
+
+
+async def ref_data(db: Supabase, path: str) -> str:
+    raw = await db.download("book-assets", path)
+    return "data:audio/wav;base64," + base64.b64encode(raw).decode()
+
+
+# ---------------------------------------------------------------- audio helpers (PCM16 wav in, numpy-free)
+def read_wav(b: bytes) -> tuple[bytes, int, int]:
+    with wave.open(io.BytesIO(b)) as w:
+        return w.readframes(w.getnframes()), w.getframerate(), w.getsampwidth()
+
+
+def trim_silence(pcm: bytes, sr: int, thr: int = 260) -> bytes:
+    import array
+    a = array.array("h", pcm)
+    first = next((i for i, x in enumerate(a) if abs(x) > thr), None)
+    if first is None:
+        return pcm
+    last = next(i for i in range(len(a) - 1, -1, -1) if abs(a[i]) > thr)
+    a = a[max(0, first - int(0.02 * sr)): min(len(a), last + int(0.06 * sr))]
+    return a.tobytes()
+
+
+_asr = None
+
+
+def asr():
+    global _asr
+    if _asr is None:
+        from faster_whisper import WhisperModel
+        _asr = WhisperModel(os.environ.get("ALIGN_MODEL", "base.en"), device="cpu", compute_type="int8",
+                            cpu_threads=os.cpu_count() or 4)
+    return _asr
+
+
+def align(text: str, words: list, duration: float) -> list[list[int]]:
+    book = [(m.start(), m.end() - m.start(), norm(m.group())) for m in WORD.finditer(text)]
+    heard = [(w.start, w.end, norm(w.word)) for w in words if norm(w.word)]
+    times: list = [None] * len(book)
+    for blk in difflib.SequenceMatcher(a=[b[2] for b in book], b=[h[2] for h in heard], autojunk=False).get_matching_blocks():
+        for k in range(blk.size):
+            h = heard[blk.b + k]
+            times[blk.a + k] = (h[0], h[1])
+    i = 0
+    while i < len(book):
+        if times[i] is not None:
+            i += 1
+            continue
+        j = i
+        while j < len(book) and times[j] is None:
+            j += 1
+        t0 = times[i - 1][1] if i > 0 else 0.0
+        t1 = times[j][0] if j < len(book) else duration
+        total = sum(book[k][1] for k in range(i, j)) or 1
+        t = t0
+        for k in range(i, j):
+            d = (t1 - t0) * book[k][1] / total
+            times[k] = (t, t + d)
+            t += d
+        i = j
+    return [[int(s * 1000), int(e * 1000), off, ln] for (off, ln, _), (s, e) in zip(book, times)]
+
+
+def build_paragraph(text: str, clips: list[tuple[bytes, float]], tmp: Path, n: int) -> tuple[bytes, float, list, float]:
+    """Join a paragraph's pieces with their pauses → (m4a bytes, seconds, word timings, share of words heard)."""
+    sr = None
+    pcm = bytearray()
+    for i, (wav_bytes, gap) in enumerate(clips):
+        frames, rate, width = read_wav(wav_bytes)
+        sr = sr or rate
+        pcm += trim_silence(frames, rate)
+        pcm += b"\x00\x00" * int((gap if i < len(clips) - 1 else 0.6) * rate)
+    wav = tmp / f"{n}.wav"
+    with wave.open(str(wav), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(bytes(pcm))
+    dur = len(pcm) / 2 / sr
+    segs, _ = asr().transcribe(str(wav), word_timestamps=True, language="en", beam_size=1, vad_filter=False)
+    heard = [w for s in segs for w in (s.words or [])]
+    words = align(text, heard, dur)
+    bw = [norm(m.group()) for m in WORD.finditer(text)]
+    hw = [norm(w.word) for w in heard if norm(w.word)]
+    ratio = sum(b.size for b in difflib.SequenceMatcher(a=bw, b=hw, autojunk=False).get_matching_blocks()) / max(1, len(bw))
+    m4a = tmp / f"{n}.m4a"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-c:a", "aac", "-b:a", "96k", str(m4a)], check=True)
+    data = m4a.read_bytes()
+    wav.unlink(missing_ok=True)
+    m4a.unlink(missing_ok=True)
+    return data, dur, words, (ratio if len(bw) >= 8 else 1.0)
+
+
+# ---------------------------------------------------------------- the job
+async def spent_today(db: Supabase) -> float:
+    since = dt.datetime.now(dt.timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0).isoformat()
+    rows = await db.select("narration_jobs", {"created_at": f"gte.{since}", "select": "cost_usd"})
+    return sum(float(r["cost_usd"] or 0) for r in rows)
+
+
+async def process(db: Supabase, job: dict) -> None:
+    book = (await db.select("books", {"id": f"eq.{job['book_id']}", "select": "id,user_id,title,author"}))[0]
+    scenes, start = [], 0
+    while True:
+        rows = await db.select("scenes", {"book_id": f"eq.{book['id']}", "select": "n,kind,text,chapter", "order": "n",
+                                          "offset": str(start), "limit": "1000"})
+        scenes += rows
+        if len(rows) < 1000:
+            break
+        start += 1000
+    text_by_n = {s["n"]: s["text"] for s in scenes}
+
+    async def progress(**kw):
+        await db.update("narration_jobs", {"id": f"eq.{job['id']}"}, {"progress": kw, "locked_at": dt.datetime.now(dt.timezone.utc).isoformat()})
+
+    # 1–2: director + cast, before any GPU
+    await progress(stage="director")
+    t0 = time.time()
+    chapters, ai_cost = await direct(book, scenes)
+    voices = cast_voices(chapters)
+    pieces = [(ch, p) for ch in sorted(chapters) for p in chapters[ch]["pieces"]]
+    chars = sum(len(line_for(p)) for _, p in pieces)
+    log.info("book %s: directed %d chapters, %d pieces, %d chars in %.0fs", book["id"], len(chapters), len(pieces),
+             chars, time.time() - t0)
+    if not pieces:
+        raise RuntimeError("nothing to narrate")
+
+    refs = {"narrator": (await ref_data(db, LIB["narrator"]["path"]), LIB["narrator"]["text"])}
+    for key, v in voices.items():
+        refs[key] = (await ref_data(db, v["path"]), v["text"])
+
+    # budget: minutes of GPU this job may use
+    left_today = DAILY_CAP - await spent_today(db)
+    cap = min(BOOK_CAP, left_today)
+    if cap < 0.5:
+        raise RuntimeError(f"daily narration budget used up (${DAILY_CAP})")
+    price = GPUS[0][1]
+    max_min = int(cap / price * 60)
+
+    tmp = Path(tempfile.mkdtemp(prefix="narrate-"))
+    clips: dict[tuple[int, int], tuple[bytes, float]] = {}
+    pod = None
+    async with httpx.AsyncClient(timeout=httpx.Timeout(600, connect=30)) as http:
+        try:
+            # 3: one GPU session
+            await progress(stage="gpu-boot", pieces=len(pieces), chars=chars)
+            pod, price = await start_pod(http, max_min + 5)
+            t_pod = time.time()
+            await db.update("narration_jobs", {"id": f"eq.{job['id']}"}, {"pod_id": pod})
+            base = f"https://{pod}-8000.proxy.runpod.net"
+            while True:
+                try:
+                    if (await http.get(f"{base}/health", timeout=10)).status_code == 200:
+                        break
+                except httpx.HTTPError:
+                    pass
+                try:
+                    bl = (await http.get(f"https://{pod}-8001.proxy.runpod.net/boot.log", timeout=10)).text
+                    if re.search(r"^(INSTALL_FAILED|SERVE_EXITED|IMPORT_CHECK_FAILED)", bl, re.M):
+                        raise RuntimeError("GPU boot failed: " + bl[-600:])
+                except httpx.HTTPError:
+                    pass
+                if time.time() - t_pod > 25 * 60:
+                    raise RuntimeError("GPU not ready after 25 min")
+                await asyncio.sleep(20)
+            log.info("pod %s healthy after %.1f min", pod, (time.time() - t_pod) / 60)
+            deadline = t_pod + max_min * 60
+            sem = asyncio.Semaphore(96)
+            done = 0
+
+            async def speak(ch, p):
+                nonlocal done
+                if time.time() > deadline:
+                    return
+                who = "narrator" if p["speaker"] == "narrator" else norm(p["speaker"])
+                url, txt = refs.get(who, refs["narrator"])
+                body = {"input": line_for(p), "response_format": "wav", "references": [{"audio_path": url, "text": txt}]}
+                async with sem:
+                    for attempt in range(4):
+                        try:
+                            r = await http.post(f"{base}/v1/audio/speech", json=body)
+                            if r.status_code == 200 and len(r.content) > 2000:
+                                clips[(ch, p["id"])] = (r.content, p["pause_after"])
+                                done += 1
+                                return
+                        except httpx.HTTPError:
+                            pass
+                        await asyncio.sleep(2 + 3 * attempt)
+
+            for k, ch in enumerate(sorted(chapters)):              # chapter by chapter (chapter 1 first)
+                mine = [(c, p) for c, p in pieces if c == ch]
+                await asyncio.gather(*(speak(c, p) for c, p in mine))
+                await progress(stage="voice", pieces=len(pieces), done=done, chapter=ch)
+                if k == 0 and len(mine) >= 10:                     # quality gate on the first chapter
+                    got = [(p, clips[(c, p["id"])][0]) for c, p in mine if (c, p["id"]) in clips]
+                    rates = sorted((len(read_wav(w)[0]) / 2 / read_wav(w)[1]) / max(1, len(p["text"]))
+                                   for p, w in got if len(p["text"]) > 40)
+                    med = rates[len(rates) // 2] if rates else 0
+                    if len(got) < 0.95 * len(mine) or not (0.035 < med < 0.13):
+                        raise RuntimeError(f"quality gate: {len(got)}/{len(mine)} lines, {med * 1000:.0f} ms/char")
+            missing = [(c, p) for c, p in pieces if (c, p["id"]) not in clips]
+            if missing and time.time() < deadline:
+                await asyncio.gather(*(speak(c, p) for c, p in missing))
+        finally:
+            if pod:
+                await delete_pod(http, pod)
+                gpu_cost = (time.time() - t_pod) / 3600 * price
+                await db.update("narration_jobs", {"id": f"eq.{job['id']}"}, {"cost_usd": round(gpu_cost + ai_cost, 4)})
+
+    # 4: paragraphs → timings → storage → narrations
+    made = skipped = 0
+    by_para: dict[int, list] = {}
+    for ch, p in pieces:
+        by_para.setdefault(p["n"], []).append((ch, p))
+    for i, (n, ps) in enumerate(sorted(by_para.items())):
+        if not all((ch, p["id"]) in clips for ch, p in ps):
+            skipped += 1
+            continue
+        data, dur, words, ratio = await asyncio.to_thread(build_paragraph, text_by_n[n],
+                                                          [clips[(ch, p["id"])] for ch, p in ps], tmp, n)
+        if ratio < 0.75:
+            log.warning("¶%d: %.0f%% of the words heard — skipped", n, ratio * 100)
+            skipped += 1
+            continue
+        path = f"{book['user_id']}/{book['id']}/audio/{FOLDER}/{n}.m4a"
+        await db.upload("book-assets", path, data, "audio/mp4")
+        await db.upsert("narrations", {"book_id": book["id"], "voice": VOICE, "n": n, "path": path,
+                                       "duration": round(dur, 3), "words": words})
+        made += 1
+        if i % 50 == 0:
+            await progress(stage="timings", paragraphs=len(by_para), done=made, skipped=skipped)
+    await progress(stage="done", paragraphs=len(by_para), done=made, skipped=skipped)
+    log.info("book %s narrated: %d paragraphs, %d skipped", book["id"], made, skipped)
+    if made == 0:
+        raise RuntimeError("no paragraphs narrated")
+
+
+def _now() -> str:
+    return dt.datetime.now(dt.timezone.utc).isoformat()
+
+
+async def run_once(db: Supabase, worker: str) -> bool:
+    if not enabled():
+        return False
+    jobs = await db.rpc("claim_narration_job", {"worker": worker})
+    if not jobs:
+        return False
+    job = jobs[0]
+    log.info("narration job %s (book %s), attempt %s", job["id"], job["book_id"], job["attempts"])
+    try:
+        await process(db, job)
+        await db.update("narration_jobs", {"id": f"eq.{job['id']}"}, {"status": "done", "finished_at": _now()})
+    except Exception as e:                                         # noqa: BLE001 — never touches the book's status
+        log.exception("narration job %s failed", job["id"])
+        notify.alert("Narration failed", f"book {job['book_id']} (job {job['id']})\n{e!r}"[:1500],
+                     key=f"narrate:{type(e).__name__}")
+        await db.update("narration_jobs", {"id": f"eq.{job['id']}"},
+                        {"status": "failed", "error": repr(e)[:2000], "finished_at": _now()})
+    return True

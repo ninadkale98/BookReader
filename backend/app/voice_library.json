@@ -1,0 +1,351 @@
+{
+ "narrator": {
+  "id": "narrator-m1",
+  "path": "library/voices/narrator-m1.wav",
+  "text": "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife."
+ },
+ "voices": [
+  {
+   "gender": "male",
+   "age": "child",
+   "pitch": "low pitch",
+   "variant": 1,
+   "id": "m-child-low-1",
+   "path": "library/voices/m-child-low-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "male",
+   "age": "child",
+   "pitch": "moderate pitch",
+   "variant": 1,
+   "id": "m-child-moderate-1",
+   "path": "library/voices/m-child-moderate-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "male",
+   "age": "child",
+   "pitch": "high pitch",
+   "variant": 1,
+   "id": "m-child-high-1",
+   "path": "library/voices/m-child-high-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "male",
+   "age": "teenager",
+   "pitch": "low pitch",
+   "variant": 1,
+   "id": "m-teenager-low-1",
+   "path": "library/voices/m-teenager-low-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "male",
+   "age": "teenager",
+   "pitch": "moderate pitch",
+   "variant": 1,
+   "id": "m-teenager-moderate-1",
+   "path": "library/voices/m-teenager-moderate-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "male",
+   "age": "teenager",
+   "pitch": "high pitch",
+   "variant": 1,
+   "id": "m-teenager-high-1",
+   "path": "library/voices/m-teenager-high-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "male",
+   "age": "young adult",
+   "pitch": "low pitch",
+   "variant": 1,
+   "id": "m-youngadult-low-1",
+   "path": "library/voices/m-youngadult-low-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "male",
+   "age": "young adult",
+   "pitch": "moderate pitch",
+   "variant": 1,
+   "id": "m-youngadult-moderate-1",
+   "path": "library/voices/m-youngadult-moderate-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "male",
+   "age": "young adult",
+   "pitch": "high pitch",
+   "variant": 1,
+   "id": "m-youngadult-high-1",
+   "path": "library/voices/m-youngadult-high-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "male",
+   "age": "middle-aged",
+   "pitch": "low pitch",
+   "variant": 1,
+   "id": "m-middle-aged-low-1",
+   "path": "library/voices/m-middle-aged-low-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "male",
+   "age": "middle-aged",
+   "pitch": "moderate pitch",
+   "variant": 1,
+   "id": "m-middle-aged-moderate-1",
+   "path": "library/voices/m-middle-aged-moderate-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "male",
+   "age": "middle-aged",
+   "pitch": "high pitch",
+   "variant": 1,
+   "id": "m-middle-aged-high-1",
+   "path": "library/voices/m-middle-aged-high-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "male",
+   "age": "elderly",
+   "pitch": "low pitch",
+   "variant": 1,
+   "id": "m-elderly-low-1",
+   "path": "library/voices/m-elderly-low-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "male",
+   "age": "elderly",
+   "pitch": "moderate pitch",
+   "variant": 1,
+   "id": "m-elderly-moderate-1",
+   "path": "library/voices/m-elderly-moderate-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "male",
+   "age": "elderly",
+   "pitch": "high pitch",
+   "variant": 1,
+   "id": "m-elderly-high-1",
+   "path": "library/voices/m-elderly-high-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "male",
+   "age": "young adult",
+   "pitch": "low pitch",
+   "variant": 2,
+   "id": "m-youngadult-low-2",
+   "path": "library/voices/m-youngadult-low-2.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "male",
+   "age": "young adult",
+   "pitch": "moderate pitch",
+   "variant": 2,
+   "id": "m-youngadult-moderate-2",
+   "path": "library/voices/m-youngadult-moderate-2.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "male",
+   "age": "middle-aged",
+   "pitch": "low pitch",
+   "variant": 2,
+   "id": "m-middle-aged-low-2",
+   "path": "library/voices/m-middle-aged-low-2.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "male",
+   "age": "middle-aged",
+   "pitch": "moderate pitch",
+   "variant": 2,
+   "id": "m-middle-aged-moderate-2",
+   "path": "library/voices/m-middle-aged-moderate-2.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "female",
+   "age": "child",
+   "pitch": "low pitch",
+   "variant": 1,
+   "id": "f-child-low-1",
+   "path": "library/voices/f-child-low-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "female",
+   "age": "child",
+   "pitch": "moderate pitch",
+   "variant": 1,
+   "id": "f-child-moderate-1",
+   "path": "library/voices/f-child-moderate-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "female",
+   "age": "child",
+   "pitch": "high pitch",
+   "variant": 1,
+   "id": "f-child-high-1",
+   "path": "library/voices/f-child-high-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "female",
+   "age": "teenager",
+   "pitch": "low pitch",
+   "variant": 1,
+   "id": "f-teenager-low-1",
+   "path": "library/voices/f-teenager-low-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "female",
+   "age": "teenager",
+   "pitch": "moderate pitch",
+   "variant": 1,
+   "id": "f-teenager-moderate-1",
+   "path": "library/voices/f-teenager-moderate-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "female",
+   "age": "teenager",
+   "pitch": "high pitch",
+   "variant": 1,
+   "id": "f-teenager-high-1",
+   "path": "library/voices/f-teenager-high-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "female",
+   "age": "young adult",
+   "pitch": "low pitch",
+   "variant": 1,
+   "id": "f-youngadult-low-1",
+   "path": "library/voices/f-youngadult-low-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "female",
+   "age": "young adult",
+   "pitch": "moderate pitch",
+   "variant": 1,
+   "id": "f-youngadult-moderate-1",
+   "path": "library/voices/f-youngadult-moderate-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "female",
+   "age": "young adult",
+   "pitch": "high pitch",
+   "variant": 1,
+   "id": "f-youngadult-high-1",
+   "path": "library/voices/f-youngadult-high-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "female",
+   "age": "middle-aged",
+   "pitch": "low pitch",
+   "variant": 1,
+   "id": "f-middle-aged-low-1",
+   "path": "library/voices/f-middle-aged-low-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "female",
+   "age": "middle-aged",
+   "pitch": "moderate pitch",
+   "variant": 1,
+   "id": "f-middle-aged-moderate-1",
+   "path": "library/voices/f-middle-aged-moderate-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "female",
+   "age": "middle-aged",
+   "pitch": "high pitch",
+   "variant": 1,
+   "id": "f-middle-aged-high-1",
+   "path": "library/voices/f-middle-aged-high-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "female",
+   "age": "elderly",
+   "pitch": "low pitch",
+   "variant": 1,
+   "id": "f-elderly-low-1",
+   "path": "library/voices/f-elderly-low-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "female",
+   "age": "elderly",
+   "pitch": "moderate pitch",
+   "variant": 1,
+   "id": "f-elderly-moderate-1",
+   "path": "library/voices/f-elderly-moderate-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "female",
+   "age": "elderly",
+   "pitch": "high pitch",
+   "variant": 1,
+   "id": "f-elderly-high-1",
+   "path": "library/voices/f-elderly-high-1.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "female",
+   "age": "young adult",
+   "pitch": "low pitch",
+   "variant": 2,
+   "id": "f-youngadult-low-2",
+   "path": "library/voices/f-youngadult-low-2.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "female",
+   "age": "young adult",
+   "pitch": "moderate pitch",
+   "variant": 2,
+   "id": "f-youngadult-moderate-2",
+   "path": "library/voices/f-youngadult-moderate-2.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "female",
+   "age": "middle-aged",
+   "pitch": "low pitch",
+   "variant": 2,
+   "id": "f-middle-aged-low-2",
+   "path": "library/voices/f-middle-aged-low-2.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  },
+  {
+   "gender": "female",
+   "age": "middle-aged",
+   "pitch": "moderate pitch",
+   "variant": 2,
+   "id": "f-middle-aged-moderate-2",
+   "path": "library/voices/f-middle-aged-moderate-2.wav",
+   "text": "I usually take the long way home. The streets are quieter after dark, and I like having a little time to think before I walk through the door."
+  }
+ ]
+}

@@ -22,6 +22,9 @@ primary_region = "sjc"            # San Jose — closest Fly region to Supabase 
   DEEPSEEK_BASE_URL = "https://api.deepseek.com"
   WORKER_IDLE_EXIT_SECONDS = "60"   # workers switch off when the queue is empty; the API starts them again
   AUTOSCALE_SECONDS = "30"
+  AUTO_NARRATE = "1"                # full-cast audiobook for every processed book (app/narration.py)
+  NARRATE_BOOK_CAP_USD = "3"
+  NARRATE_DAILY_CAP_USD = "6"
 
 [http_service]
   processes = ["app"]
@@ -50,8 +53,8 @@ primary_region = "sjc"            # San Jose — closest Fly region to Supabase 
 
 [[vm]]
   processes = ["worker"]
-  size = "shared-cpu-1x"
-  memory = "1gb"                  # a full novel peaks at ~450–500 MB
+  size = "performance-4x"         # narration word timings (faster-whisper, CPU); billed only while a worker runs
+  memory = "8gb"                  # a full novel's ingest peaks at ~450–500 MB; narration holds a book's clips
 
 # A worker that exits cleanly (idle) must stay stopped; restart only if it crashes.
 [[restart]]
