@@ -642,17 +642,31 @@ async def process(db: Supabase, job: dict) -> None:
                             pass
                         await asyncio.sleep(2 + 3 * attempt)
 
-            for k, ch in enumerate(sorted(chapters)):              # chapter by chapter (chapter 1 first)
-                mine = [(c, p) for c, p in pieces if c == ch]
-                await asyncio.gather(*(speak(c, p) for c, p in mine))
-                await progress(stage="voice", pieces=len(pieces), done=done, chapter=ch)
-                if k == 0 and len(mine) >= 10:                     # quality gate on the first chapter
-                    rates = sorted(clips[(c, p["id"])][1] / max(1, len(p["text"]))
-                                   for c, p in mine if (c, p["id"]) in clips and len(p["text"]) > 40)
-                    got = sum((c, p["id"]) in clips for c, p in mine)
-                    med = rates[len(rates) // 2] if rates else 0
-                    if got < 0.95 * len(mine) or not (0.035 < med < 0.13):
-                        raise RuntimeError(f"quality gate: {got}/{len(mine)} lines, {med * 1000:.0f} ms/char")
+            # chapter 1 first (quality gate), then every other chapter at once — a book with many short chapters
+            # would otherwise leave the GPU mostly idle (one chapter's few lines in flight at a time)
+            order = sorted(chapters)
+            rounds = [order[:1], order[1:]] if order else []
+
+            async def ticker():
+                while True:
+                    await asyncio.sleep(20)
+                    await progress(stage="voice", pieces=len(pieces), done=done)
+
+            tick = asyncio.create_task(ticker())
+            try:
+                for k, chs in enumerate(rounds):
+                    mine = [(c, p) for c, p in pieces if c in chs]
+                    await asyncio.gather(*(speak(c, p) for c, p in mine))
+                    await progress(stage="voice", pieces=len(pieces), done=done, chapter=chs[-1] if chs else 0)
+                    if k == 0 and len(mine) >= 10:                     # quality gate on the first chapter
+                        rates = sorted(clips[(c, p["id"])][1] / max(1, len(p["text"]))
+                                       for c, p in mine if (c, p["id"]) in clips and len(p["text"]) > 40)
+                        got = sum((c, p["id"]) in clips for c, p in mine)
+                        med = rates[len(rates) // 2] if rates else 0
+                        if got < 0.95 * len(mine) or not (0.035 < med < 0.13):
+                            raise RuntimeError(f"quality gate: {got}/{len(mine)} lines, {med * 1000:.0f} ms/char")
+            finally:
+                tick.cancel()
             missing = [(c, p) for c, p in pieces if (c, p["id"]) not in clips]
             if missing and time.time() < deadline:
                 await asyncio.gather(*(speak(c, p) for c, p in missing))
@@ -728,7 +742,7 @@ async def run_once(db: Supabase, worker: str) -> bool:
                                                   "select": "id", "limit": "1"})
         if warm:
             return False
-    jobs = await db.rpc("claim_narration_job_v2", {"worker": worker})
+    jobs = await db.rpc("claim_narration_job_v3", {"worker": worker})
     if not jobs:
         return False
     job = jobs[0]
