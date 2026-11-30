@@ -19,6 +19,7 @@ struct WordCardView: View {
     @State private var busy = false
     @State private var pickLanguage = false
     @State private var wordPlayer: AVAudioPlayer?
+    @State private var talking = false
 
     init(request: WordCardRequest, askAI: @escaping (WordCard) -> Void) {
         self.request = request; self.saved = nil; self.askAI = askAI
@@ -163,7 +164,26 @@ struct WordCardView: View {
     private var isSaved: Bool { model.isSaved(word) }
 
     @ViewBuilder private var buttons: some View {
-        if entry == nil { saveButtons }
+        VStack(spacing: 10) {
+            if entry != nil || saved != nil {
+                Button { talking = true } label: {
+                    Label("Talk about this word", systemImage: "waveform").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(PillButton())
+                .padding(.horizontal, 20).padding(.top, 10)
+                .frame(maxWidth: 640)
+            }
+            if entry == nil { saveButtons }
+        }
+        .background(Theme.sheet)
+        .sheet(isPresented: $talking) {
+            WordTalkView(title: "Talk about “\(word)”", mode: "word",
+                         words: [API.TalkWord(word: word, meaning: entry?.meaning ?? card?.meaning)], situation: nil) { w in
+                model.words.usedWell(list: entry?.bundleId ?? "mine", word: w)
+            }
+            .environmentObject(model)
+            .presentationBackground(Theme.sheet)
+        }
     }
 
     private var saveButtons: some View {

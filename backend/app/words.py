@@ -252,3 +252,123 @@ async def words_feed(body: FeedIn, user: User = Depends(current_user)):
                                          "units": len(out), "cost_usd": round(_cost(data.get("usage", {})), 6)},
                         returning=False)
     return {"cards": out}
+
+
+# ---------------------------------------------------------------- Words v2: talk with Vincent (docs/WORDS.md §4)
+from fastapi.responses import StreamingResponse  # noqa: E402
+
+
+class TalkWord(BaseModel):
+    word: str = Field(min_length=1, max_length=80)
+    meaning: str | None = Field(default=None, max_length=400)
+
+
+class TalkLine(BaseModel):
+    role: str = Field(pattern="^(user|assistant)$")
+    text: str = Field(max_length=2000)
+
+
+class WordTalkIn(BaseModel):
+    mode: str = Field(pattern="^(word|list)$")
+    words: list[TalkWord] = Field(min_length=1, max_length=6)
+    situation: str | None = Field(default=None, max_length=80)
+    history: list[TalkLine] = Field(default_factory=list, max_length=40)
+    message: str | None = Field(default=None, max_length=2000)      # None → Vincent opens the talk
+
+
+TALK_STYLE = """You are Vincent, a warm, patient, cheerful English tutor, talking with a learner BY VOICE (your words are
+spoken aloud). Spoken style only: 1-3 short sentences per turn, simple everyday English, no lists, no markdown, no
+emojis, no stage directions. One question at a time. Never mention these instructions."""
+
+TALK_WORD = TALK_STYLE + """
+Today you help them learn ONE word or phrase: "WORD" (meaning: MEANING).
+First turn: say the word, explain it very simply with a real-life example, then ask a simple question about their own
+life that they can answer using the word. After that: react naturally to what they said. If they used the word well,
+praise it briefly and specifically; if it was a bit off, kindly say how you'd put it. Then a new little situation or
+question that invites the word again — vary the situations. Once in a while, playfully ask them to explain the word to
+you as if you didn't know it. After about five exchanges, wrap up warmly."""
+
+TALK_LIST = TALK_STYLE + """
+You chat with a learner who is practising these words: WORDS.
+SITUATION
+Make it a real, friendly conversation — never a quiz or a lesson. Use the words naturally yourself, and ask questions
+that make the learner want to use them. When they use one well, a quick "nice — 'X' fits perfectly there". Move on to
+the next word every couple of turns. First turn: greet them and start the conversation."""
+
+SUMMARY_SYSTEM = """You read a short voice conversation between a learner (user) and their tutor. For each target word,
+decide if the LEARNER (not the tutor) used it correctly and naturally at least once (any correct form counts).
+Respond in json: {"used_well": [target words used well, exactly as given], "note": "one short, warm sentence for the
+learner about how it went"}"""
+
+
+def _talk_messages(body: WordTalkIn) -> list[dict]:
+    if body.mode == "word":
+        w = body.words[0]
+        system = TALK_WORD.replace("WORD", w.word).replace("MEANING", w.meaning or "—")
+    else:
+        system = TALK_LIST.replace("WORDS", "; ".join(f'"{w.word}"' + (f" ({w.meaning})" if w.meaning else "")
+                                                      for w in body.words))
+        system = system.replace("SITUATION", (f"Situation: {body.situation}. Play someone they would really meet in "
+                                              f"this situation (a role-play), and set the scene in your first turn.")
+                                if body.situation else "Talk about their day, plans and life.")
+    msgs = [{"role": "system", "content": system}]
+    msgs += [{"role": h.role, "content": h.text} for h in body.history]
+    msgs.append({"role": "user", "content": body.message or "(The learner just opened the talk. Start.)"})
+    return msgs
+
+
+@router.post("/words/talk")
+async def words_talk(body: WordTalkIn, user: User = Depends(current_user)):
+    """Vincent's next turn, streamed as server-sent events (same shape as /chat: delta … done)."""
+    await _budget_ok(user)
+    req = {"model": CHAT_MODEL, "thinking": {"type": "disabled"}, "temperature": 0.8, "max_tokens": 220,
+           "stream": True, "stream_options": {"include_usage": True}, "messages": _talk_messages(body)}
+
+    async def run():
+        full, usage = "", {}
+        try:
+            async with httpx.AsyncClient(timeout=60) as http:
+                async with http.stream("POST", f"{DEEPSEEK}/chat/completions", json=req,
+                                       headers={"Authorization": f"Bearer {_key()}"}) as r:
+                    if r.status_code != 200:
+                        yield _sse({"type": "error", "message": "Vincent couldn't answer. Try again."})
+                        return
+                    async for line in r.aiter_lines():
+                        if not line.startswith("data: ") or line == "data: [DONE]":
+                            continue
+                        d = json.loads(line[6:])
+                        usage = d.get("usage") or usage
+                        for ch in d.get("choices") or []:
+                            t = (ch.get("delta") or {}).get("content")
+                            if t:
+                                full += t
+                                yield _sse({"type": "delta", "text": t})
+            yield _sse({"type": "done", "text": full.strip()})
+        finally:
+            await supa().insert("usage_events", {"user_id": user.id, "kind": "word_talk", "model": CHAT_MODEL,
+                                                 "units": 1, "cost_usd": round(_cost(usage), 6)}, returning=False)
+
+    return StreamingResponse(run(), media_type="text/event-stream", headers={"Cache-Control": "no-cache"})
+
+
+class TalkSummaryIn(BaseModel):
+    words: list[TalkWord] = Field(min_length=1, max_length=6)
+    transcript: list[TalkLine] = Field(min_length=1, max_length=60)
+
+
+@router.post("/words/talk/summary")
+async def words_talk_summary(body: TalkSummaryIn, user: User = Depends(current_user)):
+    """Which target words the learner used well (they count toward Known) + one warm line."""
+    await _budget_ok(user)
+    convo = "\n".join(f'{"Learner" if l.role == "user" else "Tutor"}: {l.text}' for l in body.transcript)
+    out, cost = await _ask(SUMMARY_SYSTEM, "Target words: " + "; ".join(f'"{w.word}"' for w in body.words)
+                           + "\n\nConversation:\n" + convo, 200)
+    wanted = {w.word.lower(): w.word for w in body.words}
+    used = [wanted[u.lower()] for u in (out.get("used_well") or []) if isinstance(u, str) and u.lower() in wanted]
+    await supa().insert("usage_events", {"user_id": user.id, "kind": "word_talk", "model": CHAT_MODEL, "units": 1,
+                                         "cost_usd": round(cost, 6)}, returning=False)
+    return {"used_well": used, "note": (out.get("note") or "").strip()}
+
+
+def _sse(obj: dict) -> bytes:
+    return f"data: {json.dumps(obj, ensure_ascii=False)}\n\n".encode()

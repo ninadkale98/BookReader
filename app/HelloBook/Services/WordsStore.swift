@@ -192,6 +192,13 @@ final class WordsStore: ObservableObject {
         save(Learning.apply(old, outcome, firstSwipe: firstSwipe))
     }
 
+    /// A word the reader used well with Vincent (counts as answered right today).
+    func usedWell(list key: String, word: String) {
+        let k = word.lowercased()
+        let old = progress[key]?[k] ?? WordProgress(list: key, word: k)
+        save(Learning.apply(old, .right))
+    }
+
     func remember(_ list: WordList, _ item: LearnItem, sentence: String) {
         var p = progress[list.key]?[item.key] ?? WordProgress(list: list.key, word: item.key)
         p.recent = Array((p.recent + [sentence]).suffix(6))

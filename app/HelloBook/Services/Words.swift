@@ -69,6 +69,48 @@ extension API {
         return try JSONDecoder().decode(R.self, from: try await post("words/feed", Body(situation: situation, items: items))).cards
     }
 
+    /// Words v2: talk with Vincent about one word or a list (streamed like /chat).
+    struct TalkWord: Encodable { let word: String; let meaning: String? }
+    struct TalkLine: Encodable { let role: String; let text: String }
+    struct WordTalkRequest: Encodable {
+        let mode: String; let words: [TalkWord]; let situation: String?; let history: [TalkLine]; let message: String?
+    }
+    func wordTalk(_ r: WordTalkRequest) -> AsyncStream<ChatEvent> {
+        AsyncStream { cont in
+            let task = Task {
+                do {
+                    var req = URLRequest(url: Config.apiURL.appending(path: "words/talk"))
+                    req.httpMethod = "POST"
+                    req.timeoutInterval = 60
+                    req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+                    req.setValue("Bearer \(try await model.accessToken())", forHTTPHeaderField: "Authorization")
+                    req.httpBody = try JSONEncoder().encode(r)
+                    let (bytes, _) = try await URLSession.shared.bytes(for: req)
+                    for try await line in bytes.lines {
+                        guard line.hasPrefix("data: "), let d = line.dropFirst(6).data(using: .utf8),
+                              let obj = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { continue }
+                        switch obj["type"] as? String {
+                        case "delta": cont.yield(.delta(obj["text"] as? String ?? ""))
+                        case "done": cont.yield(.done(obj["text"] as? String ?? ""))
+                        case "error": cont.yield(.failed(obj["message"] as? String ?? "Something went wrong."))
+                        default: break
+                        }
+                    }
+                } catch { cont.yield(.failed(AppModel.friendly(error))) }
+                cont.finish()
+            }
+            cont.onTermination = { _ in task.cancel() }
+        }
+    }
+    struct TalkSummary: Decodable {
+        let usedWell: [String]; let note: String?
+        enum CodingKeys: String, CodingKey { case note; case usedWell = "used_well" }
+    }
+    func wordTalkSummary(words: [TalkWord], transcript: [TalkLine]) async throws -> TalkSummary {
+        struct Body: Encodable { let words: [TalkWord]; let transcript: [TalkLine] }
+        return try JSONDecoder().decode(TalkSummary.self, from: try await post("words/talk/summary", Body(words: words, transcript: transcript)))
+    }
+
     func wordSay(_ word: String) async throws -> String {
         var c = URLComponents(url: Config.apiURL.appending(path: "words/say"), resolvingAgainstBaseURL: false)!
         c.queryItems = [URLQueryItem(name: "word", value: word)]

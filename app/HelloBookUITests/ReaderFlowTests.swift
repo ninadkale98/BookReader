@@ -264,6 +264,29 @@ final class ReaderFlowTests: XCTestCase {
         XCTAssertTrue(sawGap || sawAround, "AI cards appeared in the feed")
     }
 
+    /// Words v2: talk with Vincent about a list (needs the local server). The reader's turn is injected (-hbTalkSay)
+    /// because the simulator can't speak; at the end the summary says which words were used well.
+    func testWordTalk() {
+        app.terminate()
+        app.launchArguments = ["-hbAPI", "http://127.0.0.1:8931", "-hbBundle", "travel",
+                               "-hbTalkSay", "On my last holiday my itinerary was too full, so next time I will embark on a slower trip."]
+        app.launch()
+        XCTAssertTrue(app.buttons["Talk with Vincent"].waitForExistence(timeout: 25), "talk button on the feed")
+        app.buttons["Talk with Vincent"].tap()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for _ in 0..<3 {
+            let allow = springboard.buttons["Allow"]
+            if allow.waitForExistence(timeout: 6) { allow.tap() } else { break }
+        }
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'my itinerary was too full'")).firstMatch
+            .waitForExistence(timeout: 40), "the reader's turn")
+        sleep(12); shot("word-talk")
+        app.buttons["End talk"].tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 30), "summary")
+        sleep(1); shot("word-talk-summary")
+        app.buttons["Done"].tap()
+    }
+
     func testSettings() {
         openBook()
         app.buttons["Reading settings"].tap()

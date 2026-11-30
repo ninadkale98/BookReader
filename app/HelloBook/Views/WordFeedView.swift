@@ -37,6 +37,7 @@ struct WordFeedView: View {
     @State private var picked: String?                      // fill the gap: the option tapped
     @State private var open: LearnItem?                     // word page
     @State private var browsing = false
+    @State private var talking = false
     @State private var player: AVAudioPlayer?
 
     private let swipeAt: CGFloat = 110
@@ -46,7 +47,7 @@ struct WordFeedView: View {
     var body: some View {
         VStack(spacing: 14) {
             FeedHeader(title: list.title, counts: Learning.counts(items, store.progress(list)),
-                       close: { dismiss() }, browse: { browsing = true })
+                       close: { dismiss() }, browse: { browsing = true }, talk: { talking = true })
             if let card = queue.first { stack(card) } else { caughtUp }
         }
         .padding(20)
@@ -56,6 +57,14 @@ struct WordFeedView: View {
         .nightReading()
         .onAppear { refill() }
         .sheet(item: $open) { item in wordPage(item) }
+        .sheet(isPresented: $talking) {
+            WordTalkView(title: "Talk with Vincent · \(list.title)", mode: "list", words: talkWords,
+                         situation: { if case .bundle(let b) = list { return b.title }; return nil }()) { w in
+                store.usedWell(list: list.key, word: w)
+            }
+            .environmentObject(model)
+            .presentationBackground(Theme.sheet)
+        }
         .sheet(isPresented: $browsing) {
             WordBrowseView(list: list, items: items) { open = $0 }
                 .environmentObject(model)
@@ -143,6 +152,14 @@ struct WordFeedView: View {
     }
 
     private func swipeable(_ card: FeedCard) -> Bool { if case .learn = card.kind { return true }; return false }
+
+    /// 3–4 words for a Vincent talk: learning words first, then new ones.
+    private var talkWords: [API.TalkWord] {
+        let p = store.progress(list)
+        let learning = items.filter { p[$0.key]?.stage == .learning }.shuffled()
+        let fresh = items.filter { p[$0.key] == nil || p[$0.key]?.stage == .new }
+        return (learning + fresh).prefix(4).map { API.TalkWord(word: $0.term, meaning: $0.meaning) }
+    }
 
     // MARK: flow
     private func refill() {
@@ -238,15 +255,20 @@ private struct FeedHeader: View {
     let counts: (new: Int, learning: Int, known: Int)
     let close: () -> Void
     let browse: () -> Void
+    let talk: () -> Void
 
     var body: some View {
         VStack(spacing: 10) {
             HStack {
                 circle("xmark", "Close", close)
+                Color.clear.frame(width: 44, height: 44)            // balances the two buttons on the right
                 Spacer()
                 Text(title).font(Theme.ui(17, .medium)).foregroundStyle(Theme.text)
                 Spacer()
-                circle("list.bullet", "Browse", browse)
+                HStack(spacing: 10) {
+                    circle("waveform", "Talk with Vincent", talk)
+                    circle("list.bullet", "Browse", browse)
+                }
             }
             HStack(spacing: 14) {
                 stat(counts.new, "new", Theme.secondary)
