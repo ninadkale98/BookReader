@@ -4,6 +4,12 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-027 — Talk mode, hold-to-talk, story memory, gapless narration (2026-11-29)
+**Done:** Listen plays through a gapless queue (next paragraph preloaded) with clips trimmed to a 0.45 s pause in audio time (scales with speed). AI story memory: recap + people in every chat from saved notes (no AI cost) + `story_notes` tool. ✦: tap = type, hold = talk (release sends), hold + slide up = locked (tap lock to send, ✕ cancel); same on the panel mic. Talk mode: voice conversation with **Vincent** (HeyGen Voice 1.0 Turbo via OpenRouter, $4/1M chars): say "done" to send (Apple on-device recognizer only spots the word; DeepSeek transcribes), talk over Vincent to interrupt (voice processing / echo cancellation), orb UI, pause, ✕; AirPods double press starts it. `/speech` (streamed PCM), `/words/say` (word audio saved once, shared); word-card speaker = Vincent. Night brightness slider; lock-screen player with non-draggable chapter progress. Backend deployed (Fly secret OPENROUTER_API_KEY).
+**Needs on device:** "done" detection, interrupting, AirPods.
+
+---
+
 ## cp-026 — Night reading, listening controls, story so far, people, Easy English, bookmarks (2026-11-29)
 **Done:** Night reading (Aa: Off/On/Evenings 7 PM–7 AM): warm multiply filter app-wide + sheets, true-black reader, gold dot/highlight, extra-dim slider, screen brightness to minimum while reading (restored). Sleep timer (end of chapter / 15 / 30 / 60 min, voice fades). Vertical speed slider; Listen and AI separate circles. Background audio (UIBackgroundModes audio), lock screen / Control Centre now-playing (chapter, book, cover), AirPods press = play/pause, double press = hands-free Ask AI with the app open (chime → listens until quiet → answer read aloud → story resumes); locked: nothing (user: no skipping). Story so far: `GET /books/{id}/so-far?n=` — sections (~12k chars, new at each chapter, front matter skipped) digested once by deepseek-flash and shared (`book_digest`), recap cached per section (`book_recaps`), people merged by code (stories only). "Previously…" card after 12 h away. Contents sheet tabs Contents (+ Story so far) · People · Bookmarks. Easy English pill at the reading line → `GET /books/{id}/easy?n=` (cached per paragraph, `easy_texts`). Bookmarks (`bookmarks` table, per reader): top-bar icon toggles the line on the dot; bookmarked lines tinted. Word cards: "In the picture" caption. Costs measured: 17 sections 1.2¢ once, recap $0.0004, Easy ≈$0.0001. 9 UI tests pass.
 
