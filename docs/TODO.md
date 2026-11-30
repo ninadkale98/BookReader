@@ -16,7 +16,8 @@
 - [ ] Word timings on the GPU pod (faster than the worker CPU)
 - [ ] Mood-following music (library of beds + cues); app has one piano loop, off by default
 - [x] Words practice — swipe cards (right = know it, left = still learning; tap flips; Vincent says the word; still-learning words first next time)
-- [ ] Words v2 — final design agreed: docs/WORDS.md (swipe feed, word page with AI talk, 3 auto stages, underline while reading, widget). User will also send more default words.
+- [x] Words v2 built (docs/WORDS.md): bundles from the user's book, swipe feed, word page, 3 stages, AI cards, Vincent talks, reading underline — local, not pushed yet
+- [ ] Words widget: on branch `widget`; needs bundle ID + App Group registered by the user first
 - [ ] VERY END: Sign in with Apple + account recovery (before anyone else uses the app); rotate keys pasted in chat (incl. the Runpod key)
 
 ## Ingestion

@@ -1,4 +1,4 @@
-# Words — final design (agreed 2026-11-30, not built yet)
+# Words — final design (agreed 2026-11-30; built 2026-11-30, see Status at the end)
 
 **Goal (user):** actually learn the words I save and use them in real life — but it must feel like swiping, never
 like homework. No sessions, no typing, no speaking drills. Simple, clear, smart: the app decides, I just swipe.
@@ -87,3 +87,22 @@ One scrolling page, in this order:
 3. Talk about this word (per word) and Talk with Vincent (all my words).
 4. Faint underline while reading + "Still remember?".
 5. Widget.
+
+## Status — built 2026-11-30 (local commits, not pushed)
+- **Bundles:** 12 from the book (it has 12, not 10: + Life changes, Emergencies), 880 entries —
+  `backend/scripts/bundles_import.py` → `backend/data/bundles.json` → tables `bundles`, `bundle_entries`
+  (migration `20261130000012_words_v2.sql`). The book's own typos were fixed in the import (Run down / Cash out,
+  Get over / Fall for, "nundated").
+- **Progress:** `word_progress` (user, list, word, stage, due_at, right_days, recent) — `saved_words` unchanged.
+  Rules in one function: `Learning.apply` (app/HelloBook/Services/WordsStore.swift).
+- **Feed / word page / Browse:** `WordFeedView.swift`, `WordsView.swift`, `WordCardView.swift` (+ entry source,
+  "Still remember?").
+- **AI cards:** `POST /words/feed` — one DeepSeek call per batch (≈4 s, fetched ahead), then a second check drops
+  any fill-the-gap card where another option also fits.
+- **Vincent:** `POST /words/talk` (streamed) + `/words/talk/summary` → words used well count toward Known.
+- **Underline while reading:** regex over the text (simple word forms), attributes only; tap → Still remember?
+- **Widget:** on git branch `widget` only. Before it can ship: register bundle ID `com.ninadkale.hellobook.widget`
+  and App Group `group.com.ninadkale.hellobook` (developer.apple.com → Identifiers), enable App Groups on
+  `com.ninadkale.hellobook` too; then merge the branch.
+- Tests: testWordsFeed, testWordsAICards, testWordTalk, testLearningUnderline (the last three need the local server).
+
