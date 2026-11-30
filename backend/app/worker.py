@@ -141,8 +141,11 @@ async def loop(stop: threading.Event | None = None, idle_exit: float = 0) -> Non
                 log.exception("worker loop error")
                 notify.alert("Worker can't reach the queue", repr(e), key="worker-loop", level="warn")
                 busy = False
-            if busy:
+            from . import narration as _n
+            if busy or _n.busy():                                  # timings in the background / warm GPU
                 last_busy = time.time()
+                if not busy and _n._POD is not None and not _n._BACKGROUND:
+                    await _n.release_pod()                         # nothing left in the queue → let it go
             else:
                 if idle_exit and time.time() - last_busy > idle_exit:
                     log.info("queue empty for %.0fs — worker exiting (machine will stop)", idle_exit)

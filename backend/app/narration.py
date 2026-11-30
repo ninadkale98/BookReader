@@ -410,7 +410,85 @@ async def spent_today(db: Supabase) -> float:
     return sum(float(r["cost_usd"] or 0) for r in rows)
 
 
+# One warm GPU for the whole queue (docs/AUDIOBOOK.md): a job's voice work uses the pod and hands it to the next
+# queued job; the CPU half (word timings + upload) runs in the background meanwhile. The pod is deleted when the queue
+# is empty — and deletes itself (10 idle min / POD_MAX_MINUTES) if this worker dies.
+_POD: dict | None = None                     # {"id", "base", "price"}
+_BACKGROUND: set[asyncio.Task] = set()
+POD_MAX_MINUTES = int(os.environ.get("POD_MAX_MINUTES", "240"))
+
+
+def busy() -> bool:
+    """Work still running here (timings in the background, or a warm GPU) — the worker must not exit yet."""
+    return bool(_BACKGROUND) or _POD is not None
+
+
+async def release_pod(force: bool = False) -> None:
+    global _POD
+    if _POD is None:
+        return
+    if not force:
+        queued = await Supabase().select("narration_jobs", {"status": "eq.queued", "select": "id", "limit": "1"})
+        if queued:
+            log.info("pod %s kept warm for the next queued book", _POD["id"])
+            return
+    async with httpx.AsyncClient(timeout=60) as http:
+        await delete_pod(http, _POD["id"])
+    _POD = None
+
+
+async def _pod(http: httpx.AsyncClient, db: Supabase, job: dict) -> tuple[dict, bool]:
+    """The warm GPU if it's still healthy, else a fresh one (booted and checked). → (pod, fresh)."""
+    global _POD
+    if _POD is not None:
+        try:
+            if (await http.get(f"{_POD['base']}/health", timeout=15)).status_code == 200:
+                return _POD, False
+        except httpx.HTTPError:
+            pass
+        log.warning("warm pod %s not answering — starting a new one", _POD["id"])
+        await delete_pod(http, _POD["id"])
+        _POD = None
+    pod, price = await start_pod(http, POD_MAX_MINUTES)
+    _POD = {"id": pod, "base": f"https://{pod}-8000.proxy.runpod.net", "price": price}
+    await db.update("narration_jobs", {"id": f"eq.{job['id']}"}, {"pod_id": pod})
+    t0 = time.time()
+    while True:
+        try:
+            if (await http.get(f"{_POD['base']}/health", timeout=10)).status_code == 200:
+                break
+        except httpx.HTTPError:
+            pass
+        try:
+            bl = (await http.get(f"https://{pod}-8001.proxy.runpod.net/boot.log", timeout=10)).text
+            if re.search(r"^(INSTALL_FAILED|SERVE_EXITED|IMPORT_CHECK_FAILED)", bl, re.M):
+                raise RuntimeError("GPU boot failed: " + bl[-600:])
+        except httpx.HTTPError:
+            pass
+        if time.time() - t0 > 25 * 60:
+            raise RuntimeError("GPU not ready after 25 min")
+        await asyncio.sleep(20)
+    log.info("pod %s healthy after %.1f min", pod, (time.time() - t0) / 60)
+    return _POD, True
+
+
+def _to_opus(wav: bytes, out: Path) -> float:
+    """Keep a clip on disk small (a book's clips would be GBs as WAV); returns its length in seconds."""
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", "pipe:0", "-ac", "1", "-c:a", "libopus", "-b:a", "48k", str(out)],
+                   input=wav, check=True)
+    frames, rate, _ = read_wav(wav)
+    return len(frames) / 2 / rate
+
+
+def _pcm(path: Path) -> bytes:
+    """A stored clip back as 24 kHz mono 16-bit WAV bytes."""
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "1", "-ar", "24000", "-f", "wav", "pipe:1"],
+                       capture_output=True, check=True)
+    return r.stdout
+
+
 async def process(db: Supabase, job: dict) -> None:
+    """Director → voice work on the (shared) GPU. The CPU half runs in the background (see _finish)."""
     book = (await db.select("books", {"id": f"eq.{job['book_id']}", "select": "id,user_id,title,author"}))[0]
     scenes, start = [], 0
     while True:
@@ -423,7 +501,8 @@ async def process(db: Supabase, job: dict) -> None:
     text_by_n = {s["n"]: s["text"] for s in scenes}
 
     async def progress(**kw):
-        await db.update("narration_jobs", {"id": f"eq.{job['id']}"}, {"progress": kw, "locked_at": dt.datetime.now(dt.timezone.utc).isoformat()})
+        await db.update("narration_jobs", {"id": f"eq.{job['id']}"},
+                        {"progress": kw, "locked_at": dt.datetime.now(dt.timezone.utc).isoformat()})
 
     # 1–2: director + cast, before any GPU
     await progress(stage="director")
@@ -436,47 +515,25 @@ async def process(db: Supabase, job: dict) -> None:
              chars, time.time() - t0)
     if not pieces:
         raise RuntimeError("nothing to narrate")
-
     refs = {"narrator": (await ref_data(db, LIB["narrator"]["path"]), LIB["narrator"]["text"])}
     for key, v in voices.items():
         refs[key] = (await ref_data(db, v["path"]), v["text"])
 
     # budget: minutes of GPU this job may use
-    left_today = DAILY_CAP - await spent_today(db)
-    cap = min(BOOK_CAP, left_today)
+    cap = min(BOOK_CAP, DAILY_CAP - await spent_today(db))
     if cap < 0.5:
         raise RuntimeError(f"daily narration budget used up (${DAILY_CAP})")
-    price = GPUS[0][1]
-    max_min = int(cap / price * 60)
 
     tmp = Path(tempfile.mkdtemp(prefix="narrate-"))
-    clips: dict[tuple[int, int], tuple[bytes, float]] = {}
-    pod = None
+    clips: dict[tuple[int, int], tuple[Path, float]] = {}
+    gpu_s, price = 0.0, GPUS[0][1]
     async with httpx.AsyncClient(timeout=httpx.Timeout(600, connect=30)) as http:
         try:
-            # 3: one GPU session
             await progress(stage="gpu-boot", pieces=len(pieces), chars=chars)
-            pod, price = await start_pod(http, max_min + 5)
-            t_pod = time.time()
-            await db.update("narration_jobs", {"id": f"eq.{job['id']}"}, {"pod_id": pod})
-            base = f"https://{pod}-8000.proxy.runpod.net"
-            while True:
-                try:
-                    if (await http.get(f"{base}/health", timeout=10)).status_code == 200:
-                        break
-                except httpx.HTTPError:
-                    pass
-                try:
-                    bl = (await http.get(f"https://{pod}-8001.proxy.runpod.net/boot.log", timeout=10)).text
-                    if re.search(r"^(INSTALL_FAILED|SERVE_EXITED|IMPORT_CHECK_FAILED)", bl, re.M):
-                        raise RuntimeError("GPU boot failed: " + bl[-600:])
-                except httpx.HTTPError:
-                    pass
-                if time.time() - t_pod > 25 * 60:
-                    raise RuntimeError("GPU not ready after 25 min")
-                await asyncio.sleep(20)
-            log.info("pod %s healthy after %.1f min", pod, (time.time() - t_pod) / 60)
-            deadline = t_pod + max_min * 60
+            t_use = time.time()                                   # this job pays from here (incl. a fresh boot)
+            pod, fresh = await _pod(http, db, job)
+            price = pod["price"]
+            deadline = t_use + cap / price * 3600
             sem = asyncio.Semaphore(96)
             done = 0
 
@@ -490,9 +547,11 @@ async def process(db: Supabase, job: dict) -> None:
                 async with sem:
                     for attempt in range(4):
                         try:
-                            r = await http.post(f"{base}/v1/audio/speech", json=body)
+                            r = await http.post(f"{pod['base']}/v1/audio/speech", json=body)
                             if r.status_code == 200 and len(r.content) > 2000:
-                                clips[(ch, p["id"])] = (r.content, p["pause_after"])
+                                f = tmp / f"{ch}-{p['id']}.ogg"
+                                secs = await asyncio.to_thread(_to_opus, r.content, f)
+                                clips[(ch, p["id"])] = (f, secs)
                                 done += 1
                                 return
                         except httpx.HTTPError:
@@ -504,47 +563,70 @@ async def process(db: Supabase, job: dict) -> None:
                 await asyncio.gather(*(speak(c, p) for c, p in mine))
                 await progress(stage="voice", pieces=len(pieces), done=done, chapter=ch)
                 if k == 0 and len(mine) >= 10:                     # quality gate on the first chapter
-                    got = [(p, clips[(c, p["id"])][0]) for c, p in mine if (c, p["id"]) in clips]
-                    rates = sorted((len(read_wav(w)[0]) / 2 / read_wav(w)[1]) / max(1, len(p["text"]))
-                                   for p, w in got if len(p["text"]) > 40)
+                    rates = sorted(clips[(c, p["id"])][1] / max(1, len(p["text"]))
+                                   for c, p in mine if (c, p["id"]) in clips and len(p["text"]) > 40)
+                    got = sum((c, p["id"]) in clips for c, p in mine)
                     med = rates[len(rates) // 2] if rates else 0
-                    if len(got) < 0.95 * len(mine) or not (0.035 < med < 0.13):
-                        raise RuntimeError(f"quality gate: {len(got)}/{len(mine)} lines, {med * 1000:.0f} ms/char")
+                    if got < 0.95 * len(mine) or not (0.035 < med < 0.13):
+                        raise RuntimeError(f"quality gate: {got}/{len(mine)} lines, {med * 1000:.0f} ms/char")
             missing = [(c, p) for c, p in pieces if (c, p["id"]) not in clips]
             if missing and time.time() < deadline:
                 await asyncio.gather(*(speak(c, p) for c, p in missing))
+            gpu_s = time.time() - t_use
+        except Exception:
+            gpu_s = time.time() - t_use if "t_use" in locals() else 0.0
+            await release_pod(force=True)                         # a failing GPU isn't handed on
+            raise
         finally:
-            if pod:
-                await delete_pod(http, pod)
-                gpu_cost = (time.time() - t_pod) / 3600 * price
-                await db.update("narration_jobs", {"id": f"eq.{job['id']}"}, {"cost_usd": round(gpu_cost + ai_cost, 4)})
+            await db.update("narration_jobs", {"id": f"eq.{job['id']}"},
+                            {"cost_usd": round(gpu_s / 3600 * price + ai_cost, 4)})
+    log.info("book %s: voice work done in %.1f GPU-min (≈$%.2f)", book["id"], gpu_s / 60, gpu_s / 3600 * price)
+    await release_pod()                                            # kept warm only if another book is queued
 
-    # 4: paragraphs → timings → storage → narrations
-    made = skipped = 0
-    by_para: dict[int, list] = {}
-    for ch, p in pieces:
-        by_para.setdefault(p["n"], []).append((ch, p))
-    for i, (n, ps) in enumerate(sorted(by_para.items())):
-        if not all((ch, p["id"]) in clips for ch, p in ps):
-            skipped += 1
-            continue
-        data, dur, words, ratio = await asyncio.to_thread(build_paragraph, text_by_n[n],
-                                                          [clips[(ch, p["id"])] for ch, p in ps], tmp, n)
-        if ratio < 0.75:
-            log.warning("¶%d: %.0f%% of the words heard — skipped", n, ratio * 100)
-            skipped += 1
-            continue
-        path = f"{book['user_id']}/{book['id']}/audio/{FOLDER}/{n}.m4a"
-        await db.upload("book-assets", path, data, "audio/mp4")
-        await db.upsert("narrations", {"book_id": book["id"], "voice": VOICE, "n": n, "path": path,
-                                       "duration": round(dur, 3), "words": words})
-        made += 1
-        if i % 50 == 0:
-            await progress(stage="timings", paragraphs=len(by_para), done=made, skipped=skipped)
-    await progress(stage="done", paragraphs=len(by_para), done=made, skipped=skipped)
-    log.info("book %s narrated: %d paragraphs, %d skipped", book["id"], made, skipped)
-    if made == 0:
-        raise RuntimeError("no paragraphs narrated")
+    # 4: the CPU half in the background — the GPU moves on to the next queued book meanwhile
+    task = asyncio.create_task(_finish(db, job, book, pieces, text_by_n, clips, tmp, progress))
+    _BACKGROUND.add(task)
+    task.add_done_callback(_BACKGROUND.discard)
+
+
+async def _finish(db, job, book, pieces, text_by_n, clips, tmp, progress) -> None:
+    """Paragraphs → word timings → storage → narrations; marks the job done / failed."""
+    try:
+        made = skipped = 0
+        by_para: dict[int, list] = {}
+        for ch, p in pieces:
+            by_para.setdefault(p["n"], []).append((ch, p))
+        for i, (n, ps) in enumerate(sorted(by_para.items())):
+            if not all((ch, p["id"]) in clips for ch, p in ps):
+                skipped += 1
+                continue
+            parts = [(await asyncio.to_thread(_pcm, clips[(ch, p["id"])][0]), p["pause_after"]) for ch, p in ps]
+            data, dur, words, ratio = await asyncio.to_thread(build_paragraph, text_by_n[n], parts, tmp, n)
+            if ratio < 0.75:
+                log.warning("¶%d: %.0f%% of the words heard — skipped", n, ratio * 100)
+                skipped += 1
+                continue
+            path = f"{book['user_id']}/{book['id']}/audio/{FOLDER}/{n}.m4a"
+            await db.upload("book-assets", path, data, "audio/mp4")
+            await db.upsert("narrations", {"book_id": book["id"], "voice": VOICE, "n": n, "path": path,
+                                           "duration": round(dur, 3), "words": words})
+            made += 1
+            if i % 50 == 0:
+                await progress(stage="timings", paragraphs=len(by_para), done=made, skipped=skipped)
+        await progress(stage="done", paragraphs=len(by_para), done=made, skipped=skipped)
+        log.info("book %s narrated: %d paragraphs, %d skipped", book["id"], made, skipped)
+        if made == 0:
+            raise RuntimeError("no paragraphs narrated")
+        await db.update("narration_jobs", {"id": f"eq.{job['id']}"}, {"status": "done", "finished_at": _now()})
+    except Exception as e:                                          # noqa: BLE001
+        log.exception("narration job %s failed (timings)", job["id"])
+        notify.alert("Narration failed", f"book {job['book_id']} (job {job['id']})\n{e!r}"[:1500],
+                     key=f"narrate:{type(e).__name__}")
+        await db.update("narration_jobs", {"id": f"eq.{job['id']}"},
+                        {"status": "failed", "error": repr(e)[:2000], "finished_at": _now()})
+    finally:
+        import shutil
+        shutil.rmtree(tmp, ignore_errors=True)
 
 
 def _now() -> str:
@@ -554,14 +636,21 @@ def _now() -> str:
 async def run_once(db: Supabase, worker: str) -> bool:
     if not enabled():
         return False
+    if _POD is None:
+        # a book just finished its voice work on another worker's warm GPU → let that worker take the next one
+        recent = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=2)).isoformat()
+        handoff = await db.select("narration_jobs", {"status": "eq.running", "progress->>stage": "eq.timings",
+                                                     "locked_by": f"neq.{worker}", "locked_at": f"gte.{recent}",
+                                                     "select": "id", "limit": "1"})
+        if handoff:
+            return False
     jobs = await db.rpc("claim_narration_job", {"worker": worker})
     if not jobs:
         return False
     job = jobs[0]
     log.info("narration job %s (book %s), attempt %s", job["id"], job["book_id"], job["attempts"])
     try:
-        await process(db, job)
-        await db.update("narration_jobs", {"id": f"eq.{job['id']}"}, {"status": "done", "finished_at": _now()})
+        await process(db, job)                                      # the job is marked done by _finish
     except Exception as e:                                         # noqa: BLE001 — never touches the book's status
         log.exception("narration job %s failed", job["id"])
         notify.alert("Narration failed", f"book {job['book_id']} (job {job['id']})\n{e!r}"[:1500],
