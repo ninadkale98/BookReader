@@ -11,10 +11,13 @@ like homework. No sessions, no typing, no speaking drills. Simple, clear, smart:
 ### Card types (mixed automatically)
 1. **Learn card** — only the **word**, big, and a **speaker** (Vincent says it). No picture, no meaning.
    Swipe right = I know it · left = not yet · **tap = open the word page** (§2).
-2. **Fill the gap** — the real sentence from *your* book with the word missing; 3–4 words to tap.
-   Instant feedback (green / shows the right one), then swipe on.
+2. **Fill the gap** — a sentence with the word missing; 3–4 words to tap. Instant feedback (green / shows the right
+   one), then swipe on. **Always new (AI, every time):** a fresh sentence and fresh wrong options each time — mostly
+   everyday life, sometimes from your book. Wrong options are the same kind of word and close enough to need
+   thought; exactly one fits.
 3. **Word around the word** — a quick card to read, no question: common partners ("*make* a decision", not
    "*do* a decision"), similar / opposite words, polite vs casual, a confusing pair if there is one.
+   **Also always new (AI):** a different angle / examples each time.
 
 (Picture → word, listen → word, meaning → word quizzes, typing and "say a sentence" drills: left out on purpose.)
 
@@ -54,9 +57,15 @@ One scrolling page, in this order:
 ## 6. Data & cost
 - `saved_words` gains: `stage` (new/learning/known), `due_at`, `right_days` (dates answered right), `last_seen`.
   (Replaces today's `known` / `learning` counters.)
-- `word_cards` (shared, made once per word by DeepSeek): `usage` (everyday sentences), `etymology`, `around`
-  (partners, similar, opposite, register, confusing pair), `gap_options` (wrong options for fill-the-gap).
-  Fill-the-gap uses the saved word's own book sentence.
+- `word_cards` (shared, made once per word by DeepSeek): `usage` (everyday sentences) and `etymology` for the word
+  page.
+- **Feed cards are generated live:** `POST /words/feed` returns the next ~10 cards (fill-the-gap and word-around)
+  for the words that are due, in ONE DeepSeek call (≈ $0.0005 per batch). The app fetches the next batch in the
+  background while you swipe, so cards appear instantly. Each request includes the last few sentences shown for
+  each word (`saved_words.recent`) with "never repeat these", plus a little randomness, so nothing repeats.
+- **Underline while reading is pure code — no AI, no server calls:** when a chapter is laid out, the reader
+  finds your Learning words in the text (simple word forms too: reluctant/reluctantly, decide/decided/deciding)
+  and adds a faint dotted underline attribute. One quick pass per chapter, redone only when your words change.
 - Cost: well under a cent per word, once. Vincent talks use today's Talk mode (≈ $0.001–0.002 per answer).
 - Widget: WidgetKit extension + App Group shared store with the current Learning words.
 - Built for everyone (kids, grandparents): big tap targets, no typing anywhere.
