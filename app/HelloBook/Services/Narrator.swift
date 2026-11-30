@@ -11,12 +11,20 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         let text: String
         let range: NSRange      // where the paragraph sits in the book text
         let prefix: Int         // characters the reader adds before the paragraph's own text ("•  " for lists)
+        var startAt = 0         // start reading here (characters into `text`): the line on the reading dot
     }
 
     @Published private(set) var isPlaying = false        // Listen (continuous) is running
     @Published private(set) var word: NSRange?            // spoken word, in book-text coordinates
 
     var clips: [Int: NarrationClip] = [:]
+    /// Listening speed (0.6×–1.6×). Changes the narrator immediately; Apple's voice from its next sentence.
+    @Published var speed: Double = UserDefaults.standard.object(forKey: "hb.listenSpeed") as? Double ?? 1.0 {
+        didSet {
+            UserDefaults.standard.set(speed, forKey: "hb.listenSpeed")
+            if let player, player.rate > 0 { player.rate = Float(speed) }
+        }
+    }
     var sign: ((String) async -> URL?)?
 
     private let synth = AVSpeechSynthesizer()
@@ -93,17 +101,23 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     private func advance() {
         guard isPlaying else { return }
         guard let p = next?() else { stop(); return }          // end of the book
+        let from = p.startAt > 0 ? clips[p.n]?.words.first { $0[2] >= p.startAt - p.prefix }?[0] : nil
         if let clip = clips[p.n] {
             let s = session
             Task {
                 let url = await url(for: clip.path)
                 guard s == session, isPlaying else { return }
-                if let url { playClip(url, clip: clip, p: p, from: nil, to: nil, listen: true) }
-                else { utter(p.text, at: p.range.location, listen: true) }
+                if let url { playClip(url, clip: clip, p: p, from: from, to: nil, listen: true) }
+                else { utterFrom(p) }
             }
         } else {
-            utter(p.text, at: p.range.location, listen: true)
+            utterFrom(p)
         }
+    }
+
+    private func utterFrom(_ p: Paragraph) {
+        let start = min(max(0, p.startAt), (p.text as NSString).length)
+        utter((p.text as NSString).substring(from: start), at: p.range.location + start, listen: true)
     }
 
     private func url(for path: String) async -> URL? {
@@ -117,6 +131,7 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     private func playClip(_ url: URL, clip: NarrationClip, p: Paragraph, from: Int?, to: Int?, listen: Bool) {
         teardownPlayer()
         let item = AVPlayerItem(url: url)
+        item.audioTimePitchAlgorithm = .spectral          // faster/slower without chipmunk voice
         let player = AVPlayer(playerItem: item)
         self.player = player
         let s = session
@@ -141,7 +156,7 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
             MainActor.assumeIsolated { self?.finishedClip(listen: listen, session: s) }
         }
         if let from { player.seek(to: CMTime(value: CMTimeValue(max(0, from - 40)), timescale: 1000), toleranceBefore: .zero, toleranceAfter: .zero) }
-        player.play()
+        player.playImmediately(atRate: Float(listen ? speed : 1))
     }
 
     private func finishedClip(listen: Bool, session s: Int) {
@@ -163,7 +178,8 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     private func utter(_ text: String, at location: Int, rate: Float = 0.92, listen: Bool) {
         let u = AVSpeechUtterance(string: text)
         u.voice = Self.voice
-        u.rate = AVSpeechUtteranceDefaultSpeechRate * rate
+        u.rate = min(AVSpeechUtteranceMaximumSpeechRate,
+                     AVSpeechUtteranceDefaultSpeechRate * rate * Float(listen ? speed : 1))
         u.postUtteranceDelay = 0.15
         spoken[ObjectIdentifier(u)] = (location, session, listen)
         synth.speak(u)

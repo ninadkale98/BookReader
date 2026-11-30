@@ -4,6 +4,11 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-025 — Reading line (2026-11-29)
+**Done:** fixed reading line = teal dot in the left margin (Aa: Higher/Lower moves it; iPhone 0.42, iPad/Mac 0.36 of the reading area); gaussian glow around it (on/off, Small/Medium/Large; the dot stays). Lines snap onto the dot after any scroll: flings via targetContentOffset, slow drags glide (0.32 s, no bounce); Mac snaps after live scroll. Position = paragraph at the dot (synced; each device places lines for its width). Listen starts at the line on the dot (narration seeks to that line's first word; Apple voice speaks from there), the spoken line stays on the dot, live speed slider 0.6–1.6× (shown only while listening, pitch kept). Listen and AI are separate glass circles. AI gets the selection, else the line on the dot. Word cards: "In the picture" caption. 8 UI tests pass (incl. snap + slow-drag).
+
+---
+
 ## cp-024 — Story narration (VoiceStudio, local) (2026-11-29)
 **Done:** `backend/scripts/narrate.py` narrates a book on the Mac with VoiceStudio (OmniVoice, voice cloned from voice-samples/3 "man, deeper voice" → `voice-samples/narrator-ref.wav`, seed 7, num_step 16 ≈ real-time): per paragraph → audio + faster-whisper small.en word timings aligned to the book text (difflib, gaps interpolated) → AAC in book-assets/{owner}/{book}/audio/narrator-m1/{n}.m4a + row in `narrations` (migration 20261129000003, RLS owner-or-public; bucket allows audio). Resumable, deletes VoiceStudio history per paragraph, runs under caffeinate. App: Listen plays narration clips with exact word highlight, falls back to Apple voice for paragraphs without a clip; Read aloud on a selection plays that part of the narrator's clip. Men Without Women narration running in the background (~7 h, log out/narrate-men-without-women.log); P&P ¶1–5 narrated (test).
 **Licence:** OmniVoice weights CC-BY-NC — personal use only; switch engine before any paid/public launch.

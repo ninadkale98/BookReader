@@ -30,10 +30,11 @@ struct ReaderScreen: View {
                     ZStack(alignment: .bottom) {
                         ReaderView(content: content, textSize: model.textSize, lineSpacing: model.lineSpacing,
                                    start: model.positions[book.id], jumpTo: $jumpTo,
-                                   anchor: model.focusOn ? band.lowerBound : 0, band: model.focusOn ? band : 0...1,
+                                   anchor: readingLine, band: band,
                                    highlight: narrator.word, follow: narrator.isPlaying, handle: handle,
                                    events: events(content))
-                        if model.focusOn { FocusArea(band: band, height: g.size.height) }
+                        if model.focusOn { ReadingGlow(line: readingLine, sigma: glowSigma, height: g.size.height) }
+                        ReadingDot(line: readingLine, height: g.size.height, width: g.size.width)
                         edgeFades
                         rail
                     }
@@ -110,17 +111,22 @@ struct ReaderScreen: View {
         }
     }
 
-    // MARK: focus area geometry
-    private var band: ClosedRange<CGFloat> {
+    // MARK: reading line geometry (fractions of the reading area's height)
+    /// Where the teal dot sits: iPhone a little above the middle, iPad / Mac in the upper third; Aa moves it.
+    private var readingLine: CGFloat {
         #if os(iOS)
         let pad = UIDevice.current.userInterfaceIdiom == .pad
         #else
         let pad = true
         #endif
-        let center = (pad ? 0.38 : 0.45) + model.focusShift
-        let size = (pad ? 0.30 : 0.35) * [0.7, 1.0, 1.4][min(max(model.focusSize, 0), 2)]
-        let top = min(max(0.06, center - size / 2), 0.7)
-        return CGFloat(top)...CGFloat(min(0.94, top + size))
+        return CGFloat(min(max((pad ? 0.36 : 0.42) + model.focusShift, 0.15), 0.8))
+    }
+    /// Width of the soft glow around the line (Aa: Small / Medium / Large).
+    private var glowSigma: CGFloat { [0.06, 0.09, 0.13][min(max(model.focusSize, 0), 2)] }
+    /// What the AI treats as "what I'm reading": the lines inside the glow.
+    private var band: ClosedRange<CGFloat> {
+        let r = model.focusOn ? glowSigma * 1.6 : 0.15
+        return max(0, readingLine - r)...min(1, readingLine + r)
     }
 
     // MARK: top bar — back · chapter + hairline · Contents · Aa
@@ -175,39 +181,63 @@ struct ReaderScreen: View {
         return (title, CGFloat(min(max(f, 0), 1)))
     }
 
-    // MARK: side buttons — Listen / Stop, AI (one glass capsule)
+    // MARK: side buttons — speed (while listening) · Listen / Stop · AI — separate glass circles
     private var rail: some View {
-        VStack(spacing: 2) {
-            Button { toggleListen() } label: {
-                Image(systemName: narrator.isPlaying ? "stop.fill" : "play.fill")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(narrator.isPlaying ? Theme.accent : Theme.text)
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(width: 48, height: 48).contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(narrator.isPlaying ? "Stop reading" : "Listen")
-            Capsule().fill(Color.white.opacity(0.1)).frame(width: 22, height: 1)
-            Button {
-                let f = handle.focusScenes() ?? (lastPos?.sceneN ?? 1, lastPos?.sceneN ?? 1)
-                openChat(from: f.0, to: f.1, quote: nil)
-            } label: {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(Theme.aiGradient)
-                    .frame(width: 48, height: 48).contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Ask AI")
+        VStack(alignment: model.railLeft ? .leading : .trailing, spacing: 12) {
+            if narrator.isPlaying { speedControl.transition(.opacity.combined(with: .scale(scale: 0.9))) }
+            railButton(narrator.isPlaying ? "stop.fill" : "play.fill", label: narrator.isPlaying ? "Stop reading" : "Listen",
+                       tint: narrator.isPlaying ? Theme.accent : Theme.text) { toggleListen() }
+            railButton("sparkles", label: "Ask AI", gradient: true) { openAI() }
         }
-        .padding(.vertical, 4)
-        .glass(Capsule())
-        .opacity(scrolling ? 0.4 : 1)
+        .opacity(scrolling && !narrator.isPlaying ? 0.4 : 1)
         .animation(.easeOut(duration: 0.25), value: scrolling)
         .animation(.snappy, value: narrator.isPlaying)
         .frame(maxWidth: .infinity, alignment: model.railLeft ? .leading : .trailing)
         .padding(.horizontal, 12)
         .padding(.bottom, 30)
+    }
+
+    private func railButton(_ icon: String, label: String, tint: Color = Theme.text, gradient: Bool = false,
+                            action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Group {
+                if gradient { Image(systemName: icon).foregroundStyle(Theme.aiGradient) }
+                else { Image(systemName: icon).foregroundStyle(tint) }
+            }
+            .font(.system(size: 18, weight: .semibold))
+            .contentTransition(.symbolEffect(.replace))
+            .frame(width: 50, height: 50)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .glass(Circle())
+        .accessibilityLabel(label)
+    }
+
+    /// Listening speed — only while listening; changes the voice immediately.
+    private var speedControl: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "tortoise.fill").font(.system(size: 12)).foregroundStyle(Theme.secondary)
+            Slider(value: $narrator.speed, in: 0.6...1.6, step: 0.05).tint(Theme.accent).frame(width: 130)
+            Image(systemName: "hare.fill").font(.system(size: 12)).foregroundStyle(Theme.secondary)
+            Text(String(format: "%.2g×", narrator.speed)).font(Theme.ui(13, .medium)).monospacedDigit()
+                .foregroundStyle(Theme.text).frame(width: 38, alignment: .leading)
+        }
+        .padding(.horizontal, 14).frame(height: 44)
+        .glass(Capsule())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Listening speed")
+    }
+
+    /// AI: about the selected text if there is a selection, otherwise the line on the reading dot.
+    private func openAI() {
+        if let sel = handle.selection() {
+            openChat(from: sel.from, to: sel.to, quote: sel.text)
+        } else {
+            let line = handle.lineAtDot()
+            let f = handle.focusScenes() ?? (line?.n ?? lastPos?.sceneN ?? 1, line?.n ?? lastPos?.sceneN ?? 1)
+            openChat(from: min(f.0, line?.n ?? f.0), to: max(f.1, line?.n ?? f.1), quote: line?.text)
+        }
     }
 
     // MARK: actions
@@ -298,12 +328,19 @@ struct ReaderScreen: View {
         guard let content else { return }
         let skip: Set<String> = ["figure", "table", "equation"]
         let kinds = Dictionary(content.scenes.map { ($0.n, $0.kind) }, uniquingKeysWith: { a, _ in a })
-        var cur: Int? = handle.focusScenes()?.0 ?? lastPos?.sceneN ?? 1
+        let line = handle.lineAtDot()
+        var cur: Int? = line?.n ?? lastPos?.sceneN ?? 1
+        var first = true
         narrator.play {
             while let n = cur {
                 cur = handle.nextScene(n)
-                if skip.contains(kinds[n] ?? "") { continue }
-                if let p = paragraph(n, kinds), !p.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return p }
+                if skip.contains(kinds[n] ?? "") { first = false; continue }
+                guard var p = paragraph(n, kinds), !p.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+                if first, let line, line.n == n {          // start at the line on the reading dot
+                    p.startAt = max(0, line.range.location - p.range.location)
+                }
+                first = false
+                return p
             }
             return nil
         }
@@ -331,37 +368,42 @@ struct ReaderScreen: View {
     }
 }
 
-/// The soft band where the reader reads: text outside is a little dimmer, inside sits on a faint tint.
-/// Every edge is a gradient — no lines.
-struct FocusArea: View {
-    let band: ClosedRange<CGFloat>
+/// Soft gaussian glow around the reading line: brightest on the line, fading smoothly above and below.
+struct ReadingGlow: View {
+    let line: CGFloat
+    let sigma: CGFloat
     let height: CGFloat
-    private let dim = 0.34
-    private let tint = 0.03
-    private let feather: CGFloat = 44
+    private let dim = 0.42
+    private let tint = 0.035
 
     var body: some View {
-        let h = max(height, 1)
-        let t = band.lowerBound, b = band.upperBound, f = feather / h
-        let c = { (x: CGFloat) in min(max(x, 0), 1) }
+        let xs = (0...40).map { CGFloat($0) / 40 }
+        let g = { (x: CGFloat) -> Double in Double(exp(-pow(x - line, 2) / (2 * sigma * sigma))) }
         ZStack {
-            LinearGradient(stops: [
-                .init(color: Theme.background.opacity(dim), location: 0),
-                .init(color: Theme.background.opacity(dim), location: c(t - f)),
-                .init(color: Theme.background.opacity(0), location: c(t)),
-                .init(color: Theme.background.opacity(0), location: c(b)),
-                .init(color: Theme.background.opacity(dim), location: c(b + f)),
-                .init(color: Theme.background.opacity(dim), location: 1),
-            ], startPoint: .top, endPoint: .bottom)
-            LinearGradient(stops: [
-                .init(color: Color.white.opacity(0), location: c(t - f)),
-                .init(color: Color.white.opacity(tint), location: c(t + f / 2)),
-                .init(color: Color.white.opacity(tint), location: c(b - f / 2)),
-                .init(color: Color.white.opacity(0), location: c(b + f)),
-            ], startPoint: .top, endPoint: .bottom)
+            LinearGradient(stops: xs.map { .init(color: Theme.background.opacity(dim * (1 - g($0))), location: $0) },
+                           startPoint: .top, endPoint: .bottom)
+            LinearGradient(stops: xs.map { .init(color: Color.white.opacity(tint * g($0)), location: $0) },
+                           startPoint: .top, endPoint: .bottom)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// The teal dot in the left margin: the reading line. The text moves; the dot stays.
+struct ReadingDot: View {
+    let line: CGFloat
+    let height: CGFloat
+    let width: CGFloat
+    var body: some View {
+        let margin = max(Theme.sideMargin, (width - Theme.maxColumn) / 2)
+        Circle()
+            .fill(Theme.accent)
+            .frame(width: 7, height: 7)
+            .shadow(color: Theme.accent.opacity(0.6), radius: 4)
+            .position(x: max(9, margin - 13), y: line * height)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

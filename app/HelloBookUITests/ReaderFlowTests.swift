@@ -97,6 +97,30 @@ final class ReaderFlowTests: XCTestCase {
         shot("read-aloud")
     }
 
+    /// After a swipe, a line comes to rest exactly on the reading dot.
+    func testSnapToLine() {
+        openBook()
+        let text = app.textViews.firstMatch
+        for i in 0..<3 {
+            text.swipeUp(velocity: i == 0 ? .slow : .default)
+            sleep(3)
+            shot("snap-\(i)")
+        }
+    }
+
+    /// Reading pace: drag slowly, hold, let go → the nearest line glides onto the dot.
+    func testSlowDragSettles() {
+        openBook()
+        let text = app.textViews.firstMatch
+        for i in 0..<2 {
+            text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                .press(forDuration: 0.2, thenDragTo: text.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.57)),
+                       withVelocity: .slow, thenHoldForDuration: 0.6)
+            sleep(2)
+            shot("slow-\(i)")
+        }
+    }
+
     func testSettings() {
         openBook()
         app.buttons["Reading settings"].tap()

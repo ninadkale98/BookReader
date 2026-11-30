@@ -39,22 +39,21 @@ struct SettingsSheet: View {
                     }
 
                     card {
-                        Toggle("Focus area", isOn: binding(\.focusOn)).tint(Theme.accent)
-                        Text("A soft band where you read. The AI knows this is the part you are reading.")
+                        Text("Reading line")
+                        Text("The teal dot marks the line you're reading. The text moves; the dot stays.")
                             .font(Theme.ui(13)).foregroundStyle(Theme.dim)
-                        if model.focusOn {
-                            Divider().overlay(Theme.input)
-                            HStack { Text("Position"); Spacer() }
-                            HStack(spacing: 12) {
-                                Text("Higher").font(Theme.ui(13)).foregroundStyle(Theme.dim)
-                                Slider(value: $model.focusShift, in: -0.2...0.2) { editing in
-                                    if !editing { model.saveSettings() }
-                                }
-                                .tint(Theme.accent)
-                                Text("Lower").font(Theme.ui(13)).foregroundStyle(Theme.dim)
+                        HStack(spacing: 12) {
+                            Text("Higher").font(Theme.ui(13)).foregroundStyle(Theme.dim)
+                            Slider(value: $model.focusShift, in: -0.2...0.2) { editing in
+                                if !editing { model.saveSettings() }
                             }
-                            Text("Size")
-                            Picker("Size", selection: binding(\.focusSize)) {
+                            .tint(Theme.accent)
+                            Text("Lower").font(Theme.ui(13)).foregroundStyle(Theme.dim)
+                        }
+                        Divider().overlay(Theme.input)
+                        Toggle("Glow around the line", isOn: binding(\.focusOn)).tint(Theme.accent)
+                        if model.focusOn {
+                            Picker("Glow", selection: binding(\.focusSize)) {
                                 Text("Small").tag(0); Text("Medium").tag(1); Text("Large").tag(2)
                             }
                             .pickerStyle(.segmented)

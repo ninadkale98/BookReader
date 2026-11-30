@@ -42,10 +42,15 @@ final class ReaderHandle {
     var paragraph: (_ n: Int) -> (text: String, range: NSRange)? = { _ in nil }
     var nextScene: (_ after: Int) -> Int? = { _ in nil }
     var sceneAt: (_ location: Int) -> Int? = { _ in nil }
+    /// The line resting on the reading dot: its paragraph, characters (in the book text) and text.
+    var lineAtDot: () -> (n: Int, range: NSRange, text: String)? = { nil }
+    /// Text the reader has selected right now (if any).
+    var selection: () -> ReaderSelection? = { nil }
 }
 
 /// Continuous, non-editable book text. Scroll = read on; long-press + drag = select → actions.
-/// The reading position is the line at the top of the focus area (`anchor`, a fraction of the view height).
+/// A fixed reading line (the teal dot, `anchor` = fraction of the view height): lines come to rest on it after a
+/// scroll, the spoken line sits on it while listening, and the paragraph on it is the reading position.
 struct ReaderView {
     let content: BookContent
     let textSize: CGFloat
@@ -87,6 +92,24 @@ extension ReaderLayout {
         let sentence = doc.ranges[from].map { self.sentence(at: r.location, in: $0) } ?? text
         return ReaderSelection(text: text, raw: s.substring(with: r), range: r, from: from, to: to, sentence: sentence, isWord: isWord)
     }
+
+    /// The text line nearest to container y: its used rect and its characters.
+    func line(atY y: CGFloat) -> (rect: CGRect, chars: NSRange)? {
+        guard storage.length > 0 else { return nil }
+        let p = CGPoint(x: 1, y: max(0, y))
+        layoutManager.ensureLayout(forBoundingRect: CGRect(x: 0, y: max(0, y - 400), width: container.size.width, height: 800),
+                                   in: container)
+        let g = layoutManager.glyphIndex(for: p, in: container)
+        var gr = NSRange()
+        let used = layoutManager.lineFragmentUsedRect(forGlyphAt: g, effectiveRange: &gr)
+        return (used, layoutManager.characterRange(forGlyphRange: gr, actualGlyphRange: nil))
+    }
+
+    func lineInfo(atY y: CGFloat) -> (n: Int, range: NSRange, text: String)? {
+        guard let l = line(atY: y), let n = scene(at: l.chars.location) else { return nil }
+        let text = (storage.string as NSString).substring(with: l.chars).trimmingCharacters(in: .newlines)
+        return (n, l.chars, text)
+    }
 }
 
 // MARK: - iOS / iPadOS
@@ -118,10 +141,10 @@ final class ReaderTextView: UITextView {
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    /// Top/bottom padding lets the first and last lines reach the focus area.
+    /// Top/bottom padding lets the first and last lines reach the reading line.
     func insets(for size: CGSize) -> UIEdgeInsets {
-        let top = anchor > 0 ? max(24, anchor * size.height - 6) : 24
-        let bottom = anchor > 0 ? max(120, (1 - anchor) * size.height - 60) : 120
+        let top = anchor > 0 ? max(24, anchor * size.height - 20) : 24
+        let bottom = anchor > 0 ? max(120, (1 - anchor) * size.height - 20) : 120
         return UIEdgeInsets(top: top, left: sideInset(size.width), bottom: bottom, right: sideInset(size.width))
     }
 
@@ -134,6 +157,29 @@ final class ReaderTextView: UITextView {
 
     /// y of the reading line in the view's frame.
     var anchorY: CGFloat { anchor > 0 ? anchor * bounds.height : 4 }
+
+    /// The scroll offset that puts the line nearest to `target`'s reading line exactly on the dot.
+    func alignedOffset(_ target: CGFloat) -> CGFloat {
+        let maxY = max(0, contentSize.height - bounds.height)
+        guard anchor > 0, let l = readerLayout.line(atY: target + anchorY - textContainerInset.top) else {
+            return min(max(0, target), maxY)
+        }
+        return min(max(0, l.rect.midY + textContainerInset.top - anchorY), maxY)
+    }
+
+    func lineAtDot() -> (n: Int, range: NSRange, text: String)? {
+        readerLayout.lineInfo(atY: contentOffset.y + anchorY - textContainerInset.top)
+    }
+
+    /// A calm glide (≈0.3 s, no bounce) that rests the nearest line on the reading dot.
+    func settleOnLine(_ done: @escaping () -> Void) {
+        let target = alignedOffset(contentOffset.y)
+        guard abs(target - contentOffset.y) > 0.5 else { done(); return }
+        UIView.animate(withDuration: 0.32, delay: 0, usingSpringWithDamping: 1, initialSpringVelocity: 0,
+                       options: [.allowUserInteraction, .beginFromCurrentState]) {
+            self.contentOffset = CGPoint(x: 0, y: target)
+        } completion: { _ in done() }
+    }
 
     func currentPosition() -> (Int, Double)? {
         guard let doc = coordinator?.doc else { return nil }
@@ -208,21 +254,22 @@ final class ReaderTextView: UITextView {
         }
         layoutIfNeeded()
         guard let y = readerLayout.y(for: n, offset: offset, doc: doc) else { return }
-        let target = min(max(0, y + textContainerInset.top - anchorY), max(0, contentSize.height - bounds.height))
+        let target = alignedOffset(y + textContainerInset.top - anchorY)  // a line exactly on the dot
         setContentOffset(CGPoint(x: 0, y: target), animated: false)       // recorded by UITextView
         if abs(contentOffset.y - target) > 1 { var b = bounds; b.origin.y = target; bounds = b }
     }
 
-    /// Read aloud: keep the spoken word inside the focus area (smoothly).
+    /// Listening: the spoken word's line glides onto the reading dot.
     func reveal(_ r: NSRange, band: ClosedRange<CGFloat>) {
         guard NSMaxRange(r) <= textStorage.length else { return }
         readerLayout.layoutManager.ensureLayout(forCharacterRange: NSRange(location: 0, length: NSMaxRange(r)))
         let rect = readerLayout.rect(of: r)
-        let y = rect.minY + textContainerInset.top - contentOffset.y          // in the view's frame
-        let top = band.lowerBound * bounds.height, bottom = band.upperBound * bounds.height
-        guard y < top || y + rect.height > bottom else { return }
-        let target = rect.minY + textContainerInset.top - (top + (bottom - top) * 0.2)
-        setContentOffset(CGPoint(x: 0, y: min(max(0, target), max(0, contentSize.height - bounds.height))), animated: true)
+        guard let l = readerLayout.line(atY: rect.midY) else { return }
+        let target = min(max(0, l.rect.midY + textContainerInset.top - anchorY), max(0, contentSize.height - bounds.height))
+        guard abs(contentOffset.y - target) > 1, !isTracking else { return }
+        UIView.animate(withDuration: 0.35, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
+            self.contentOffset = CGPoint(x: 0, y: target)
+        } completion: { _ in self.coordinator?.save(self) }
     }
 }
 
@@ -239,6 +286,11 @@ extension ReaderView: UIViewRepresentable {
         }
         handle.nextScene = { [weak c = context.coordinator] n in c?.doc?.order.first { $0 > n } }
         handle.sceneAt = { [weak v] loc in v?.readerLayout.scene(at: loc) }
+        handle.lineAtDot = { [weak v] in v?.lineAtDot() }
+        handle.selection = { [weak v, weak c = context.coordinator] in
+            guard let v, let doc = c?.doc else { return nil }
+            return v.readerLayout.selection(v.selectedRange, doc: doc)
+        }
         return v
     }
 
@@ -292,7 +344,12 @@ extension ReaderView: UIViewRepresentable {
 extension ReaderView.Coordinator: UITextViewDelegate {
     func scrollViewWillBeginDragging(_ s: UIScrollView) { events.onScrolling(true) }
     func scrollViewDidEndDragging(_ s: UIScrollView, willDecelerate d: Bool) {
-        if !d, let v = s as? ReaderTextView { save(v); progress(v, force: true); events.onScrolling(false) }
+        guard !d, let v = s as? ReaderTextView else { return }
+        // slow swipe / finger lifted while still: glide the nearest line onto the reading dot
+        v.settleOnLine { [weak self, weak v] in
+            guard let self, let v else { return }
+            self.save(v); self.progress(v, force: true); self.events.onScrolling(false)
+        }
     }
     func scrollViewDidEndDecelerating(_ s: UIScrollView) {
         if let v = s as? ReaderTextView { save(v); progress(v, force: true); events.onScrolling(false) }
@@ -301,6 +358,15 @@ extension ReaderView.Coordinator: UITextViewDelegate {
         if let v = s as? ReaderTextView { progress(v) }
     }
     func scrollViewDidEndScrollingAnimation(_ s: UIScrollView) { if let v = s as? ReaderTextView { save(v) } }   // Listen follows
+
+    /// Line by line: when the finger lifts, the scroll comes to rest with a line exactly on the reading dot.
+    func scrollViewWillEndDragging(_ s: UIScrollView, withVelocity v: CGPoint, targetContentOffset t: UnsafeMutablePointer<CGPoint>) {
+        guard let tv = s as? ReaderTextView else { return }
+        let maxY = max(0, s.contentSize.height - s.bounds.height)
+        if t.pointee.y <= 0 || t.pointee.y >= maxY { return }     // let the ends bounce naturally
+        if abs(v.y) < 0.2 { t.pointee = s.contentOffset; return } // slow: no fling — settleOnLine glides instead
+        t.pointee.y = tv.alignedOffset(t.pointee.y)
+    }
 
     func textView(_ tv: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
         guard let v = tv as? ReaderTextView, let doc, let sel = v.readerLayout.selection(range, doc: doc) else { return nil }
@@ -412,28 +478,51 @@ final class ReaderTextView: NSTextView {
         return (a, max(a, readerLayout.position(atTopY: y1, doc: doc)?.n ?? a))
     }
 
+    func alignedOffset(_ target: CGFloat) -> CGFloat {
+        let maxY = max(0, frame.height - clipHeight)
+        guard anchor > 0, let l = readerLayout.line(atY: target + anchorY - textContainerOrigin.y) else {
+            return min(max(0, target), maxY)
+        }
+        return min(max(0, l.rect.midY + textContainerOrigin.y - anchorY), maxY)
+    }
+
+    func lineAtDot() -> (n: Int, range: NSRange, text: String)? {
+        guard let clip = enclosingScrollView?.contentView else { return nil }
+        return readerLayout.lineInfo(atY: clip.bounds.minY + anchorY - textContainerOrigin.y)
+    }
+
     func scroll(to n: Int, offset: Double) {
         guard let doc = coordinator?.doc, let sv = enclosingScrollView else { return }
         if let r = doc.ranges[n] ?? doc.ranges[doc.order.last { $0 <= n } ?? 0] {
             readerLayout.layoutManager.ensureLayout(forCharacterRange: NSRange(location: 0, length: NSMaxRange(r)))
         }
         guard let y = readerLayout.y(for: n, offset: offset, doc: doc) else { return }
-        let target = max(0, y + textContainerOrigin.y - anchorY)
+        let target = alignedOffset(y + textContainerOrigin.y - anchorY)
         sv.contentView.scroll(to: NSPoint(x: 0, y: target))
+        sv.reflectScrolledClipView(sv.contentView)
+    }
+
+    /// After a scroll ends (trackpad / wheel): rest a line on the reading dot.
+    func snapToLine() {
+        guard let sv = enclosingScrollView else { return }
+        let target = alignedOffset(sv.contentView.bounds.minY)
+        guard abs(target - sv.contentView.bounds.minY) > 0.5 else { return }
+        NSAnimationContext.runAnimationGroup { ctx in
+            ctx.duration = 0.3
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            sv.contentView.animator().setBoundsOrigin(NSPoint(x: 0, y: target))
+        }
         sv.reflectScrolledClipView(sv.contentView)
     }
 
     func reveal(_ r: NSRange, band: ClosedRange<CGFloat>) {
         guard let sv = enclosingScrollView, NSMaxRange(r) <= (string as NSString).length else { return }
         readerLayout.layoutManager.ensureLayout(forCharacterRange: NSRange(location: 0, length: NSMaxRange(r)))
-        let rect = readerLayout.rect(of: r)
-        let h = sv.contentView.bounds.height
-        let y = rect.minY + textContainerOrigin.y - sv.contentView.bounds.minY
-        let top = band.lowerBound * h, bottom = band.upperBound * h
-        guard y < top || y + rect.height > bottom else { return }
-        let target = max(0, rect.minY + textContainerOrigin.y - (top + (bottom - top) * 0.2))
+        guard let l = readerLayout.line(atY: readerLayout.rect(of: r).midY) else { return }
+        let target = alignedOffset(l.rect.midY + textContainerOrigin.y - anchorY)
+        guard abs(sv.contentView.bounds.minY - target) > 1 else { return }
         NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.3
+            ctx.duration = 0.35
             sv.contentView.animator().setBoundsOrigin(NSPoint(x: 0, y: target))
         }
         sv.reflectScrolledClipView(sv.contentView)
@@ -453,6 +542,14 @@ extension ReaderView: NSViewRepresentable {
         }
         handle.nextScene = { [weak c = context.coordinator] n in c?.doc?.order.first { $0 > n } }
         handle.sceneAt = { [weak tv] loc in tv?.readerLayout.scene(at: loc) }
+        handle.lineAtDot = { [weak tv] in tv?.lineAtDot() }
+        handle.selection = { [weak tv, weak c = context.coordinator] in
+            guard let tv, let doc = c?.doc else { return nil }
+            return tv.readerLayout.selection(tv.selectedRange(), doc: doc)
+        }
+        NotificationCenter.default.addObserver(forName: NSScrollView.didEndLiveScrollNotification, object: sv, queue: .main) { [weak tv] _ in
+            MainActor.assumeIsolated { tv?.snapToLine() }
+        }
         return sv
     }
 
