@@ -6,12 +6,22 @@ struct ShelfView: View {
     @EnvironmentObject var model: AppModel
     let addBook: () -> Void
     let open: (Book) -> Void
+    @State private var account = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
-                Text(model.positions.isEmpty ? "Start reading" : "Pick up where you left off")
-                    .font(Theme.ui(28, .medium)).foregroundStyle(Theme.text).padding(.top, 12)
+                HStack(alignment: .firstTextBaseline) {
+                    Text(model.positions.isEmpty ? "Start reading" : "Pick up where you left off")
+                        .font(Theme.ui(28, .medium)).foregroundStyle(Theme.text)
+                    Spacer()
+                    Button { account = true } label: {
+                        Image(systemName: model.appleLinked ? "person.crop.circle.fill" : "person.crop.circle")
+                            .font(.system(size: 22)).foregroundStyle(Theme.secondary).frame(width: 40, height: 40)
+                    }
+                    .buttonStyle(.plain).accessibilityLabel("Account").accessibilityIdentifier("account")
+                }
+                .padding(.top, 12)
                 let cur = model.currentBook
                 if let cur { hero(cur) }
                 section("Your books", model.ownBooks.filter { $0.id != cur?.id }, add: true)
@@ -21,6 +31,7 @@ struct ShelfView: View {
             .padding(24).frame(maxWidth: 760, alignment: .leading).frame(maxWidth: .infinity)
         }
         .background(Theme.background)
+        .sheet(isPresented: $account) { AccountSheet().environmentObject(model) }
         .refreshable { try? await model.refresh() }
         .task { try? await model.refresh() }
     }

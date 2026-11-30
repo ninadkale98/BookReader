@@ -7,7 +7,32 @@ final class ReaderFlowTests: XCTestCase {
     override func setUp() {
         continueAfterFailure = false
         try? FileManager.default.createDirectory(atPath: "/tmp/hb-ui", withIntermediateDirectories: true)
+        app.launchArguments = ["-hbOnboarded", "YES"]     // skip the first-launch pages (testOnboarding shows them)
         app.launch()
+    }
+
+    /// First launch: feature pages → Sign in with Apple → "Not now" lands on the shelf.
+    func testOnboarding() {
+        app.terminate()
+        app.launchArguments = ["-hbOnboarding"]
+        app.launch()
+        let next = app.buttons["onbContinue"]
+        XCTAssertTrue(next.waitForExistence(timeout: 20))
+        shot("onb-1")
+        for i in 2...4 {
+            next.tap()
+            sleep(1)
+            shot("onb-\(i)")
+        }
+        next.tap()
+        XCTAssertTrue(app.buttons["signInWithApple"].waitForExistence(timeout: 5))
+        sleep(1)
+        shot("onb-5")
+        app.buttons["onbNotNow"].tap()
+        XCTAssertTrue(app.buttons["account"].waitForExistence(timeout: 10))
+        app.buttons["account"].tap()
+        XCTAssertTrue(app.buttons["signInWithApple"].waitForExistence(timeout: 5))
+        shot("account-sheet")
     }
 
     func shot(_ name: String) {
@@ -206,7 +231,7 @@ final class ReaderFlowTests: XCTestCase {
     /// Talk mode with an injected question (local server): answer is spoken by Vincent, then it listens again.
     func testTalkMode() {
         app.terminate()
-        app.launchArguments = ["-hbAPI", "http://127.0.0.1:8931", "-hbOpen", "Pride and Prejudice",
+        app.launchArguments = ["-hbOnboarded", "YES", "-hbAPI", "http://127.0.0.1:8931", "-hbOpen", "Pride and Prejudice",
                                "-hbTalkSay", "Why does Mrs Bennet care so much about Mr Bingley?"]
         app.launch()
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
@@ -226,7 +251,7 @@ final class ReaderFlowTests: XCTestCase {
     /// book's meaning, Browse as a dictionary; My words opens its own feed.
     func testWordsFeed() {
         app.terminate()
-        app.launchArguments = ["-hbBundle", "travel"]
+        app.launchArguments = ["-hbOnboarded", "YES", "-hbBundle", "travel"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Tap to see everything"].waitForExistence(timeout: 25), "learn card")
         XCTAssertEqual(app.staticTexts.matching(identifier: "Tap to see everything").count, 1, "one card at a time")
@@ -259,7 +284,7 @@ final class ReaderFlowTests: XCTestCase {
     /// word-around cards, made fresh by the AI and checked on the server.
     func testWordsAICards() {
         app.terminate()
-        app.launchArguments = ["-hbAPI", "http://127.0.0.1:8931", "-hbBundle", "travel"]
+        app.launchArguments = ["-hbOnboarded", "YES", "-hbAPI", "http://127.0.0.1:8931", "-hbBundle", "travel"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Tap to see everything"].waitForExistence(timeout: 25), "first card")
         var sawGap = false, sawAround = false
@@ -287,7 +312,7 @@ final class ReaderFlowTests: XCTestCase {
     /// because the simulator can't speak; at the end the summary says which words were used well.
     func testWordTalk() {
         app.terminate()
-        app.launchArguments = ["-hbAPI", "http://127.0.0.1:8931", "-hbBundle", "travel",
+        app.launchArguments = ["-hbOnboarded", "YES", "-hbAPI", "http://127.0.0.1:8931", "-hbBundle", "travel",
                                "-hbTalkSay", "On my last holiday my itinerary was too full, so next time I will embark on a slower trip."]
         app.launch()
         XCTAssertTrue(app.buttons["Talk with Vincent"].waitForExistence(timeout: 25), "talk button on the feed")
@@ -310,7 +335,7 @@ final class ReaderFlowTests: XCTestCase {
     /// "Still remember?" (meaning hidden until tapped) → I remembered / I forgot.
     func testLearningUnderline() {
         app.terminate()
-        app.launchArguments = ["-hbOpen", "Pride and Prejudice", "-hbJump", "14"]
+        app.launchArguments = ["-hbOnboarded", "YES", "-hbOpen", "Pride and Prejudice", "-hbJump", "14"]
         app.launch()
         XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 25))
         sleep(8)
@@ -347,7 +372,7 @@ final class ReaderFlowTests: XCTestCase {
 
     func testSentenceAskAI() {
         app.terminate()
-        app.launchArguments = ["-hbOpen", "Pride and Prejudice", "-hbJump", "5"]   // a long paragraph on screen
+        app.launchArguments = ["-hbOnboarded", "YES", "-hbOpen", "Pride and Prejudice", "-hbJump", "5"]   // a long paragraph on screen
         app.launch()
         XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 25))
         sleep(6)

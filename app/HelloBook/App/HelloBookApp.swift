@@ -4,6 +4,15 @@ import SwiftUI
 struct HelloBookApp: App {
     @StateObject private var model = AppModel()
 
+    init() {
+        #if DEBUG
+        // UI tests: `-hbOnboarding` shows the first-launch pages again (others pass `-hbOnboarded YES` to skip them)
+        if ProcessInfo.processInfo.arguments.contains("-hbOnboarding") {
+            UserDefaults.standard.set(false, forKey: AppModel.onboardedKey)
+        }
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()

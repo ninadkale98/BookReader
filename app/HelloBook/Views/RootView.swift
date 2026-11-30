@@ -11,6 +11,7 @@ struct RootView: View {
     @State private var picking = false
     @State private var importing: (data: Data, name: String)?
     @State private var pickError: String?
+    @AppStorage(AppModel.onboardedKey) private var onboarded = false
 
     var body: some View {
         ZStack {
@@ -18,6 +19,8 @@ struct RootView: View {
             switch model.phase {
             case .starting:
                 ProgressView().tint(Theme.secondary)
+            case .signIn:
+                OnboardingView(signInOnly: true) { Task { await model.start() } }
             case .failed(let msg):
                 VStack(spacing: 16) {
                     Text(msg).font(Theme.ui(16)).foregroundStyle(Theme.secondary).multilineTextAlignment(.center)
@@ -47,6 +50,12 @@ struct RootView: View {
                     }
                 }
                 .animation(.easeOut(duration: 0.2), value: path.isEmpty)
+                .overlay {
+                    if !onboarded {
+                        OnboardingView { withAnimation(.easeOut(duration: 0.3)) { onboarded = true } }
+                            .transition(.opacity)
+                    }
+                }
             }
         }
         .task {

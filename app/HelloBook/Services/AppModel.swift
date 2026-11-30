@@ -5,7 +5,7 @@ import SwiftUI
 /// App state: silent account, the shelf, reading positions and settings.
 @MainActor
 final class AppModel: ObservableObject {
-    enum Phase: Equatable { case starting, ready, failed(String) }
+    enum Phase: Equatable { case starting, ready, signIn, failed(String) }
 
     @Published var phase: Phase = .starting
     @Published var books: [Book] = []
@@ -39,6 +39,10 @@ final class AppModel: ObservableObject {
         }
     }
     @Published var savedWords: [SavedWord] = []
+    // Sign in with Apple (Services/AppleAccount.swift)
+    @Published var appleLinked = false
+    @Published var appleName: String?
+    var appleSwitch: (access: String, refresh: String)?
 
     let supabase = SupabaseClient(supabaseURL: Config.supabaseURL, supabaseKey: Config.supabasePublishableKey)
     lazy var api = API(model: self)
@@ -50,22 +54,25 @@ final class AppModel: ObservableObject {
     func start() async {
         phase = .starting
         do {
-            try await signIn()
+            guard try await signIn() else { phase = .signIn; return }
             try await refresh()
             await loadSettings()
             await loadWords()
             phase = .ready
-            Task { await words.loadBundles(); await words.loadProgress() }
+            Task { await words.loadBundles(); await words.loadProgress(); await refreshAccount() }
         } catch {
             phase = .failed(Self.friendly(error))
         }
     }
 
-    private func signIn() async throws {
-        if let s = try? await supabase.auth.session, !s.isExpired {
+    /// → false when this install is on an Apple account whose session is gone: sign in with Apple again
+    /// (never fall back to the device's silent account — that's a different account).
+    private func signIn() async throws -> Bool {
+        if let s = try? await supabase.auth.session {
             userId = s.user.id
-            return
+            return true
         }
+        if UserDefaults.standard.bool(forKey: Self.appleAccountKey) { return false }
         var creds = Keychain.load()
         if creds == nil {
             creds = try await api.createSilentAccount()
@@ -73,6 +80,7 @@ final class AppModel: ObservableObject {
         }
         let session = try await supabase.auth.signIn(email: creds!.email, password: creds!.password)
         userId = session.user.id
+        return true
     }
 
     func accessToken() async throws -> String {
@@ -150,7 +158,7 @@ final class AppModel: ObservableObject {
     }
 
     // MARK: settings (synced)
-    private func loadSettings() async {
+    func loadSettings() async {
         struct S: Decodable {
             let text_size: Int; let gestures_seen: Bool; let line_spacing: Double; let focus_on: Bool
             let focus_shift: Double; let focus_size: Int; let rail_left: Bool; let my_language: String?
