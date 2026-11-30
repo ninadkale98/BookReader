@@ -1,5 +1,15 @@
 # TODO
 
+## App — agreed order (2026-11-29)
+- [ ] (now) Background listening + lock screen / Control Centre + AirPods: press = play/pause, double press = ask AI (hands-free, answer read aloud, story resumes; locked → skip paragraph)
+- [ ] "Previously…" recap card after 12 h away (+ "Story so far" in Contents)
+- [ ] Who's who — Contents tab "People" (characters met so far, spoiler-free); Meaning on a character name → character card
+- [ ] Easy English pill at the reading line (simpler version under the paragraph; on/off in Aa)
+- [ ] Bookmarks (top bar icon; Contents tab "Bookmarks"). No highlights.
+- [ ] NEXT: automatic narration on upload (cloud GPU, ≈$0.10–0.20/book) + expressive narration + music (docs/NARRATION.md)
+- [ ] END: Words practice — swipe cards; user will provide a design doc
+- [ ] VERY END: Sign in with Apple + account recovery (before anyone else uses the app); rotate keys pasted in chat
+
 ## Ingestion
 - [ ] ~~Novels without AI~~ — skipped (2026-11-29). label plain prose pages with code rules only; send to DeepSeek only pages the rules are unsure about. Needs careful testing on the suite (target: novels ≈ free).
 - [ ] Two-column papers (BERT test 91/111): bold run-in paragraphs, inline formula regions, references across columns, tables without ruling lines.
