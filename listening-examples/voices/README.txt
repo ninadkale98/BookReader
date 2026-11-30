@@ -8,3 +8,9 @@ from the same reference clip), the same lines, pauses and piano bed (round-2 "me
   kokoro-piano.m4a     Kokoro 82M, stock voices (can't clone)  Apache; hosted $0.50/book; no emotion
 
 Checked: transcribed back — no skipped or invented lines in any of them.
+
+fish-directed-piano.m4a (new) — Fish Drama 3 with the AI director: DeepSeek cast the characters (Kafuku: male,
+middle-aged, low, "calm, measured, slightly weary"; Misaki: female, young adult, "clear, direct, guarded, a hint of
+defiance"), designed their voices, and gave every line its own direction ("cool, firm", "musing, to herself",
+"dry, with a touch of irony") and pause. fish-directed-script.json = the director's full script.
+Compare with fish-piano.m4a: same model and passage, no direction.
