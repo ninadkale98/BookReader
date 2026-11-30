@@ -9,10 +9,15 @@
 - [x] Bookmarks (top bar icon; Contents tab "Bookmarks"). No highlights.
 - [x] Talk mode: voice conversation with Vincent (HeyGen Turbo via OpenRouter), pause 1.2 s to send (was: say "done"), interrupt by talking, AirPods double press (cp-027)
 - [x] ✦ hold-to-talk + slide up to lock; word pronunciation with Vincent; gapless narration (cp-027)
-- [ ] NEXT: listen to `listening-examples/` and choose (music? which bed? character voices?) → automatic narration on upload (cloud GPU, ≈$0.10–0.20/book) + expressive narration + music (docs/NARRATION.md)
+- [x] Full-cast expressive narration (Fish Drama 3 on Runpod, AI director) — Men Without Women done 2026-11-30 (≈$0.76)
+- [ ] **Deploy automatic narration** (code + tests done, `backend/app/narration.py`): needs the user's OK to run `fly deploy --remote-only` (blocked overnight by the permission check). Runpod key is staged as a Fly secret.
+- [ ] Pre-built GPU server image: first GitHub build ran out of disk (base image ~40 GB) — slimmer image or bigger runner
+- [ ] Voice library + character voices are OmniVoice (non-commercial) designs → regenerate with Qwen3-TTS VoiceDesign before launch; ask Fish about the "Hosted Service" clause
+- [ ] Word timings on the GPU pod (faster than the worker CPU)
+- [ ] Mood-following music (library of beds + cues); app has one piano loop, off by default
 - [x] Words practice — swipe cards (right = know it, left = still learning; tap flips; Vincent says the word; still-learning words first next time)
 - [ ] Words practice v2 — user will send a design doc + more default words
-- [ ] VERY END: Sign in with Apple + account recovery (before anyone else uses the app); rotate keys pasted in chat
+- [ ] VERY END: Sign in with Apple + account recovery (before anyone else uses the app); rotate keys pasted in chat (incl. the Runpod key)
 
 ## Ingestion
 - [ ] ~~Novels without AI~~ — skipped (2026-11-29). label plain prose pages with code rules only; send to DeepSeek only pages the rules are unsure about. Needs careful testing on the suite (target: novels ≈ free).
