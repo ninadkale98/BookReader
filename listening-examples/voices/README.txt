@@ -14,3 +14,7 @@ middle-aged, low, "calm, measured, slightly weary"; Misaki: female, young adult,
 defiance"), designed their voices, and gave every line its own direction ("cool, firm", "musing, to herself",
 "dry, with a touch of irony") and pause. fish-directed-script.json = the director's full script.
 Compare with fish-piano.m4a: same model and passage, no direction.
+
+fish-directed-OWN-GPU-piano.m4a (new) — the same directed script, made on OUR rented GPU (Runpod H100, SGLang-Omni,
+full Fish Drama 3 checkpoint) instead of OpenRouter. Same accuracy when transcribed back. Measured: 27 lines in 13 s;
+at 128 lines in parallel 23× real time → a 500k-char book ≈ 18 GPU-minutes ≈ $0.80 (community H100) / $1.30 (secure).
