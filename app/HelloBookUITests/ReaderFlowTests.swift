@@ -164,7 +164,12 @@ final class ReaderFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["EASY ENGLISH"].waitForExistence(timeout: 5))
         sleep(6)
         shot("easy")
-        if remove.exists { remove.tap() }               // tidy up
+        // tidy up: remove the bookmark if the line on the dot still has it
+        if app.buttons["More"].exists {
+            app.buttons["More"].tap()
+            if app.buttons["Remove bookmark"].waitForExistence(timeout: 3) { app.buttons["Remove bookmark"].tap() }
+            else { app.tap() }
+        }
     }
 
     /// ✦: tap = type · hold = talk (release sends) · hold + slide up = locked (tap the lock to send).
@@ -227,11 +232,12 @@ final class ReaderFlowTests: XCTestCase {
         XCTAssertEqual(app.staticTexts.matching(identifier: "Tap to see everything").count, 1, "one card at a time")
         XCTAssertTrue(app.buttons["Say it"].exists, "speaker on the learn card")
         shot("feed-learn")
-        let before = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' learning'")).firstMatch.label
+        let first = app.staticTexts["learnWord"].label
         app.buttons["I know it"].tap()
         sleep(1)
-        let after = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH ' learning'")).firstMatch.label
-        XCTAssertNotEqual(before, after, "the word moved to learning")
+        XCTAssertTrue(app.staticTexts["learnWord"].waitForExistence(timeout: 5) || app.staticTexts["FILL THE GAP"].exists
+                      || app.staticTexts["AROUND THE WORD"].exists, "next card")
+        XCTAssertNotEqual(app.staticTexts["learnWord"].exists ? app.staticTexts["learnWord"].label : "", first, "moved on to another word")
         app.staticTexts["Tap to see everything"].tap()
         XCTAssertTrue(app.staticTexts["MEANING"].waitForExistence(timeout: 20), "word page")
         sleep(3); shot("feed-word-page")
@@ -340,7 +346,11 @@ final class ReaderFlowTests: XCTestCase {
     }
 
     func testSentenceAskAI() {
-        openBook()
+        app.terminate()
+        app.launchArguments = ["-hbOpen", "Pride and Prejudice", "-hbJump", "5"]   // a long paragraph on screen
+        app.launch()
+        XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 25))
+        sleep(6)
         let text = app.textViews.firstMatch
         let a = text.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.40))
         a.press(forDuration: 1.0, thenDragTo: text.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.47)))

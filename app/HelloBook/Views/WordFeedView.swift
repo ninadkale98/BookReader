@@ -309,6 +309,7 @@ struct LearnCardView: View {
             }
             Text(item.term).font(Theme.ui(item.term.count > 18 ? 30 : 40, .medium)).foregroundStyle(Theme.text)
                 .multilineTextAlignment(.center).minimumScaleFactor(0.6)
+                .accessibilityIdentifier("learnWord")
             Button(action: say) {
                 Image(systemName: "speaker.wave.2.fill").font(.system(size: 20)).foregroundStyle(Theme.accent)
                     .frame(width: 56, height: 56).glass(Circle())
