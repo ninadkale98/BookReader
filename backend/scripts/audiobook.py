@@ -499,7 +499,19 @@ def assemble(book: dict, script: dict, scenes: list[dict], work: Path, folder: s
             sf.write(str(wav), audio, sr)
             dur = len(audio) / sr
             segs, _ = asr.transcribe(str(wav), word_timestamps=True, language="en", beam_size=1, vad_filter=False)
-            words = narrate.align(text_by_n[n], [w for s in segs for w in (s.words or [])], dur)
+            heard_w = [w for s in segs for w in (s.words or [])]
+            words = narrate.align(text_by_n[n], heard_w, dur)
+            # check: the recognizer must hear (most of) the book's own words, else keep the old clip and flag it
+            import difflib
+            bw = [narrate.norm(m.group()) for m in narrate.WORD.finditer(text_by_n[n])]
+            hw = [narrate.norm(w.word) for w in heard_w if narrate.norm(w.word)]
+            match = sum(b.size for b in difflib.SequenceMatcher(a=bw, b=hw, autojunk=False).get_matching_blocks())
+            ratio = match / max(1, len(bw))
+            if len(bw) >= 8 and ratio < 0.75:
+                with (work / "flagged.txt").open("a") as fh:
+                    fh.write(f"{ch} {n} {ratio:.2f}\n")
+                log(f"  ¶{n}: only {ratio:.0%} of the words heard — kept the old clip, flagged")
+                continue
             m4a = out / f"{n}.m4a"
             subprocess.run(["afconvert", "-f", "m4af", "-d", "aac", str(wav), str(m4a)], check=True)
             path = f"{book['user_id']}/{book['id']}/audio/{folder}/{n}.m4a"
