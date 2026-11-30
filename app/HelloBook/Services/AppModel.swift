@@ -59,6 +59,7 @@ final class AppModel: ObservableObject {
             await loadSettings()
             await loadWords()
             phase = .ready
+            words.savedWords = { [unowned self] in self.savedWords }
             Task { await words.loadBundles(); await words.loadProgress(); await refreshAccount() }
         } catch {
             phase = .failed(Self.friendly(error))

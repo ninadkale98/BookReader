@@ -1,5 +1,8 @@
 import Foundation
 import Supabase
+#if os(iOS)
+import WidgetKit
+#endif
 
 // Words v2 (docs/WORDS.md): lists (My words + bundles), learning progress, the three stages and the feed picker.
 
@@ -139,7 +142,34 @@ final class WordsStore: ObservableObject {
     @Published private(set) var progress: [String: [String: WordProgress]] = [:] // list → word → progress
 
     private let client: () -> SupabaseClient
+    var savedWords: () -> [SavedWord] = { [] }
     init(client: @escaping () -> SupabaseClient) { self.client = client }
+
+    /// The widget's list (home / lock screen): words being learned (any list), else the reader's saved words.
+    func publishWidget() {
+        #if os(iOS)
+        struct W: Codable { let term: String; let meaning: String?; let list: String; let listTitle: String }
+        var out: [W] = []
+        let saved = savedWords()
+        for (list, words) in progress {
+            for (w, p) in words where p.stage == .learning {
+                if list == "mine", let s = saved.first(where: { $0.word.lowercased() == w }) {
+                    out.append(W(term: s.card.word, meaning: s.card.meaning, list: "mine", listTitle: "My words"))
+                } else if let e = entries[list]?.first(where: { $0.term.lowercased() == w }) {
+                    out.append(W(term: e.term, meaning: e.meaning, list: list,
+                                 listTitle: bundles.first { $0.id == list }?.title ?? "Words"))
+                }
+            }
+        }
+        if out.isEmpty {
+            out = saved.prefix(20).map { W(term: $0.card.word, meaning: $0.card.meaning, list: "mine", listTitle: "My words") }
+        }
+        guard let d = try? JSONEncoder().encode(Array(out.shuffled().prefix(30))),
+              let defaults = UserDefaults(suiteName: "group.com.ninadkale.hellobook") else { return }
+        defaults.set(d, forKey: "hb.widgetWords")
+        WidgetCenter.shared.reloadTimelines(ofKind: "HelloBookWords")
+        #endif
+    }
 
     /// Bundles and all their entries (≈ 900 small rows — one request, so every bundle can show its counts).
     func loadBundles() async {
@@ -171,6 +201,7 @@ final class WordsStore: ObservableObject {
         var map: [String: [String: WordProgress]] = [:]
         for p in all { map[p.list, default: [:]][p.word] = p }
         progress = map
+        publishWidget()
     }
 
     func items(_ list: WordList, saved: [SavedWord]) -> [LearnItem] {
@@ -208,6 +239,7 @@ final class WordsStore: ObservableObject {
     private func save(_ p: WordProgress) {
         progress[p.list, default: [:]][p.word] = p
         Task { _ = try? await client().from("word_progress").upsert(p).execute() }
+        publishWidget()
     }
 
     /// Words to underline while reading: saved words (unless known) + bundle words the reader has started.
