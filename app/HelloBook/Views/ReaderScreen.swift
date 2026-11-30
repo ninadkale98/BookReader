@@ -298,7 +298,8 @@ struct ReaderScreen: View {
             if narrator.isPlaying { speedControl.transition(.opacity.combined(with: .scale(scale: 0.9))) }
             railButton(narrator.isPlaying ? "stop.fill" : "play.fill", label: narrator.isPlaying ? "Stop reading" : "Listen",
                        tint: narrator.isPlaying ? Theme.accent : Theme.text) { toggleListen() }
-            railButton("sparkles", label: "Ask AI", gradient: true) { openAI() }
+            if let chat = chatHolder.chat { aiButton(chat) }
+            else { railButton("sparkles", label: "Ask AI", gradient: true) { openAI() } }
         }
         .opacity(scrolling && !narrator.isPlaying ? 0.4 : 1)
         .animation(.easeOut(duration: 0.25), value: scrolling)
@@ -323,6 +324,32 @@ struct ReaderScreen: View {
         .buttonStyle(.plain)
         .glass(Circle())
         .accessibilityLabel(label)
+    }
+
+    /// ✦ — tap: type a question · hold: talk (release sends; slide up to lock).
+    private func aiButton(_ chat: ChatController) -> some View {
+        Image(systemName: "sparkles")
+            .foregroundStyle(Theme.aiGradient)
+            .font(.system(size: 18, weight: .semibold))
+            .frame(width: 50, height: 50)
+            .contentShape(Circle())
+            .glass(Circle())
+            .holdToTalk(chat: chat, onTap: { openAI() }, begin: { beginVoice() })
+            .accessibilityLabel("Ask AI")
+            .accessibilityHint("Tap to type, or hold to talk")
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { openAI() }
+    }
+
+    /// Hold ✦: listen straight away, about the selection or the line on the reading dot.
+    private func beginVoice() {
+        narrator.stop()
+        guard let chat = chatHolder.chat else { return }
+        let sel = handle.selection()
+        let line = handle.lineAtDot()
+        let f = handle.focusScenes() ?? (line?.n ?? 1, line?.n ?? 1)
+        let from = sel?.from ?? min(f.0, line?.n ?? f.0), to = sel?.to ?? max(f.1, line?.n ?? f.1)
+        Task { await chat.beginVoice(from: from, to: to, quote: sel?.text ?? line?.text) }
     }
 
     /// Listening speed — vertical, only while listening; changes the voice immediately. Up = faster.
@@ -390,6 +417,7 @@ struct ReaderScreen: View {
             narrator.sign = { [model] path in await model.coverURL(path) }      // signed Storage URL (audio too)
             let starts = Set(content?.chapters.map(\.firstScene) ?? [])
             narrator.isChapterStart = { starts.contains($0) }
+            if chatHolder.chat == nil { chatHolder.chat = ChatController(model: model, book: book) }
             setupRemote()
             narrator.onParagraph = { n, start in
                 npTiming = chapterTiming(n, start: start)

@@ -154,6 +154,37 @@ final class ReaderFlowTests: XCTestCase {
         if remove.exists { remove.tap() }               // tidy up
     }
 
+    /// ✦: tap = type · hold = talk (release sends) · hold + slide up = locked (tap the lock to send).
+    func testAIButtonGestures() {
+        openBook()
+        let ai = app.otherElements["Ask AI"].exists ? app.otherElements["Ask AI"] : app.buttons["Ask AI"]
+        XCTAssertTrue(ai.waitForExistence(timeout: 5))
+        ai.tap()
+        XCTAssertTrue(app.textFields["Ask a question"].waitForExistence(timeout: 5) || app.textViews["Ask a question"].exists,
+                      "tap opens the panel to type")
+        shot("ai-tap")
+        app.swipeDown(velocity: .fast)                       // close the panel
+        sleep(2)
+        // hold → listening
+        let c = ai.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        c.press(forDuration: 1.6)
+        sleep(1)
+        shot("ai-hold-released")
+        sleep(6)
+        // hold + slide up → locked
+        let ai2 = app.otherElements["Ask AI"].exists ? app.otherElements["Ask AI"] : app.buttons["Ask AI"]
+        if ai2.waitForExistence(timeout: 10) {
+            let from = ai2.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.8, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -140)),
+                       withVelocity: .slow, thenHoldForDuration: 0.4)
+            XCTAssertTrue(app.buttons["Send"].waitForExistence(timeout: 5), "locked: lock button to send")
+            shot("ai-locked")
+            app.buttons["Send"].tap()
+            sleep(3)
+            shot("ai-sent")
+        }
+    }
+
     func testSettings() {
         openBook()
         app.buttons["Reading settings"].tap()

@@ -10,6 +10,9 @@ final class ChatController: ObservableObject {
     @Published var tool: String?
     @Published var error: String?
     @Published var isOpen = false
+    /// Hold → slide up: recording continues hands-off until the reader taps the lock (send) or ✕ (cancel).
+    @Published var locked = false
+    @Published private(set) var listeningSince: Date?
     let recorder = Recorder()
 
     private let model: AppModel
@@ -71,14 +74,31 @@ final class ChatController: ObservableObject {
         isOpen = true
     }
 
+    /// Hold ✦ on the page: open straight into listening; release (or the lock) sends; nothing said → closes quietly.
+    func beginVoice(from: Int, to: Int, quote: String?) async {
+        openedByHold = true
+        await open(from: from, to: to, quote: quote)
+        await startListening()
+    }
+
+    func cancelRecording() {
+        if phase == .listening { _ = recorder.stop() }
+        phase = .idle
+        locked = false
+        listeningSince = nil
+        if openedByHold { close() }
+    }
+
     func startListening() async {
         error = nil
         guard await Recorder.requestPermission() else { error = "Microphone access is off — allow it in Settings."; return }
-        if recorder.start() { phase = .listening } else { error = "Couldn’t start the microphone." }
+        if recorder.start() { phase = .listening; listeningSince = Date() } else { error = "Couldn’t start the microphone." }
     }
 
     func stopListening() {
         guard phase == .listening else { return }
+        locked = false
+        listeningSince = nil
         guard let audio = recorder.stop() else {          // nothing said → close quietly (if the hold opened us)
             phase = .idle
             if openedByHold { close() }
@@ -186,7 +206,8 @@ struct ChatPanel: View {
     private var header: some View {
         VStack(spacing: 2) {
             Text("Ask about this book").font(Theme.ui(18, .medium)).foregroundStyle(Theme.text)
-            Text(chat.phase == .listening ? "Listening…" : "Knows this book and your past chats")
+            Text(chat.phase == .listening ? (chat.locked ? "Listening… tap the lock to send" : "Listening… let go to send")
+             : "Knows this book and your past chats")
                 .font(Theme.ui(13)).foregroundStyle(chat.phase == .listening ? Theme.accent : Theme.dim)
         }
         .padding(.vertical, 10)
@@ -255,7 +276,10 @@ struct ChatPanel: View {
             if let q = pendingQuote { Text("“\(q)”").font(Theme.ui(13)).italic().foregroundStyle(Theme.secondary).lineLimit(2) }
             HStack(spacing: 10) {
                 if chat.phase == .hearing { ProgressView().controlSize(.small); Text("…").foregroundStyle(Theme.secondary) }
-                else { Wave(level: CGFloat(recorder.level)); Text("Listening… let go to send").foregroundStyle(Theme.secondary) }
+                else {
+                    Wave(level: CGFloat(recorder.level))
+                    Text(chat.locked ? "Listening… tap the lock to send" : "Listening… let go to send").foregroundStyle(Theme.secondary)
+                }
             }.font(Theme.ui(15))
         }
         .padding(12)
@@ -266,7 +290,38 @@ struct ChatPanel: View {
 
     private var pendingQuote: String? { chat.quote }
 
-    private var inputBar: some View {
+    @ViewBuilder private var inputBar: some View {
+        if chat.locked { lockedBar } else { typingBar }
+    }
+
+    /// Locked recording: ✕ cancel · timer · 🔒 tap to send.
+    private var lockedBar: some View {
+        HStack(spacing: 14) {
+            Button { chat.cancelRecording() } label: {
+                Image(systemName: "xmark").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.secondary)
+                    .frame(width: 44, height: 44).glass(Circle())
+            }
+            .buttonStyle(.plain).accessibilityLabel("Cancel")
+            HStack(spacing: 8) {
+                Circle().fill(Color(hex: 0xE0675A)).frame(width: 8, height: 8)
+                TimelineView(.periodic(from: .now, by: 1)) { t in
+                    let secs = Int(t.date.timeIntervalSince(chat.listeningSince ?? t.date))
+                    Text(String(format: "%d:%02d", secs / 60, secs % 60)).monospacedDigit()
+                }
+                Wave(level: CGFloat(recorder.level))
+            }
+            .font(Theme.ui(15, .medium)).foregroundStyle(Theme.text)
+            .frame(maxWidth: .infinity)
+            Button { Haptics.tick(); chat.stopListening() } label: {
+                Image(systemName: "lock.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.onAccent)
+                    .frame(width: 48, height: 48).glass(Circle(), tint: Theme.accent)
+            }
+            .buttonStyle(.plain).accessibilityLabel("Send")
+        }
+        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 28)
+    }
+
+    private var typingBar: some View {
         HStack(spacing: 10) {
             TextField("Ask a question", text: $draft, axis: .vertical)
                 .font(Theme.ui(16)).lineLimit(1...4).focused($typing)
@@ -279,15 +334,13 @@ struct ChatPanel: View {
                         .frame(width: 46, height: 46).glass(Circle(), tint: Theme.accent)
                 }.buttonStyle(.plain).accessibilityLabel("Send")
             } else {
-                // hold-to-talk: only this button records inside the chat
+                // hold to talk · slide up to lock (same gesture as ✦ on the page)
                 Image(systemName: chat.phase == .listening ? "waveform" : "mic.fill")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(chat.phase == .listening ? Theme.onAccent : Theme.text)
                     .frame(width: 48, height: 48)
                     .glass(Circle(), tint: chat.phase == .listening ? Theme.accent : nil)
-                    .gesture(DragGesture(minimumDistance: 0)
-                        .onChanged { _ in if chat.phase == .idle { Haptics.tick(); Task { await chat.startListening() } } }
-                        .onEnded { _ in chat.stopListening() })
+                    .holdToTalk(chat: chat, delay: 0) { Task { await chat.startListening() } }
                     .accessibilityLabel("Hold to talk")
             }
         }
@@ -349,5 +402,76 @@ struct Wave: View {
                 }
             }.frame(height: 26)
         }
+    }
+}
+
+
+// MARK: - Hold to talk (✦ on the page and the mic in the panel)
+/// Press and hold → `begin` (after `delay` s; a quick tap calls `onTap` instead). Release → send.
+/// While holding, slide up past the lock → locked: keeps recording after the finger lifts (tap the lock to send).
+struct HoldToTalk: ViewModifier {
+    @ObservedObject var chat: ChatController
+    var delay: Double
+    var onTap: (() -> Void)?
+    var begin: () -> Void
+    @State private var pressing = false
+    @State private var started = false
+    @State private var lift: CGFloat = 0
+
+    private let lockDistance: CGFloat = 70
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .top) {
+                if started && !chat.locked {
+                    VStack(spacing: 4) {
+                        Image(systemName: "lock.fill").font(.system(size: 14, weight: .semibold))
+                        Image(systemName: "chevron.up").font(.system(size: 11, weight: .bold))
+                    }
+                    .foregroundStyle(lift > lockDistance * 0.6 ? Theme.accent : Theme.text)
+                    .frame(width: 40, height: 64)
+                    .glass(Capsule())
+                    .offset(y: -78 - min(lift, lockDistance) * 0.4)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                    .allowsHitTesting(false)
+                }
+            }
+            .animation(.snappy(duration: 0.2), value: started)
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { v in
+                    if !pressing {
+                        pressing = true
+                        if delay <= 0 { start() } else {
+                            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { if pressing && !started { start() } }
+                        }
+                    }
+                    lift = max(0, -v.translation.height)
+                    if started && !chat.locked && lift > lockDistance {
+                        Haptics.tick()
+                        chat.locked = true
+                    }
+                }
+                .onEnded { _ in
+                    let wasStarted = started
+                    pressing = false
+                    started = false
+                    lift = 0
+                    if !wasStarted { onTap?(); return }
+                    if !chat.locked { chat.stopListening() }
+                })
+    }
+
+    private func start() {
+        guard chat.phase == .idle else { return }
+        started = true
+        Haptics.tick()
+        begin()
+    }
+}
+
+extension View {
+    func holdToTalk(chat: ChatController, delay: Double = 0.25, onTap: (() -> Void)? = nil,
+                    begin: @escaping () -> Void) -> some View {
+        modifier(HoldToTalk(chat: chat, delay: delay, onTap: onTap, begin: begin))
     }
 }
