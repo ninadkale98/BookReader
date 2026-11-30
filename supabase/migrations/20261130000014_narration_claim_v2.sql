@@ -1,6 +1,9 @@
 -- Workers from 2026-11-30 (subtle narration style, warm-GPU grace) claim through claim_narration_job_v2.
 -- The old function claims nothing, so a worker still running older code finishes its background work but never
 -- starts a new book with the old behaviour.
+-- pod_warm_until: set by the worker holding a warm GPU (handing over, or idle grace) so other workers leave the next
+-- book to it; it expires on its own if that worker dies.
+alter table public.narration_jobs add column if not exists pod_warm_until timestamptz;
 create or replace function public.claim_narration_job_v2(worker text, stale_minutes int default 90, max_attempts int default 2)
 returns setof public.narration_jobs language plpgsql security definer set search_path = public as $$
 begin
