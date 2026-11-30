@@ -73,6 +73,7 @@ struct RootView: View {
             importSheet.frame(minWidth: 480, minHeight: 560)
         }
         #endif
+        .nightReading()
         .alert("Can't add this book", isPresented: Binding(get: { pickError != nil }, set: { if !$0 { pickError = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(pickError ?? "") }

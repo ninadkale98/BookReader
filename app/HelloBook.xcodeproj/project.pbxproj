@@ -17,6 +17,7 @@
 		30ABEF929E0FA1A842A51084 /* Words.swift in Sources */ = {isa = PBXBuildFile; fileRef = F23C7CC539118BBD8862A9DA /* Words.swift */; };
 		3B963D5CDE231FF728C56052 /* LICENSE-cmudict.txt in Resources */ = {isa = PBXBuildFile; fileRef = BD7785398952462DABFBB823 /* LICENSE-cmudict.txt */; };
 		4F41B77219B4AE94348001C0 /* cmudict.tsv in Resources */ = {isa = PBXBuildFile; fileRef = 92837E84AA9B982D4ED24A53 /* cmudict.tsv */; };
+		60468E733CCD3EDE7F1DBDAB /* RemoteControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4E6DABDBF416FF2A0DAC9E8 /* RemoteControls.swift */; };
 		6454D8CE0AD5C7C702E8177B /* ReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 093FA30AD43EED487D10D9C9 /* ReaderView.swift */; };
 		66BA9F54565C383F2016D9CF /* FirstLaunchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79BD3D8BE3A7129862B28EB9 /* FirstLaunchView.swift */; };
 		6D05DDAC9A218B45C24CB5F8 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3AEA3CAAE3E80153CB08662 /* AppModel.swift */; };
@@ -92,6 +93,7 @@
 		D4CABA88161928DB235166BC /* WordCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordCardView.swift; sourceTree = "<group>"; };
 		DE989DA6C872CA10F61D3441 /* Recorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recorder.swift; sourceTree = "<group>"; };
 		E2410B58F70CB3A96D473894 /* BookLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookLoader.swift; sourceTree = "<group>"; };
+		E4E6DABDBF416FF2A0DAC9E8 /* RemoteControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteControls.swift; sourceTree = "<group>"; };
 		F23C7CC539118BBD8862A9DA /* Words.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Words.swift; sourceTree = "<group>"; };
 		FDE54AEFC0ED1C4464A82715 /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -148,6 +150,7 @@
 				C1273F4055C082540026FECA /* Narrator.swift */,
 				39B4E8432755A5481489DF4E /* Pronunciation.swift */,
 				DE989DA6C872CA10F61D3441 /* Recorder.swift */,
+				E4E6DABDBF416FF2A0DAC9E8 /* RemoteControls.swift */,
 				F23C7CC539118BBD8862A9DA /* Words.swift */,
 			);
 			path = Services;
@@ -366,6 +369,7 @@
 				813D1A7630DA7E7AEE6CDD62 /* ReaderScreen.swift in Sources */,
 				6454D8CE0AD5C7C702E8177B /* ReaderView.swift in Sources */,
 				BA52CFB70C858C4D49B6E716 /* Recorder.swift in Sources */,
+				60468E733CCD3EDE7F1DBDAB /* RemoteControls.swift in Sources */,
 				A7C4BB9325910A3C99962945 /* RootView.swift in Sources */,
 				D7D529FC130593E73695C089 /* SettingsSheet.swift in Sources */,
 				0BAAAB14BC678C880B531851 /* ShelfView.swift in Sources */,

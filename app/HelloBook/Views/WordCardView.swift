@@ -56,6 +56,7 @@ struct WordCardView: View {
             buttons
         }
         .background(Theme.sheet)
+        .nightReading()
         .task { await load() }
         .sheet(isPresented: $pickLanguage) {
             LanguagePicker { lang in

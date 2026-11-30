@@ -121,6 +121,39 @@ final class ReaderFlowTests: XCTestCase {
         }
     }
 
+    func testBookmarkPeopleEasy() {
+        openBook()
+        let add = app.buttons["Bookmark this line"], remove = app.buttons["Remove bookmark"]
+        if remove.exists { remove.tap(); sleep(2) }
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        XCTAssertTrue(remove.waitForExistence(timeout: 10), "line bookmarked (icon filled)")
+        sleep(1)
+        shot("bookmarked")
+        app.buttons["Contents"].tap()
+        XCTAssertTrue(app.buttons["Bookmarks"].waitForExistence(timeout: 10))
+        app.buttons["Bookmarks"].tap()
+        sleep(1)
+        shot("tab-bookmarks")
+        if app.buttons["People"].waitForExistence(timeout: 20) {
+            app.buttons["People"].tap()
+            sleep(4)
+            shot("tab-people")
+        }
+        app.buttons["Contents"].firstMatch.tap()
+        sleep(3)
+        shot("tab-contents")
+        app.buttons["Chapter 7"].tap()                  // jump closes the sheet
+        sleep(3)
+        let easy = app.buttons["Easy English for this paragraph"]
+        XCTAssertTrue(easy.waitForExistence(timeout: 5))
+        easy.tap()
+        XCTAssertTrue(app.staticTexts["EASY ENGLISH"].waitForExistence(timeout: 5))
+        sleep(6)
+        shot("easy")
+        if remove.exists { remove.tap() }               // tidy up
+    }
+
     func testSettings() {
         openBook()
         app.buttons["Reading settings"].tap()

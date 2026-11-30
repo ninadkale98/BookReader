@@ -80,3 +80,55 @@ struct NarrationClip: Codable, Hashable {
     let duration: Double
     let words: [[Int]]          // [start_ms, end_ms, char_offset, char_len] in the paragraph's text
 }
+
+// MARK: - Story so far (recap + people) and Easy English
+struct StorySoFar: Decodable {
+    struct Person: Decodable, Hashable { let name: String; let who: String }
+    let recap: String?
+    let isStory: Bool
+    let people: [Person]
+    let uptoN: Int?
+    enum CodingKeys: String, CodingKey { case recap, people; case isStory = "is_story", uptoN = "upto_n" }
+}
+
+struct Bookmark: Codable, Identifiable, Hashable {
+    let id: UUID
+    let bookId: UUID
+    let n: Int
+    let lineStart: Int
+    let excerpt: String
+    let createdAt: Date
+    enum CodingKeys: String, CodingKey {
+        case id, n, excerpt
+        case bookId = "book_id", lineStart = "line_start", createdAt = "created_at"
+    }
+}
+
+extension API {
+    private func get(_ path: String, _ query: [URLQueryItem]) async throws -> Data {
+        var c = URLComponents(url: Config.apiURL.appending(path: path), resolvingAgainstBaseURL: false)!
+        c.queryItems = query
+        var req = URLRequest(url: c.url!)
+        req.timeoutInterval = 90
+        req.setValue("Bearer \(try await model.accessToken())", forHTTPHeaderField: "Authorization")
+        let (data, resp) = try await URLSession.shared.data(for: req)
+        guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            if (resp as? HTTPURLResponse)?.statusCode == 429 { throw Failure(message: "You’ve reached today’s limit. Please come back tomorrow.") }
+            throw Failure(message: "Couldn’t load this. Please try again.")
+        }
+        return data
+    }
+
+    /// "Previously…" + People, up to paragraph n (spoiler-free).
+    func storySoFar(book: UUID, n: Int) async throws -> StorySoFar {
+        let data = try await get("books/\(book.uuidString.lowercased())/so-far", [URLQueryItem(name: "n", value: String(n))])
+        return try JSONDecoder().decode(StorySoFar.self, from: data)
+    }
+
+    /// A simpler version of paragraph n.
+    func easy(book: UUID, n: Int) async throws -> String {
+        struct R: Decodable { let easy: String }
+        let data = try await get("books/\(book.uuidString.lowercased())/easy", [URLQueryItem(name: "n", value: String(n))])
+        return try JSONDecoder().decode(R.self, from: data).easy
+    }
+}

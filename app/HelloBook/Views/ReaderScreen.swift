@@ -1,3 +1,4 @@
+import AVFoundation
 import Combine
 import SwiftUI
 
@@ -21,6 +22,12 @@ struct ReaderScreen: View {
     @State private var handle = ReaderHandle()
     @StateObject private var chatHolder = ChatHolder()
     @StateObject private var narrator = Narrator()
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var savedBrightness: CGFloat?
+    @State private var coverImage: PlatformImage?
+    @State private var dotLine: (n: Int, range: NSRange)?
+    @State private var recap: String?
+    @State private var easy: (n: Int, text: String?)?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,12 +38,17 @@ struct ReaderScreen: View {
                         ReaderView(content: content, textSize: model.textSize, lineSpacing: model.lineSpacing,
                                    start: model.positions[book.id], jumpTo: $jumpTo,
                                    anchor: readingLine, band: band,
-                                   highlight: narrator.word, follow: narrator.isPlaying, handle: handle,
-                                   events: events(content))
-                        if model.focusOn { ReadingGlow(line: readingLine, sigma: glowSigma, height: g.size.height) }
-                        ReadingDot(line: readingLine, height: g.size.height, width: g.size.width)
+                                   highlight: narrator.word, follow: narrator.isPlaying, night: model.nightActive,
+                                   bookmarks: (model.bookmarks[book.id] ?? []).map { BookmarkSpot(n: $0.n, start: $0.lineStart) },
+                                   handle: handle, events: events(content))
+                        if model.focusOn { ReadingGlow(line: readingLine, sigma: glowSigma, height: g.size.height, bg: bg) }
+                        ReadingDot(line: readingLine, height: g.size.height, width: g.size.width,
+                                   color: model.nightActive ? Theme.nightAccent : Theme.accent)
                         edgeFades
+                        if model.easyButton { easyPill(g.size) }
+                        if let e = easy { easyCard(e, g.size) }
                         rail
+                        if let r = recap { recapCard(r) }
                     }
                 }
                 .ignoresSafeArea(edges: .bottom)
@@ -52,7 +64,7 @@ struct ReaderScreen: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Theme.background)
+        .background(bg)
         .overlay {
             if let chat = chatHolder.chat, chat.isOpen, let content {
                 ChatPanel(chat: chat, recorder: chat.recorder, content: content).zIndex(2)
@@ -62,7 +74,15 @@ struct ReaderScreen: View {
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
         #endif
+        .onAppear { applyBrightness(true) }
+        .onChange(of: model.nightActive) { applyBrightness(true) }
+        .onChange(of: model.nightBrightness) { applyBrightness(true) }
+        .onChange(of: scenePhase) { _, p in applyBrightness(p == .active) }
+        .onChange(of: narrator.isPlaying) { updateNowPlaying() }
+        .onChange(of: narrator.currentChapterKey) { updateNowPlaying() }
         .onDisappear {
+            applyBrightness(false)
+            RemoteControls.shared.clear()
             narrator.stop()
             #if os(iOS)
             UIApplication.shared.isIdleTimerDisabled = false
@@ -84,6 +104,7 @@ struct ReaderScreen: View {
                     pendingJump = n
                     showContents = false
                 }
+                .environmentObject(model)
                 .presentationDetents([.large])
                 .presentationBackground(Theme.sheet)
             }
@@ -110,6 +131,24 @@ struct ReaderScreen: View {
             .presentationBackground(Theme.sheet)
         }
     }
+
+    /// Night reading: screen to its minimum while this book is open; the reader's own brightness comes back
+    /// when they leave the book or the app.
+    private func applyBrightness(_ reading: Bool) {
+        #if os(iOS)
+        guard let screen = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.screen }).first else { return }
+        if reading && model.nightActive && model.nightBrightness {
+            if savedBrightness == nil { savedBrightness = screen.brightness }
+            screen.brightness = 0
+        } else if let b = savedBrightness {
+            screen.brightness = b
+            savedBrightness = nil
+        }
+        #endif
+    }
+
+    /// True black at night (OLED pixels off — no glow in a dark room).
+    private var bg: Color { model.nightActive ? .black : Theme.background }
 
     // MARK: reading line geometry (fractions of the reading area's height)
     /// Where the teal dot sits: iPhone a little above the middle, iPad / Mac in the upper third; Aa moves it.
@@ -151,6 +190,8 @@ struct ReaderScreen: View {
                     .glass(Circle())
                 Spacer()
                 HStack(spacing: 0) {
+                    barButton(dotBookmark == nil ? "bookmark" : "bookmark.fill",
+                              label: dotBookmark == nil ? "Bookmark this line" : "Remove bookmark") { toggleBookmark() }
                     barButton("list.bullet", label: "Contents") { showContents = true }
                     barButton("textformat.size", label: "Reading settings") { showSettings = true }
                 }
@@ -159,7 +200,7 @@ struct ReaderScreen: View {
             .padding(.horizontal, 14)
         }
         .frame(height: 58)
-        .background(Theme.background)
+        .background(bg)
     }
 
     private func barButton(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
@@ -214,19 +255,50 @@ struct ReaderScreen: View {
         .accessibilityLabel(label)
     }
 
-    /// Listening speed — only while listening; changes the voice immediately.
+    /// Listening speed — vertical, only while listening; changes the voice immediately. Up = faster.
     private var speedControl: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "tortoise.fill").font(.system(size: 12)).foregroundStyle(Theme.secondary)
-            Slider(value: $narrator.speed, in: 0.6...1.6, step: 0.05).tint(Theme.accent).frame(width: 130)
-            Image(systemName: "hare.fill").font(.system(size: 12)).foregroundStyle(Theme.secondary)
-            Text(String(format: "%.2g×", narrator.speed)).font(Theme.ui(13, .medium)).monospacedDigit()
-                .foregroundStyle(Theme.text).frame(width: 38, alignment: .leading)
+        VStack(spacing: 10) {
+            sleepMenu
+                .frame(width: 50, height: 50)
+                .glass(Circle())
+            VerticalSpeedSlider(value: $narrator.speed, range: 0.6...1.6, step: 0.05)
+                .frame(width: 50, height: 176)
+                .glass(Capsule())
         }
-        .padding(.horizontal, 14).frame(height: 44)
-        .glass(Capsule())
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Listening speed")
+    }
+
+    /// Sleep timer: stop at the end of this chapter or after 15 / 30 / 60 minutes (the voice fades out).
+    private var sleepMenu: some View {
+        Menu {
+            Button { narrator.sleep = .off } label: { Label("Off", systemImage: narrator.sleep == .off ? "checkmark" : "") }
+            Button { narrator.sleep = .chapter } label: {
+                Label("End of chapter", systemImage: narrator.sleep == .chapter ? "checkmark" : "")
+            }
+            ForEach([15, 30, 60], id: \.self) { m in
+                Button { narrator.sleep = .minutes(m) } label: {
+                    Label("\(m) minutes", systemImage: narrator.sleep == .minutes(m) ? "checkmark" : "")
+                }
+            }
+        } label: {
+            VStack(spacing: 1) {
+                Image(systemName: narrator.sleep == .off ? "moon.zzz" : "moon.zzz.fill")
+                    .font(.system(size: 15))
+                    .foregroundStyle(narrator.sleep == .off ? Theme.secondary : Theme.accent)
+                TimelineView(.periodic(from: .now, by: 30)) { t in
+                    if let at = narrator.sleepAt {
+                        Text("\(max(1, Int(ceil(at.timeIntervalSince(t.date) / 60))))m")
+                            .font(Theme.ui(12, .medium)).monospacedDigit().foregroundStyle(Theme.accent)
+                    } else if narrator.sleep == .chapter {
+                        Text("Ch").font(Theme.ui(12, .medium)).foregroundStyle(Theme.accent)
+                    }
+                }
+            }
+            .frame(width: 50, height: 50)
+            .contentShape(Circle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Sleep timer")
     }
 
     /// AI: about the selected text if there is a selection, otherwise the line on the reading dot.
@@ -246,6 +318,13 @@ struct ReaderScreen: View {
         do {
             content = try await BookLoader.load(book, using: model.supabase)
             narrator.sign = { [model] path in await model.coverURL(path) }      // signed Storage URL (audio too)
+            let starts = Set(content?.chapters.map(\.firstScene) ?? [])
+            narrator.isChapterStart = { starts.contains($0) }
+            setupRemote()
+            await model.loadBookmarks(book.id)
+            Task { await showRecapIfAway() }
+            if let p = book.coverPath, let url = await model.coverURL(p),
+               let (data, _) = try? await URLSession.shared.data(from: url) { coverImage = PlatformImage(data: data) }
             Task { narrator.clips = await model.narrations(book: book.id) }
             #if DEBUG
             let args = ProcessInfo.processInfo.arguments
@@ -261,6 +340,10 @@ struct ReaderScreen: View {
                     let f = handle.focusScenes() ?? (1, 1)
                     ask(args[i + 1], from: f.0, to: f.1, quote: nil)
                 }
+            }
+            if args.contains("-hbNight") { model.nightMode = 1 }
+            if args.contains("-hbHandsFree") {                 // simulate an AirPods double press
+                DispatchQueue.main.asyncAfter(deadline: .now() + 8) { RemoteControls.shared.next?() }
             }
             if args.contains("-hbListen") { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { toggleListen() } }
             if let i = args.firstIndex(of: "-hbJump"), i + 1 < args.count, let n = Int(args[i + 1]) {
@@ -279,8 +362,14 @@ struct ReaderScreen: View {
                 lastPos = p
                 model.savePosition(p)
             },
-            onProgress: { n, off in live = (n, off) },
-            onScrolling: { active in if scrolling != active { scrolling = active } },
+            onProgress: { n, off in
+                live = (n, off)
+                if let l = handle.lineAtDot() { dotLine = (l.n, l.range) }
+            },
+            onScrolling: { active in
+                if scrolling != active { scrolling = active }
+                if active { if recap != nil { withAnimation { recap = nil } }; if easy != nil { withAnimation { easy = nil } } }
+            },
             onSelection: { action, sel in
                 switch action {
                 case .meaning:
@@ -324,12 +413,17 @@ struct ReaderScreen: View {
     }
 
     private func toggleListen() {
-        if narrator.isPlaying { narrator.stop(); return }
+        if narrator.isPlaying { narrator.stop(); updateNowPlaying(); return }
+        startListen(at: nil)
+    }
+
+    /// Listen from paragraph `n0`, or (nil) from the line on the reading dot.
+    private func startListen(at n0: Int?) {
         guard let content else { return }
         let skip: Set<String> = ["figure", "table", "equation"]
         let kinds = Dictionary(content.scenes.map { ($0.n, $0.kind) }, uniquingKeysWith: { a, _ in a })
-        let line = handle.lineAtDot()
-        var cur: Int? = line?.n ?? lastPos?.sceneN ?? 1
+        let line = n0 == nil ? handle.lineAtDot() : nil
+        var cur: Int? = n0 ?? line?.n ?? lastPos?.sceneN ?? 1
         var first = true
         narrator.play {
             while let n = cur {
@@ -344,6 +438,141 @@ struct ReaderScreen: View {
             }
             return nil
         }
+        updateNowPlaying()
+    }
+
+    // MARK: bookmarks — the line on the reading dot
+    /// The bookmark on the line resting on the dot, if any (the top-bar icon fills in).
+    private var dotBookmark: Bookmark? {
+        guard let d = dotLine, let pr = handle.paragraph(d.n)?.range else { return nil }
+        let lo = d.range.location - pr.location, hi = lo + d.range.length
+        return model.bookmarks[book.id]?.first { $0.n == d.n && $0.lineStart >= lo && $0.lineStart < max(hi, lo + 1) }
+    }
+
+    private func toggleBookmark() {
+        Haptics.tick()
+        if let b = dotBookmark { Task { await model.removeBookmark(b) }; return }
+        guard let l = handle.lineAtDot(), let pr = handle.paragraph(l.n)?.range else { return }
+        dotLine = (l.n, l.range)
+        Task { await model.addBookmark(book: book.id, n: l.n, lineStart: max(0, l.range.location - pr.location), excerpt: l.text) }
+    }
+
+    // MARK: Easy English — the paragraph on the reading dot, simpler, in a card just under the line
+    private func easyPill(_ size: CGSize) -> some View {
+        Button {
+            Haptics.tick()
+            if easy != nil { withAnimation(.easeOut(duration: 0.2)) { easy = nil }; return }
+            guard let dotN = handle.lineAtDot()?.n, let content else { return }
+            // a heading / title on the dot → the first real paragraph after it
+            let prose: Set<String> = ["para", "quote", "list_item"]
+            let n = content.scenes.first { $0.n >= dotN && prose.contains($0.kind) }?.n ?? dotN
+            withAnimation(.easeOut(duration: 0.2)) { easy = (n, nil) }
+            Task {
+                let t = try? await model.api.easy(book: book.id, n: n)
+                if easy?.n == n { withAnimation(.easeOut(duration: 0.2)) { easy = (n, t ?? "Couldn’t simplify this paragraph. Try again.") } }
+            }
+        } label: {
+            Text("Easy").font(Theme.ui(12, .medium))
+                .foregroundStyle(easy == nil ? Theme.secondary : Theme.accent)
+                .padding(.horizontal, 10).frame(height: 28)
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .glass(Capsule())
+        .position(x: size.width - max(30, (size.width - Theme.maxColumn) / 2 - 10), y: readingLine * size.height - 26)
+        .accessibilityLabel(easy == nil ? "Easy English for this paragraph" : "Hide Easy English")
+    }
+
+    private func easyCard(_ e: (n: Int, text: String?), _ size: CGSize) -> some View {
+        let w = min(size.width - 32, Theme.maxColumn)
+        return VStack(alignment: .leading, spacing: 6) {
+            Text("EASY ENGLISH").font(Theme.ui(11, .medium)).kerning(1.2).foregroundStyle(Theme.accent)
+            if let t = e.text {
+                ScrollView { Text(t).font(Theme.ui(16)).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading) }
+                    .frame(maxHeight: size.height * 0.34)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                HStack(spacing: 8) { ProgressView().tint(Theme.secondary); Text("Making it simpler…") }
+                    .font(Theme.ui(14)).foregroundStyle(Theme.dim)
+            }
+        }
+        .padding(16)
+        .frame(width: w, alignment: .leading)
+        .background(Theme.card.opacity(0.97), in: RoundedRectangle(cornerRadius: 18))
+        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.07)))
+        .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
+        .position(x: size.width / 2, y: min(size.height * 0.8, readingLine * size.height + 24 + size.height * 0.17))
+        .onTapGesture { withAnimation(.easeOut(duration: 0.2)) { easy = nil } }
+        .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
+    // MARK: "Previously…" — after 12+ hours away
+    private func showRecapIfAway() async {
+        var away = (model.positions[book.id]?.updatedAt).map { Date().timeIntervalSince($0) > 12 * 3600 } ?? false
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-hbRecap") { away = true }
+        #endif
+        guard away, let n = model.positions[book.id]?.sceneN, n > 20 else { return }
+        if let s = try? await model.api.storySoFar(book: book.id, n: n), let r = s.recap {
+            try? await Task.sleep(for: .seconds(0.8))
+            withAnimation(.spring(duration: 0.4)) { recap = r }
+        }
+    }
+
+    private func recapCard(_ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("PREVIOUSLY…").font(Theme.ui(11, .medium)).kerning(1.3).foregroundStyle(Theme.accent)
+            Text(text).font(Theme.ui(16)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+            Button("Continue") { withAnimation(.easeOut(duration: 0.25)) { recap = nil } }
+                .buttonStyle(PillButton()).padding(.top, 4)
+        }
+        .padding(18)
+        .frame(maxWidth: Theme.maxColumn, alignment: .leading)
+        .background(Theme.card.opacity(0.98), in: RoundedRectangle(cornerRadius: 22))
+        .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color.white.opacity(0.07)))
+        .shadow(color: .black.opacity(0.4), radius: 16, y: 6)
+        .padding(.horizontal, 16)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .padding(.top, 8)
+        .transition(.move(edge: .top).combined(with: .opacity))
+    }
+
+    // MARK: lock screen · Control Centre · AirPods
+    private func setupRemote() {
+        let rc = RemoteControls.shared
+        rc.activate()
+        rc.toggle = { toggleListen() }
+        rc.next = {                                         // AirPods double press: ask AI (app open only)
+            if RemoteControls.appIsActive { askHandsFree() }
+        }
+        updateNowPlaying()
+    }
+
+    /// AirPods double press while the app is open: pause, listen to the question hands-free, answer (read aloud),
+    /// then carry on reading from the same line.
+    private func askHandsFree() {
+        let wasPlaying = narrator.isPlaying
+        narrator.stop()
+        let chat = chatHolder.chat ?? ChatController(model: model, book: book)
+        chatHolder.chat = chat
+        chat.onHandsFreeDone = { if wasPlaying { startListen(at: nil) } else { updateNowPlaying() } }
+        let line = handle.lineAtDot()
+        let f = handle.focusScenes() ?? (line?.n ?? 1, line?.n ?? 1)
+        #if os(iOS)
+        AudioServicesPlaySystemSound(1113)                  // "listening" chime in the AirPods
+        #endif
+        Task {
+            await chat.open(from: min(f.0, line?.n ?? f.0), to: max(f.1, line?.n ?? f.1), quote: line?.text)
+            await chat.askHandsFree()
+        }
+    }
+
+    private func updateNowPlaying() {
+        guard let content else { return }
+        let n = narrator.currentN ?? handle.lineAtDot()?.n ?? 1
+        let title = chapterProgress(content, n: n, off: 0).0
+        RemoteControls.shared.nowPlaying(title: title, author: book.author, book: book.displayTitle, cover: coverImage,
+                                         playing: narrator.isPlaying, rate: narrator.speed)
     }
 
     private func paragraph(_ n: Int, _ kinds: [Int: String]) -> Narrator.Paragraph? {
@@ -355,10 +584,10 @@ struct ReaderScreen: View {
     private var edgeFades: some View {
         GeometryReader { g in
             VStack(spacing: 0) {
-                LinearGradient(colors: [Theme.background, Theme.background.opacity(0)], startPoint: .top, endPoint: .bottom)
+                LinearGradient(colors: [bg, bg.opacity(0)], startPoint: .top, endPoint: .bottom)
                     .frame(height: 22)
                 Spacer(minLength: 0)
-                LinearGradient(colors: [Theme.background.opacity(0), Theme.background.opacity(0.85), Theme.background],
+                LinearGradient(colors: [bg.opacity(0), bg.opacity(0.85), bg],
                                startPoint: .top, endPoint: .bottom)
                     .frame(height: g.safeAreaInsets.bottom + 48)
             }
@@ -373,6 +602,7 @@ struct ReadingGlow: View {
     let line: CGFloat
     let sigma: CGFloat
     let height: CGFloat
+    var bg: Color = Theme.background
     private let dim = 0.42
     private let tint = 0.035
 
@@ -380,7 +610,7 @@ struct ReadingGlow: View {
         let xs = (0...40).map { CGFloat($0) / 40 }
         let g = { (x: CGFloat) -> Double in Double(exp(-pow(x - line, 2) / (2 * sigma * sigma))) }
         ZStack {
-            LinearGradient(stops: xs.map { .init(color: Theme.background.opacity(dim * (1 - g($0))), location: $0) },
+            LinearGradient(stops: xs.map { .init(color: bg.opacity(dim * (1 - g($0))), location: $0) },
                            startPoint: .top, endPoint: .bottom)
             LinearGradient(stops: xs.map { .init(color: Color.white.opacity(tint * g($0)), location: $0) },
                            startPoint: .top, endPoint: .bottom)
@@ -395,15 +625,62 @@ struct ReadingDot: View {
     let line: CGFloat
     let height: CGFloat
     let width: CGFloat
+    var color: Color = Theme.accent
     var body: some View {
         let margin = max(Theme.sideMargin, (width - Theme.maxColumn) / 2)
         Circle()
-            .fill(Theme.accent)
+            .fill(color)
             .frame(width: 7, height: 7)
-            .shadow(color: Theme.accent.opacity(0.6), radius: 4)
+            .shadow(color: color.opacity(0.6), radius: 4)
             .position(x: max(9, margin - 13), y: line * height)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+    }
+}
+
+/// A slim vertical slider for the listening speed: drag up = faster. Shows the speed at the top.
+struct VerticalSpeedSlider: View {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(String(format: "%.2g×", value)).font(Theme.ui(12, .medium)).monospacedDigit().foregroundStyle(Theme.text)
+            GeometryReader { g in
+                let h = g.size.height, thumb: CGFloat = 22
+                let f = CGFloat((value - range.lowerBound) / (range.upperBound - range.lowerBound))
+                let y = (h - thumb) * (1 - f)
+                ZStack(alignment: .top) {
+                    Capsule().fill(Color.white.opacity(0.14)).frame(width: 4)
+                    Capsule().fill(Theme.accent).frame(width: 4, height: max(0, h - y - thumb / 2))
+                        .offset(y: y + thumb / 2)
+                    Circle().fill(Color.white).frame(width: thumb, height: thumb)
+                        .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
+                        .offset(y: y)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                .contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 0).onChanged { d in
+                    let fr = 1 - min(max((d.location.y - thumb / 2) / max(1, h - thumb), 0), 1)
+                    let raw = range.lowerBound + Double(fr) * (range.upperBound - range.lowerBound)
+                    let v = (raw / step).rounded() * step
+                    if abs(v - value) >= step / 2 { Haptics.tick(); value = v }
+                })
+            }
+            Image(systemName: "tortoise.fill").font(.system(size: 11)).foregroundStyle(Theme.dim)
+        }
+        .padding(.vertical, 12)
+        .accessibilityElement()
+        .accessibilityLabel("Listening speed")
+        .accessibilityValue(String(format: "%.2g times", value))
+        .accessibilityAdjustableAction { dir in
+            switch dir {
+            case .increment: value = min(range.upperBound, value + step)
+            case .decrement: value = max(range.lowerBound, value - step)
+            @unknown default: break
+            }
+        }
     }
 }
 

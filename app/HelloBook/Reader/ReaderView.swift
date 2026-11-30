@@ -27,6 +27,9 @@ struct ReaderSelection {
     let isWord: Bool
 }
 
+/// A bookmarked line: paragraph + character offset of the line in the paragraph.
+struct BookmarkSpot: Hashable { let n: Int; let start: Int }
+
 /// What the reading surface tells the screen.
 struct ReaderEvents {
     var onPosition: (_ n: Int, _ offset: Double) -> Void = { _, _ in }        // scroll stopped (saved)
@@ -61,6 +64,8 @@ struct ReaderView {
     var band: ClosedRange<CGFloat>            // focus area, fractions of the view height
     var highlight: NSRange?                   // word being read aloud
     var follow: Bool                          // keep the highlighted word inside the focus area
+    var night = false                         // true black + warm highlight
+    var bookmarks: [BookmarkSpot] = []        // lines shown with a soft tint
     let handle: ReaderHandle
     var events: ReaderEvents
 
@@ -75,6 +80,38 @@ struct ReaderView {
         var lastProgress = Date.distantPast
         var band: ClosedRange<CGFloat> = 0...1
         var follow = false
+        var spots: [BookmarkSpot] = []
+        var marked: [NSRange] = []
+        var markNight = false
+
+        /// Tint bookmarked lines (re-run when bookmarks, text or night change).
+        func applyMarks(_ storage: NSTextStorage, _ layout: ReaderLayout, night: Bool) {
+            for r in marked where NSMaxRange(r) <= storage.length { storage.removeAttribute(.backgroundColor, range: r) }
+            marked = []
+            guard let doc else { return }
+            for spot in spots {
+                guard let pr = doc.ranges[spot.n], pr.length > 0 else { continue }
+                let loc = pr.location + min(max(0, spot.start), pr.length - 1)
+                let g = layout.layoutManager.glyphIndexForCharacter(at: loc)
+                var gr = NSRange()
+                _ = layout.layoutManager.lineFragmentUsedRect(forGlyphAt: g, effectiveRange: &gr)
+                let line = NSIntersectionRange(layout.layoutManager.characterRange(forGlyphRange: gr, actualGlyphRange: nil), pr)
+                if line.length > 0 { marked.append(line) }
+            }
+            markNight = night
+            restoreMarks(storage, in: NSRange(location: 0, length: storage.length))
+            if let h = highlighted, NSMaxRange(h) <= storage.length {         // spoken word stays on top
+                storage.addAttribute(.backgroundColor, value: PlatformColor(hex: night ? 0x4A3A1E : 0x2C4A44), range: h)
+            }
+        }
+
+        func restoreMarks(_ storage: NSTextStorage, in r: NSRange) {
+            let tint = markNight ? PlatformColor(hex: 0xE8C27A, alpha: 0.16) : PlatformColor(hex: 0x7FC4B8, alpha: 0.14)
+            for m in marked {
+                let i = NSIntersectionRange(m, r)
+                if i.length > 0, NSMaxRange(i) <= storage.length { storage.addAttribute(.backgroundColor, value: tint, range: i) }
+            }
+        }
     }
     func makeCoordinator() -> Coordinator { Coordinator() }
 }
@@ -299,6 +336,13 @@ extension ReaderView: UIViewRepresentable {
         c.events = events
         c.band = band
         c.follow = follow
+        let bgColor = PlatformColor(hex: night ? 0x000000 : 0x161616)
+        if v.backgroundColor != bgColor {
+            v.backgroundColor = bgColor
+            #if os(macOS)
+            v.enclosingScrollView?.backgroundColor = bgColor
+            #endif
+        }
         if c.doc == nil || c.size != textSize || c.spacing != lineSpacing || v.anchor != anchor {
             let keep = c.doc == nil ? nil : v.currentPosition()
             let rebuild = c.doc == nil || c.size != textSize || c.spacing != lineSpacing
@@ -309,6 +353,8 @@ extension ReaderView: UIViewRepresentable {
                 c.doc = ReaderDocument(content: content, size: textSize, spacing: lineSpacing)
                 v.textStorage.setAttributedString(c.doc!.text)
                 c.highlighted = nil
+                c.marked = []
+                c.spots = []
             }
             v.setNeedsLayout()
             DispatchQueue.main.async {
@@ -328,12 +374,17 @@ extension ReaderView: UIViewRepresentable {
                 c.save(v); c.progress(v, force: true)
             }
         }
+        if c.spots != bookmarks || c.markNight != night {
+            c.spots = bookmarks
+            DispatchQueue.main.async { c.applyMarks(v.textStorage, v.readerLayout, night: night) }
+        }
         if c.highlighted != highlight {
             if let old = c.highlighted, NSMaxRange(old) <= v.textStorage.length {
                 v.textStorage.removeAttribute(.backgroundColor, range: old)
+                c.restoreMarks(v.textStorage, in: old)
             }
             if let new = highlight, NSMaxRange(new) <= v.textStorage.length {
-                v.textStorage.addAttribute(.backgroundColor, value: UIColor(hex: 0x2C4A44), range: new)
+                v.textStorage.addAttribute(.backgroundColor, value: UIColor(hex: night ? 0x4A3A1E : 0x2C4A44), range: new)
                 if follow { v.reveal(new, band: band) }
             }
             c.highlighted = highlight
@@ -559,6 +610,13 @@ extension ReaderView: NSViewRepresentable {
         c.events = events
         c.band = band
         c.follow = follow
+        let bgColor = PlatformColor(hex: night ? 0x000000 : 0x161616)
+        if v.backgroundColor != bgColor {
+            v.backgroundColor = bgColor
+            #if os(macOS)
+            v.enclosingScrollView?.backgroundColor = bgColor
+            #endif
+        }
         if c.doc == nil || c.size != textSize || c.spacing != lineSpacing || v.anchor != anchor {
             let keep = c.doc == nil ? nil : v.currentPosition()
             let rebuild = c.doc == nil || c.size != textSize || c.spacing != lineSpacing
@@ -569,6 +627,8 @@ extension ReaderView: NSViewRepresentable {
                 c.doc = ReaderDocument(content: content, size: textSize, spacing: lineSpacing)
                 v.textStorage?.setAttributedString(c.doc!.text)
                 c.highlighted = nil
+                c.marked = []
+                c.spots = []
             }
             DispatchQueue.main.async {
                 if let (n, off) = keep { v.scroll(to: n, offset: off) }
@@ -580,10 +640,17 @@ extension ReaderView: NSViewRepresentable {
         if let n = jumpTo {
             DispatchQueue.main.async { v.scroll(to: n, offset: 0); jumpTo = nil; c.save(v); c.progress(v, force: true) }
         }
+        if let ts = v.textStorage, c.spots != bookmarks || c.markNight != night {
+            c.spots = bookmarks
+            DispatchQueue.main.async { c.applyMarks(ts, v.readerLayout, night: night) }
+        }
         if c.highlighted != highlight, let ts = v.textStorage {
-            if let old = c.highlighted, NSMaxRange(old) <= ts.length { ts.removeAttribute(.backgroundColor, range: old) }
+            if let old = c.highlighted, NSMaxRange(old) <= ts.length {
+                ts.removeAttribute(.backgroundColor, range: old)
+                c.restoreMarks(ts, in: old)
+            }
             if let new = highlight, NSMaxRange(new) <= ts.length {
-                ts.addAttribute(.backgroundColor, value: NSColor(hex: 0x2C4A44), range: new)
+                ts.addAttribute(.backgroundColor, value: NSColor(hex: night ? 0x4A3A1E : 0x2C4A44), range: new)
                 if follow { v.reveal(new, band: band) }
             }
             c.highlighted = highlight

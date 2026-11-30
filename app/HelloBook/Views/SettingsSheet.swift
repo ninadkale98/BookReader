@@ -61,11 +61,37 @@ struct SettingsSheet: View {
                     }
 
                     card {
+                        Text("Night reading")
+                        Picker("Night reading", selection: binding(\.nightMode)) {
+                            Text("Off").tag(0); Text("On").tag(1); Text("Evenings").tag(2)
+                        }
+                        .pickerStyle(.segmented)
+                        Text(model.nightMode == 2 ? "Turns on by itself from 7 PM to 7 AM." :
+                             "Warm colours, true black, less blue light.")
+                            .font(Theme.ui(13)).foregroundStyle(Theme.dim)
+                        if model.nightMode != 0 {
+                            Divider().overlay(Theme.input)
+                            HStack(spacing: 12) {
+                                Image(systemName: "sun.min").font(.system(size: 14)).foregroundStyle(Theme.dim)
+                                Slider(value: $model.nightDim, in: 0...0.8) { editing in
+                                    if !editing { model.saveSettings() }
+                                }
+                                .tint(Theme.accent)
+                                Image(systemName: "moon.fill").font(.system(size: 13)).foregroundStyle(Theme.dim)
+                            }
+                            .accessibilityLabel("Extra dim")
+                            Toggle("Lower screen brightness while reading", isOn: binding(\.nightBrightness)).tint(Theme.accent)
+                        }
+                    }
+
+                    card {
                         Text("Side buttons")
                         Picker("Side buttons", selection: binding(\.railLeft)) {
                             Text("Left").tag(true); Text("Right").tag(false)
                         }
                         .pickerStyle(.segmented)
+                        Divider().overlay(Theme.input)
+                        Toggle("Easy English button", isOn: $model.easyButton).tint(Theme.accent)
                         Divider().overlay(Theme.input)
                         Button { pickLanguage = true } label: {
                             HStack {
@@ -83,6 +109,7 @@ struct SettingsSheet: View {
                 .padding(22)
             }
             .background(Theme.sheet)
+        .nightReading()
             .navigationDestination(isPresented: $pickLanguage) {
                 LanguagePicker { lang in
                     model.myLanguage = lang

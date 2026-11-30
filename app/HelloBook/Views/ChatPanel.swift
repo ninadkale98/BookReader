@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 /// Screens 9–10 logic: listen while held → transcribe → stream the answer (+ pictures) → keep the chat.
@@ -21,6 +22,54 @@ final class ChatController: ObservableObject {
     private var openedByHold = false
 
     init(model: AppModel, book: Book) { self.model = model; self.book = book }
+
+    // MARK: hands-free (AirPods double press): listen until quiet → answer → read it aloud → done
+    var onHandsFreeDone: (() -> Void)?
+    private var handsFree = false
+    private var silence: Timer?
+    private let speaker = Speaker()
+
+    func askHandsFree() async {
+        handsFree = true
+        openedByHold = true                                   // nothing said → close quietly
+        await startListening()
+        guard phase == .listening else { finishHandsFree(); return }
+        let start = Date()
+        var heard = false
+        var quietSince: Date?
+        silence = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] t in
+            MainActor.assumeIsolated {
+                guard let self, self.phase == .listening else { t.invalidate(); return }
+                let level = self.recorder.level
+                if level > 0.45 { heard = true; quietSince = nil }
+                else if heard { quietSince = quietSince ?? Date() }
+                let now = Date()
+                if (heard && now.timeIntervalSince(quietSince ?? now) > 1.3)      // finished speaking
+                    || (!heard && now.timeIntervalSince(start) > 6)               // said nothing
+                    || now.timeIntervalSince(start) > 30 {
+                    t.invalidate()
+                    self.stopListening()
+                }
+            }
+        }
+    }
+
+    private func finishHandsFree() {
+        guard handsFree else { return }
+        handsFree = false
+        silence?.invalidate()
+        let done = onHandsFreeDone
+        onHandsFreeDone = nil
+        done?()
+    }
+
+    /// After a hands-free answer: read it aloud (the reader is probably not looking), then hand back.
+    private func speakAnswerIfHandsFree() {
+        guard handsFree, let text = messages.last(where: { $0.role == "assistant" })?.content, !text.isEmpty else {
+            finishHandsFree(); return
+        }
+        speaker.say(text) { [weak self] in self?.finishHandsFree() }
+    }
 
     /// Open on the paragraphs in the focus area (`from…to`), optionally about selected text.
     func open(from: Int, to: Int, quote: String?) async {
@@ -53,6 +102,7 @@ final class ChatController: ObservableObject {
             } catch {
                 phase = .idle
                 self.error = AppModel.friendly(error)
+                finishHandsFree()
             }
         }
     }
@@ -88,10 +138,13 @@ final class ChatController: ObservableObject {
             }
             tool = nil
             phase = .idle
+            speakAnswerIfHandsFree()
         }
     }
 
     func close() {
+        speaker.stop()
+        defer { finishHandsFree() }
         if phase == .listening { _ = recorder.stop() }
         stream?.cancel()
         phase = .idle
@@ -100,6 +153,40 @@ final class ChatController: ObservableObject {
     }
 
     var lastAnswerId: UUID? { messages.last(where: { $0.role == "assistant" && !$0.content.isEmpty })?.id }
+}
+
+/// Reads one answer aloud with Apple's voice and calls back when done (or stopped).
+@MainActor
+final class Speaker: NSObject, AVSpeechSynthesizerDelegate {
+    private let synth = AVSpeechSynthesizer()
+    private var done: (() -> Void)?
+    override init() { super.init(); synth.delegate = self }
+
+    func say(_ text: String, done: @escaping () -> Void) {
+        #if os(iOS)
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+        try? AVAudioSession.sharedInstance().setActive(true)
+        #endif
+        self.done = done
+        let u = AVSpeechUtterance(string: text)
+        u.voice = Narrator.voice
+        u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.95
+        synth.speak(u)
+    }
+
+    func stop() {
+        let d = done
+        done = nil
+        synth.stopSpeaking(at: .immediate)
+        d?()
+    }
+
+    nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
+        Task { @MainActor in let d = self.done; self.done = nil; d?() }
+    }
+    nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didCancel u: AVSpeechUtterance) {
+        Task { @MainActor in let d = self.done; self.done = nil; d?() }
+    }
 }
 
 /// Slides up over the page (an overlay, not a modal, so the held finger keeps being tracked).

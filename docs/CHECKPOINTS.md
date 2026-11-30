@@ -4,6 +4,11 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-026 — Night reading, listening controls, story so far, people, Easy English, bookmarks (2026-11-29)
+**Done:** Night reading (Aa: Off/On/Evenings 7 PM–7 AM): warm multiply filter app-wide + sheets, true-black reader, gold dot/highlight, extra-dim slider, screen brightness to minimum while reading (restored). Sleep timer (end of chapter / 15 / 30 / 60 min, voice fades). Vertical speed slider; Listen and AI separate circles. Background audio (UIBackgroundModes audio), lock screen / Control Centre now-playing (chapter, book, cover), AirPods press = play/pause, double press = hands-free Ask AI with the app open (chime → listens until quiet → answer read aloud → story resumes); locked: nothing (user: no skipping). Story so far: `GET /books/{id}/so-far?n=` — sections (~12k chars, new at each chapter, front matter skipped) digested once by deepseek-flash and shared (`book_digest`), recap cached per section (`book_recaps`), people merged by code (stories only). "Previously…" card after 12 h away. Contents sheet tabs Contents (+ Story so far) · People · Bookmarks. Easy English pill at the reading line → `GET /books/{id}/easy?n=` (cached per paragraph, `easy_texts`). Bookmarks (`bookmarks` table, per reader): top-bar icon toggles the line on the dot; bookmarked lines tinted. Word cards: "In the picture" caption. Costs measured: 17 sections 1.2¢ once, recap $0.0004, Easy ≈$0.0001. 9 UI tests pass.
+
+---
+
 ## cp-025 — Reading line (2026-11-29)
 **Done:** fixed reading line = teal dot in the left margin (Aa: Higher/Lower moves it; iPhone 0.42, iPad/Mac 0.36 of the reading area); gaussian glow around it (on/off, Small/Medium/Large; the dot stays). Lines snap onto the dot after any scroll: flings via targetContentOffset, slow drags glide (0.32 s, no bounce); Mac snaps after live scroll. Position = paragraph at the dot (synced; each device places lines for its width). Listen starts at the line on the dot (narration seeks to that line's first word; Apple voice speaks from there), the spoken line stays on the dot, live speed slider 0.6–1.6× (shown only while listening, pitch kept). Listen and AI are separate glass circles. AI gets the selection, else the line on the dot. Word cards: "In the picture" caption. 8 UI tests pass (incl. snap + slow-drag).
 

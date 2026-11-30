@@ -20,6 +20,23 @@ final class AppModel: ObservableObject {
     @Published var focusSize = 1                   // 0 small · 1 medium · 2 large
     @Published var railLeft = false
     @Published var myLanguage: String?             // Translate + word cards
+    // Night reading (Aa): 0 off · 1 on · 2 evenings (7 PM – 7 AM)
+    @Published var nightMode = 0 { didSet { updateNight() } }
+    @Published var nightDim: Double = 0.3           // extra black over everything (0…0.8)
+    @Published var nightBrightness = true           // lower the screen to its minimum while reading
+    @Published private(set) var nightActive = false
+    private var nightTimer: Timer?
+
+    func updateNight() {
+        let h = Calendar.current.component(.hour, from: Date())
+        let on = nightMode == 1 || (nightMode == 2 && (h >= 19 || h < 7))
+        if on != nightActive { nightActive = on }
+        if nightTimer == nil {
+            nightTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
+                MainActor.assumeIsolated { self?.updateNight() }
+            }
+        }
+    }
     @Published var savedWords: [SavedWord] = []
 
     let supabase = SupabaseClient(supabaseURL: Config.supabaseURL, supabaseKey: Config.supabasePublishableKey)
@@ -133,9 +150,10 @@ final class AppModel: ObservableObject {
         struct S: Decodable {
             let text_size: Int; let gestures_seen: Bool; let line_spacing: Double; let focus_on: Bool
             let focus_shift: Double; let focus_size: Int; let rail_left: Bool; let my_language: String?
+            let night_mode: Int; let night_dim: Double; let night_brightness: Bool
         }
         if let s: [S] = try? await supabase.from("user_settings")
-            .select("text_size,gestures_seen,line_spacing,focus_on,focus_shift,focus_size,rail_left,my_language")
+            .select("text_size,gestures_seen,line_spacing,focus_on,focus_shift,focus_size,rail_left,my_language,night_mode,night_dim,night_brightness")
             .execute().value, let f = s.first {
             textSize = Double(f.text_size)
             gesturesSeen = f.gestures_seen
@@ -145,7 +163,11 @@ final class AppModel: ObservableObject {
             focusSize = f.focus_size
             railLeft = f.rail_left
             myLanguage = f.my_language
+            nightDim = f.night_dim
+            nightBrightness = f.night_brightness
+            nightMode = f.night_mode
         }
+        updateNight()
     }
 
     func saveSettings() {
@@ -153,11 +175,13 @@ final class AppModel: ObservableObject {
         struct Row: Encodable {
             let user_id: UUID; let text_size: Int; let gestures_seen: Bool; let line_spacing: Double; let focus_on: Bool
             let focus_shift: Double; let focus_size: Int; let rail_left: Bool; let my_language: String?
+            let night_mode: Int; let night_dim: Double; let night_brightness: Bool
         }
         let row = Row(user_id: uid, text_size: Int(textSize.rounded()), gestures_seen: gesturesSeen,
                       line_spacing: (lineSpacing * 10).rounded() / 10, focus_on: focusOn,
                       focus_shift: (focusShift * 100).rounded() / 100, focus_size: focusSize, rail_left: railLeft,
-                      my_language: myLanguage)
+                      my_language: myLanguage, night_mode: nightMode,
+                      night_dim: (nightDim * 100).rounded() / 100, night_brightness: nightBrightness)
         Task { try? await supabase.from("user_settings").upsert(row, onConflict: "user_id").execute() }
     }
 
@@ -177,6 +201,35 @@ final class AppModel: ObservableObject {
             from += 500
         }
         return out
+    }
+
+    // MARK: bookmarks (per reader)
+    @Published var bookmarks: [UUID: [Bookmark]] = [:]
+    /// Easy English pill at the reading line (Aa on/off; this device)
+    @Published var easyButton: Bool = UserDefaults.standard.object(forKey: "hb.easyButton") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(easyButton, forKey: "hb.easyButton") }
+    }
+
+    func loadBookmarks(_ book: UUID) async {
+        if let b: [Bookmark] = try? await supabase.from("bookmarks").select("id,book_id,n,line_start,excerpt,created_at")
+            .eq("book_id", value: book.uuidString.lowercased()).order("n").execute().value {
+            bookmarks[book] = b
+        }
+    }
+
+    func addBookmark(book: UUID, n: Int, lineStart: Int, excerpt: String) async {
+        struct Row: Encodable { let book_id: UUID; let n: Int; let line_start: Int; let excerpt: String }
+        if let b: Bookmark = try? await supabase.from("bookmarks")
+            .insert(Row(book_id: book, n: n, line_start: lineStart, excerpt: String(excerpt.prefix(300))))
+            .select("id,book_id,n,line_start,excerpt,created_at").single().execute().value {
+            bookmarks[book, default: []].append(b)
+            bookmarks[book]?.sort { ($0.n, $0.lineStart) < ($1.n, $1.lineStart) }
+        }
+    }
+
+    func removeBookmark(_ b: Bookmark) async {
+        bookmarks[b.bookId]?.removeAll { $0.id == b.id }
+        _ = try? await supabase.from("bookmarks").delete().eq("id", value: b.id.uuidString).execute()
     }
 
     // MARK: my words

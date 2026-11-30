@@ -48,10 +48,11 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="BookReader API", version="0.1.0", lifespan=lifespan)
 
-from . import agent, ai, words  # noqa: E402  (after config is loaded)
+from . import agent, ai, digest, words  # noqa: E402  (after config is loaded)
 app.include_router(ai.router)
 app.include_router(agent.router)
 app.include_router(words.router)
+app.include_router(digest.router)
 
 
 @app.exception_handler(Exception)

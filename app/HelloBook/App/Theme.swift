@@ -66,3 +66,35 @@ extension Theme {
     static let aiGradient = LinearGradient(colors: [Color(hex: 0x9BE3D6), Color(hex: 0x5FB8C9)],
                                            startPoint: .topLeading, endPoint: .bottomTrailing)
 }
+
+// MARK: - Night reading
+/// At night: a warm filter that takes most of the blue out of everything (text, pictures, buttons) and the
+/// reader's "extra dim" black on top. Draws nothing in the daytime.
+struct NightReading: ViewModifier {
+    @EnvironmentObject var model: AppModel
+    func body(content: Content) -> some View {
+        content
+            .overlay {
+                if model.nightActive {
+                    ZStack {
+                        Color(red: 1.0, green: 0.82, blue: 0.56).blendMode(.multiply)
+                        Color.black.opacity(model.nightDim)
+                    }
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: 0.5), value: model.nightActive)
+    }
+}
+
+extension View {
+    func nightReading() -> some View { modifier(NightReading()) }
+}
+
+extension Theme {
+    /// Reading dot / spoken word at night: warm gold instead of teal (teal is the bluest thing on screen).
+    static let nightAccent = Color(hex: 0xE8C27A)
+}

@@ -16,8 +16,23 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
 
     @Published private(set) var isPlaying = false        // Listen (continuous) is running
     @Published private(set) var word: NSRange?            // spoken word, in book-text coordinates
+    private(set) var currentN: Int?                       // paragraph being read (Listen)
+    /// Changes when Listen moves into a new chapter (for the lock-screen title).
+    @Published private(set) var currentChapterKey = 0
 
     var clips: [Int: NarrationClip] = [:]
+
+    // MARK: sleep timer
+    enum Sleep: Equatable { case off, chapter, minutes(Int) }
+    @Published var sleep: Sleep = .off {
+        didSet { if case .minutes(let m) = sleep { sleepAt = Date().addingTimeInterval(Double(m) * 60) } else { sleepAt = nil } }
+    }
+    @Published private(set) var sleepAt: Date?
+    /// Is paragraph n the first of a chapter? (for "end of chapter")
+    var isChapterStart: ((Int) -> Bool)?
+    private var playedInSession = 0
+    private var sleepTimer: Timer?
+    private var fading = false
     /// Listening speed (0.6×–1.6×). Changes the narrator immediately; Apple's voice from its next sentence.
     @Published var speed: Double = UserDefaults.standard.object(forKey: "hb.listenSpeed") as? Double ?? 1.0 {
         didSet {
@@ -85,10 +100,44 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         activateAudio()
         self.next = next
         isPlaying = true
+        playedInSession = 0
+        if case .minutes(let m) = sleep { sleepAt = Date().addingTimeInterval(Double(m) * 60) }
+        sleepTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, self.isPlaying, let at = self.sleepAt, Date() >= at else { return }
+                self.fadeOutAndStop()
+            }
+        }
         advance()
     }
 
+    /// Sleep timer: lower the voice over ~4 s, then stop.
+    private func fadeOutAndStop() {
+        guard !fading else { return }
+        fading = true
+        let s = session
+        if let player {
+            var step = 0
+            Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] t in
+                MainActor.assumeIsolated {
+                    guard let self, s == self.session else { t.invalidate(); return }
+                    step += 1
+                    player.volume = max(0, 1 - Float(step) / 40)
+                    if step >= 40 { t.invalidate(); self.stop(); self.sleep = .off }
+                }
+            }
+        } else {
+            synth.stopSpeaking(at: .word)
+            stop()
+            sleep = .off
+        }
+    }
+
     func stop() {
+        sleepTimer?.invalidate()
+        sleepTimer = nil
+        fading = false
+        player?.volume = 1
         session += 1
         next = nil
         isPlaying = false
@@ -101,6 +150,12 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     private func advance() {
         guard isPlaying else { return }
         guard let p = next?() else { stop(); return }          // end of the book
+        if sleep == .chapter, playedInSession > 0, isChapterStart?(p.n) == true {
+            stop(); sleep = .off; return                       // sleep timer: this chapter is done
+        }
+        playedInSession += 1
+        currentN = p.n
+        if isChapterStart?(p.n) == true { currentChapterKey = p.n }
         let from = p.startAt > 0 ? clips[p.n]?.words.first { $0[2] >= p.startAt - p.prefix }?[0] : nil
         if let clip = clips[p.n] {
             let s = session
