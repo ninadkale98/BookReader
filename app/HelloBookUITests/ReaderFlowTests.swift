@@ -14,19 +14,28 @@ final class ReaderFlowTests: XCTestCase {
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/hb-ui/\(name).png"))
     }
 
+    /// Top bar action: on iPhone the three buttons live in the "More" menu; on iPad / Mac they're on the bar.
+    func bar(_ label: String) {
+        if app.buttons["More"].exists {
+            app.buttons["More"].tap()
+            XCTAssertTrue(app.buttons[label].waitForExistence(timeout: 5), "\(label) in the More menu")
+        }
+        app.buttons[label].tap()
+    }
+
     func openBook() {
         XCTAssertTrue(app.buttons["Books"].waitForExistence(timeout: 20), "bottom bar with Books")
         XCTAssertTrue(app.buttons["Words"].exists, "bottom bar with Words")
         let start = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Pride and Prejudice'")).firstMatch
         XCTAssertTrue(start.waitForExistence(timeout: 20))
         start.tap()
-        XCTAssertTrue(app.buttons["Contents"].waitForExistence(timeout: 20), "top bar")
+        XCTAssertTrue(app.buttons["Back to books"].waitForExistence(timeout: 20), "top bar")
         sleep(2)
     }
 
     func testContentsJump() {
         openBook()
-        app.buttons["Contents"].tap()
+        bar("Contents")
         let ch = app.buttons["Chapter 7"]
         XCTAssertTrue(ch.waitForExistence(timeout: 5))
         shot("contents")
@@ -123,12 +132,16 @@ final class ReaderFlowTests: XCTestCase {
 
     func testBookmarkPeopleEasy() {
         openBook()
-        let add = app.buttons["Bookmark this line"], remove = app.buttons["Remove bookmark"]
-        if remove.exists { remove.tap(); sleep(2) }
-        XCTAssertTrue(add.waitForExistence(timeout: 5))
-        add.tap()
-        XCTAssertTrue(remove.waitForExistence(timeout: 10), "line bookmarked (icon filled)")
-        sleep(1)
+        // iPhone: the More button shows a filled bookmark when the line on the dot is bookmarked
+        app.buttons["More"].tap()
+        if app.buttons["Remove bookmark"].waitForExistence(timeout: 3) {
+            app.buttons["Remove bookmark"].tap(); sleep(2); app.buttons["More"].tap()
+        }
+        XCTAssertTrue(app.buttons["Bookmark this line"].waitForExistence(timeout: 5))
+        app.buttons["Bookmark this line"].tap()
+        sleep(2)
+        app.buttons["More"].tap()
+        XCTAssertTrue(app.buttons["Remove bookmark"].waitForExistence(timeout: 10), "line bookmarked")
         shot("bookmarked")
         app.buttons["Contents"].tap()
         XCTAssertTrue(app.buttons["Bookmarks"].waitForExistence(timeout: 10))
@@ -311,7 +324,7 @@ final class ReaderFlowTests: XCTestCase {
 
     func testSettings() {
         openBook()
-        app.buttons["Reading settings"].tap()
+        bar("Reading settings")
         sleep(2)
         shot("settings")
         // background music: off by default; turning it on shows the volume slider

@@ -6,6 +6,17 @@ import SwiftUI
 struct ReaderScreen: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var hSize
+    #endif
+    /// iPhone: one "more" button (bookmark · contents · settings) so the chapter title has room; iPad / Mac: three.
+    private var compactBar: Bool {
+        #if os(iOS)
+        return hSize == .compact
+        #else
+        return false
+        #endif
+    }
     let book: Book
 
     @State private var content: BookContent?
@@ -292,11 +303,37 @@ struct ReaderScreen: View {
                 .frame(width: 120, height: 2)
                 .accessibilityLabel("\(Int(fraction * 100)) percent of this chapter read")
             }
-            .padding(.horizontal, 110)
+            .padding(.horizontal, compactBar ? 64 : 110)
             HStack(spacing: 0) {
                 barButton("chevron.left", label: "Back to books") { dismiss() }
                     .glass(Circle())
                 Spacer()
+                if compactBar { moreMenu } else { barButtons }
+            }
+            .padding(.horizontal, 14)
+        }
+        .frame(height: 58)
+        .background(bg)
+    }
+
+    private var moreMenu: some View {
+        Menu {
+            Button { toggleBookmark() } label: {
+                Label(dotBookmark == nil ? "Bookmark this line" : "Remove bookmark",
+                      systemImage: dotBookmark == nil ? "bookmark" : "bookmark.fill")
+            }
+            Button { showContents = true } label: { Label("Contents", systemImage: "list.bullet") }
+            Button { showSettings = true } label: { Label("Reading settings", systemImage: "textformat.size") }
+        } label: {
+            Image(systemName: dotBookmark == nil ? "ellipsis" : "bookmark.fill")
+                .font(.system(size: 16, weight: .medium)).foregroundStyle(Theme.text.opacity(0.85))
+                .frame(width: 42, height: 42).contentShape(Circle())
+        }
+        .glass(Circle())
+        .accessibilityLabel("More")
+    }
+
+    private var barButtons: some View {
                 HStack(spacing: 0) {
                     barButton(dotBookmark == nil ? "bookmark" : "bookmark.fill",
                               label: dotBookmark == nil ? "Bookmark this line" : "Remove bookmark") { toggleBookmark() }
@@ -304,11 +341,6 @@ struct ReaderScreen: View {
                     barButton("textformat.size", label: "Reading settings") { showSettings = true }
                 }
                 .glass(Capsule())
-            }
-            .padding(.horizontal, 14)
-        }
-        .frame(height: 58)
-        .background(bg)
     }
 
     private func barButton(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
