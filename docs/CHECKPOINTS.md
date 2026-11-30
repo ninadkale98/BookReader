@@ -4,6 +4,14 @@ Newest first. Each checkpoint is a git commit; the tag `cp-NNN` marks it.
 
 ---
 
+## cp-028 — People card, Words practice, music switch, Talk ends on a pause, full-cast audiobook (2026-11-30)
+**Done:** Meaning on a character's name opens their People card ("Who is this?" + Ask AI). Words practice: swipe deck (right = know it, left = still learning; tap flips; Vincent says the word; still-learning first) — `saved_words.known/learning/last_practiced`. Reading dot sits at the middle of the letters (x-height). Talk mode: the turn ends after a 1.2 s pause (no "done"); talking over Vincent still interrupts. Aa → "Background music while listening" (soft piano loop under the narration, separate player, off by default, volume slider). **Audiobook:** Fish Drama 3 (full checkpoint) self-hosted on Runpod; AI director (DeepSeek) casts each story and directs every line; voices designed per character; `backend/scripts/audiobook.py` (director → voices → one GPU session with a quality gate → timings → upload). Men Without Women narrated full-cast overnight: 2,415 lines, ≈6.8 h audio, 12 GPU-minutes, ≈$0.76 (secure H100). Old OmniVoice narration kept as voice `omnivoice-m1`. Architecture: `docs/AUDIOBOOK.md`.
+**Decided:** voice = Fish Drama 3 full (never int4), on rented GPU (Runpod), $0.50–0.80/book target, one GPU per session, director before GPU, queue books, music off by default.
+**Needs on device:** the 1.2 s pause end, interrupting, music level over the voice.
+**Next:** automatic narration for every upload (server-side, voice library, alignment on the GPU), pre-built server image (GHCR), mood-following music.
+
+---
+
 ## cp-027 — Talk mode, hold-to-talk, story memory, gapless narration (2026-11-29)
 **Done:** Listen plays through a gapless queue (next paragraph preloaded) with clips trimmed to a 0.45 s pause in audio time (scales with speed). AI story memory: recap + people in every chat from saved notes (no AI cost) + `story_notes` tool. ✦: tap = type, hold = talk (release sends), hold + slide up = locked (tap lock to send, ✕ cancel); same on the panel mic. Talk mode: voice conversation with **Vincent** (HeyGen Voice 1.0 Turbo via OpenRouter, $4/1M chars): say "done" to send (Apple on-device recognizer only spots the word; DeepSeek transcribes), talk over Vincent to interrupt (voice processing / echo cancellation), orb UI, pause, ✕; AirPods double press starts it. `/speech` (streamed PCM), `/words/say` (word audio saved once, shared); word-card speaker = Vincent. Night brightness slider; lock-screen player with non-draggable chapter progress. Backend deployed (Fly secret OPENROUTER_API_KEY).
 **Needs on device:** "done" detection, interrupting, AirPods.

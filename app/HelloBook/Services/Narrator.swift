@@ -149,11 +149,50 @@ final class Narrator: NSObject, ObservableObject {
     private var filling = false
     private var enqueuedCount = 0
 
+    // MARK: background music — a separate player under the voice; OFF unless the reader turns it on (Aa)
+    static let musicKey = "hb.music"
+    static let musicVolumeKey = "hb.musicVolume"
+    private var music: AVAudioPlayer?
+    private var musicObserver: NSObjectProtocol?
+    private var musicOn: Bool { UserDefaults.standard.bool(forKey: Self.musicKey) }
+    private var musicLevel: Float { Float(UserDefaults.standard.object(forKey: Self.musicVolumeKey) as? Double ?? 0.7) }
+
+    /// Start (or follow the switch / volume) — only while Listen is playing.
+    private func syncMusic() {
+        guard isPlaying, musicOn else { fadeMusicOut(); return }
+        if music == nil, let url = Bundle.main.url(forResource: "piano-bed", withExtension: "m4a") {
+            music = try? AVAudioPlayer(contentsOf: url)
+            music?.numberOfLoops = -1                     // seamless 2-minute loop
+            music?.volume = 0
+        }
+        guard let music else { return }
+        if !music.isPlaying { music.play() }
+        music.setVolume(musicLevel, fadeDuration: 1.5)
+    }
+
+    private func fadeMusicOut() {
+        guard let m = music, m.isPlaying else { return }
+        m.setVolume(0, fadeDuration: 1)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, !(self.isPlaying && self.musicOn) else { return }
+                m.pause()
+            }
+        }
+    }
+
     func play(next: @escaping () -> Paragraph?) {
         stop()
         activateAudio()
         self.next = next
         isPlaying = true
+        syncMusic()
+        if musicObserver == nil {                         // the switch / volume can change while listening
+            musicObserver = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification,
+                                                                   object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.syncMusic() }
+            }
+        }
         playedInSession = 0
         if case .minutes(let m) = sleep { sleepAt = Date().addingTimeInterval(Double(m) * 60) }
         sleepTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
@@ -188,6 +227,7 @@ final class Narrator: NSObject, ObservableObject {
         queued = [:]
         stopOnce()
         word = nil
+        fadeMusicOut()
     }
 
     /// Next paragraph that has narration (skips a few unnarrated ones quietly — title pages etc.).

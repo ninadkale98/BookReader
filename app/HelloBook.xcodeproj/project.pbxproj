@@ -20,6 +20,7 @@
 		4F41B77219B4AE94348001C0 /* cmudict.tsv in Resources */ = {isa = PBXBuildFile; fileRef = 92837E84AA9B982D4ED24A53 /* cmudict.tsv */; };
 		60468E733CCD3EDE7F1DBDAB /* RemoteControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4E6DABDBF416FF2A0DAC9E8 /* RemoteControls.swift */; };
 		60E18C740D5B2FEA20FE7F76 /* PersonCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB2905D8079027FDAAB5EB7E /* PersonCardView.swift */; };
+		61599649E758D2243541BF97 /* piano-bed.m4a in Resources */ = {isa = PBXBuildFile; fileRef = 842FC07E8E007D2653763CC4 /* piano-bed.m4a */; };
 		6454D8CE0AD5C7C702E8177B /* ReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 093FA30AD43EED487D10D9C9 /* ReaderView.swift */; };
 		66BA9F54565C383F2016D9CF /* FirstLaunchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79BD3D8BE3A7129862B28EB9 /* FirstLaunchView.swift */; };
 		6D05DDAC9A218B45C24CB5F8 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3AEA3CAAE3E80153CB08662 /* AppModel.swift */; };
@@ -80,6 +81,7 @@
 		798A9326EA8201CA829115F6 /* Platform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Platform.swift; sourceTree = "<group>"; };
 		79BD3D8BE3A7129862B28EB9 /* FirstLaunchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstLaunchView.swift; sourceTree = "<group>"; };
 		7F86A1A85973D7BF97F087B7 /* HelloBook.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = HelloBook.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		842FC07E8E007D2653763CC4 /* piano-bed.m4a */ = {isa = PBXFileReference; path = "piano-bed.m4a"; sourceTree = "<group>"; };
 		8BF4A06DD1A5CB9127D1F0E1 /* ReaderFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderFlowTests.swift; sourceTree = "<group>"; };
 		8E49F09D6514C289157EB2F3 /* OFL-Literata.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OFL-Literata.txt"; sourceTree = "<group>"; };
 		908C8BD46B89871247780E6F /* OFL-Lexend.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OFL-Lexend.txt"; sourceTree = "<group>"; };
@@ -185,6 +187,7 @@
 			isa = PBXGroup;
 			children = (
 				E0E0DEFA174B35A9F24F1995 /* Fonts */,
+				CFBB270E7022C9549C705D6D /* Music */,
 				5FF480F1A844747AA2D4400C /* Pronunciation */,
 			);
 			path = Resources;
@@ -207,6 +210,14 @@
 				4440876C8BE345CEAF6A891C /* WordsView.swift */,
 			);
 			path = Views;
+			sourceTree = "<group>";
+		};
+		CFBB270E7022C9549C705D6D /* Music */ = {
+			isa = PBXGroup;
+			children = (
+				842FC07E8E007D2653763CC4 /* piano-bed.m4a */,
+			);
+			path = Music;
 			sourceTree = "<group>";
 		};
 		E0E0DEFA174B35A9F24F1995 /* Fonts */ = {
@@ -341,6 +352,7 @@
 				FD156B859AD2D01CB3408283 /* OFL-Lexend.txt in Resources */,
 				8A761F8C87013A49E022614E /* OFL-Literata.txt in Resources */,
 				4F41B77219B4AE94348001C0 /* cmudict.tsv in Resources */,
+				61599649E758D2243541BF97 /* piano-bed.m4a in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

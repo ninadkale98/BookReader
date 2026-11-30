@@ -233,6 +233,16 @@ final class ReaderFlowTests: XCTestCase {
         app.buttons["Reading settings"].tap()
         sleep(2)
         shot("settings")
+        // background music: off by default; turning it on shows the volume slider
+        let music = app.switches["Background music while listening"]
+        for _ in 0..<6 where !music.isHittable { app.swipeUp() }
+        XCTAssertTrue(music.exists, "music switch")
+        XCTAssertEqual(music.value as? String, "0", "music is off by default")
+        XCTAssertFalse(app.sliders["Music volume"].exists)
+        music.switches.firstMatch.tap()
+        XCTAssertTrue(app.sliders["Music volume"].waitForExistence(timeout: 3), "volume slider when on")
+        shot("settings-music")
+        music.switches.firstMatch.tap()                  // leave it off
     }
 
     func testSentenceAskAI() {

@@ -7,6 +7,8 @@ struct SettingsSheet: View {
     let content: BookContent?
     let position: ReadingPosition?
     @State private var pickLanguage = false
+    @AppStorage(Narrator.musicKey) private var musicOn = false
+    @AppStorage(Narrator.musicVolumeKey) private var musicVolume = 0.7
 
     var body: some View {
         NavigationStack {
@@ -93,6 +95,20 @@ struct SettingsSheet: View {
                                 Image(systemName: "moon.fill").font(.system(size: 13)).foregroundStyle(Theme.dim)
                             }
                             .accessibilityLabel("Extra dim")
+                        }
+                    }
+
+                    card {
+                        Toggle("Background music while listening", isOn: $musicOn).tint(Theme.accent)
+                        Text("Soft piano under the narration. Off unless you turn it on.")
+                            .font(Theme.ui(13)).foregroundStyle(Theme.dim)
+                        if musicOn {
+                            HStack(spacing: 10) {
+                                Image(systemName: "speaker.fill").font(.system(size: 12)).foregroundStyle(Theme.dim)
+                                Slider(value: $musicVolume, in: 0.15...1).tint(Theme.accent)
+                                    .accessibilityLabel("Music volume")
+                                Image(systemName: "speaker.wave.3.fill").font(.system(size: 12)).foregroundStyle(Theme.dim)
+                            }
                         }
                     }
 
