@@ -22,8 +22,9 @@ final class AppModel: ObservableObject {
     @Published var myLanguage: String?             // Translate + word cards
     // Night reading (Aa): 0 off · 1 on · 2 evenings (7 PM – 7 AM)
     @Published var nightMode = 0 { didSet { updateNight() } }
-    @Published var nightDim: Double = 0.3           // extra black over everything (0…0.8)
-    @Published var nightBrightness = true           // lower the screen to its minimum while reading
+    @Published var nightDim: Double = 0.1           // extra black over everything (0…0.8)
+    @Published var nightBrightness = true           // set the screen brightness while reading at night
+    @Published var nightScreen: Double = 0.3        // …to this (0…1)
     @Published private(set) var nightActive = false
     private var nightTimer: Timer?
 
@@ -150,10 +151,10 @@ final class AppModel: ObservableObject {
         struct S: Decodable {
             let text_size: Int; let gestures_seen: Bool; let line_spacing: Double; let focus_on: Bool
             let focus_shift: Double; let focus_size: Int; let rail_left: Bool; let my_language: String?
-            let night_mode: Int; let night_dim: Double; let night_brightness: Bool
+            let night_mode: Int; let night_dim: Double; let night_brightness: Bool; let night_screen: Double
         }
         if let s: [S] = try? await supabase.from("user_settings")
-            .select("text_size,gestures_seen,line_spacing,focus_on,focus_shift,focus_size,rail_left,my_language,night_mode,night_dim,night_brightness")
+            .select("text_size,gestures_seen,line_spacing,focus_on,focus_shift,focus_size,rail_left,my_language,night_mode,night_dim,night_brightness,night_screen")
             .execute().value, let f = s.first {
             textSize = Double(f.text_size)
             gesturesSeen = f.gestures_seen
@@ -165,6 +166,7 @@ final class AppModel: ObservableObject {
             myLanguage = f.my_language
             nightDim = f.night_dim
             nightBrightness = f.night_brightness
+            nightScreen = f.night_screen
             nightMode = f.night_mode
         }
         updateNight()
@@ -175,13 +177,14 @@ final class AppModel: ObservableObject {
         struct Row: Encodable {
             let user_id: UUID; let text_size: Int; let gestures_seen: Bool; let line_spacing: Double; let focus_on: Bool
             let focus_shift: Double; let focus_size: Int; let rail_left: Bool; let my_language: String?
-            let night_mode: Int; let night_dim: Double; let night_brightness: Bool
+            let night_mode: Int; let night_dim: Double; let night_brightness: Bool; let night_screen: Double
         }
         let row = Row(user_id: uid, text_size: Int(textSize.rounded()), gestures_seen: gesturesSeen,
                       line_spacing: (lineSpacing * 10).rounded() / 10, focus_on: focusOn,
                       focus_shift: (focusShift * 100).rounded() / 100, focus_size: focusSize, rail_left: railLeft,
                       my_language: myLanguage, night_mode: nightMode,
-                      night_dim: (nightDim * 100).rounded() / 100, night_brightness: nightBrightness)
+                      night_dim: (nightDim * 100).rounded() / 100, night_brightness: nightBrightness,
+                      night_screen: (nightScreen * 100).rounded() / 100)
         Task { try? await supabase.from("user_settings").upsert(row, onConflict: "user_id").execute() }
     }
 

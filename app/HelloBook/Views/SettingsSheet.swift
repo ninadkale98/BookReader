@@ -71,8 +71,21 @@ struct SettingsSheet: View {
                             .font(Theme.ui(13)).foregroundStyle(Theme.dim)
                         if model.nightMode != 0 {
                             Divider().overlay(Theme.input)
+                            Toggle("Set screen brightness while reading", isOn: binding(\.nightBrightness)).tint(Theme.accent)
+                            if model.nightBrightness {
+                                HStack(spacing: 12) {
+                                    Image(systemName: "sun.min").font(.system(size: 14)).foregroundStyle(Theme.dim)
+                                    Slider(value: $model.nightScreen, in: 0...1) { editing in
+                                        if !editing { model.saveSettings() }
+                                    }
+                                    .tint(Theme.accent)
+                                    Image(systemName: "sun.max").font(.system(size: 15)).foregroundStyle(Theme.dim)
+                                }
+                                .accessibilityLabel("Brightness")
+                            }
+                            Text("Extra dim — darker than the screen can go").font(Theme.ui(13)).foregroundStyle(Theme.dim)
                             HStack(spacing: 12) {
-                                Image(systemName: "sun.min").font(.system(size: 14)).foregroundStyle(Theme.dim)
+                                Image(systemName: "circle").font(.system(size: 13)).foregroundStyle(Theme.dim)
                                 Slider(value: $model.nightDim, in: 0...0.8) { editing in
                                     if !editing { model.saveSettings() }
                                 }
@@ -80,7 +93,6 @@ struct SettingsSheet: View {
                                 Image(systemName: "moon.fill").font(.system(size: 13)).foregroundStyle(Theme.dim)
                             }
                             .accessibilityLabel("Extra dim")
-                            Toggle("Lower screen brightness while reading", isOn: binding(\.nightBrightness)).tint(Theme.accent)
                         }
                     }
 

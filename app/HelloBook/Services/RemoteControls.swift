@@ -17,6 +17,9 @@ final class RemoteControls {
     func activate() {
         guard !registered else { return }
         registered = true
+        #if os(iOS)
+        UIApplication.shared.beginReceivingRemoteControlEvents()
+        #endif
         let c = MPRemoteCommandCenter.shared()
         c.playCommand.addTarget { [weak self] _ in self?.run(self?.toggle) ?? .commandFailed }
         c.pauseCommand.addTarget { [weak self] _ in self?.run(self?.toggle) ?? .commandFailed }
@@ -33,14 +36,20 @@ final class RemoteControls {
     }
 
     /// The card on the lock screen: chapter · author · book, cover, playing or paused.
-    func nowPlaying(title: String, author: String?, book: String, cover: PlatformImage?, playing: Bool, rate: Double) {
+    /// `elapsed` / `duration` = this chapter's narration (the lock screen shows it as a hairline; not draggable).
+    func nowPlaying(title: String, author: String?, book: String, cover: PlatformImage?, playing: Bool, rate: Double,
+                    elapsed: Double? = nil, duration: Double? = nil) {
         var info: [String: Any] = [
             MPMediaItemPropertyTitle: title,
             MPMediaItemPropertyAlbumTitle: book,
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
             MPNowPlayingInfoPropertyPlaybackRate: playing ? rate : 0,
-            MPNowPlayingInfoPropertyIsLiveStream: true,          // no seek bar: a book, not one track
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
         ]
+        if let duration, duration > 0 {
+            info[MPMediaItemPropertyPlaybackDuration] = duration
+            info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = min(max(0, elapsed ?? 0), duration)
+        }
         if let author { info[MPMediaItemPropertyArtist] = author }
         if let cover { info[MPMediaItemPropertyArtwork] = MPMediaItemArtwork(boundsSize: cover.size) { _ in cover } }
         MPNowPlayingInfoCenter.default().nowPlayingInfo = info

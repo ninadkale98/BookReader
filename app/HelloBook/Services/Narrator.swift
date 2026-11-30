@@ -21,6 +21,8 @@ final class Narrator: NSObject, ObservableObject {
     @Published private(set) var currentChapterKey = 0
 
     var clips: [Int: NarrationClip] = [:]
+    /// Called when a paragraph starts: (paragraph, seconds into its clip) — for the lock-screen chapter progress.
+    var onParagraph: ((Int, Double) -> Void)?
     /// Short message for the reader ("This part isn't narrated yet."), cleared after a few seconds.
     @Published var notice: String?
 
@@ -61,7 +63,8 @@ final class Narrator: NSObject, ObservableObject {
 
     private func activateAudio() {
         #if os(iOS)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+        // no .duckOthers / .mixWithOthers: only a "primary" audio app gets the lock-screen player
+        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
         try? AVAudioSession.sharedInstance().setActive(true)
         #endif
     }
@@ -155,6 +158,7 @@ final class Narrator: NSObject, ObservableObject {
         currentN = p.n
         if isChapterStart?(p.n) == true { currentChapterKey = p.n }
         let from = p.startAt > 0 ? clip.words.first { $0[2] >= p.startAt - p.prefix }?[0] : nil
+        onParagraph?(p.n, Double(from ?? 0) / 1000)
         let s = session
         Task {
             let url = await url(for: clip.path)

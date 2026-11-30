@@ -25,38 +25,24 @@ struct ReaderScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var savedBrightness: CGFloat?
     @State private var coverImage: PlatformImage?
+    @State private var npTiming: (elapsed: Double, total: Double)?
+    @State private var npStartedAt = Date()
+    @State private var npPausedExtra: Double = 0
     @State private var dotLine: (n: Int, range: NSRange)?
     @State private var recap: String?
     @State private var easy: (n: Int, text: String?)?
 
     var body: some View {
+        withSheets(withLifecycle(screen))
+    }
+
+    // Split into small pieces: one big expression makes Xcode Cloud's compiler give up.
+    private var screen: some View {
         VStack(spacing: 0) {
             if let content {
                 topBar(content)
-                GeometryReader { g in
-                    ZStack(alignment: .bottom) {
-                        ReaderView(content: content, textSize: model.textSize, lineSpacing: model.lineSpacing,
-                                   start: model.positions[book.id], jumpTo: $jumpTo,
-                                   anchor: readingLine, band: band,
-                                   highlight: narrator.word, follow: narrator.isPlaying, night: model.nightActive,
-                                   bookmarks: (model.bookmarks[book.id] ?? []).map { BookmarkSpot(n: $0.n, start: $0.lineStart) },
-                                   handle: handle, events: events(content))
-                        if model.focusOn { ReadingGlow(line: readingLine, sigma: glowSigma, height: g.size.height, bg: bg) }
-                        ReadingDot(line: readingLine, height: g.size.height, width: g.size.width,
-                                   color: model.nightActive ? Theme.nightAccent : Theme.accent)
-                        edgeFades
-                        if model.easyButton { easyPill(g.size) }
-                        if let e = easy { easyCard(e, g.size) }
-                        rail
-                        if let r = recap { recapCard(r) }
-                        if let note = narrator.notice {
-                            Text(note).font(Theme.ui(14, .medium)).foregroundStyle(Theme.text)
-                                .padding(.horizontal, 16).frame(height: 40).glass(Capsule())
-                                .padding(.bottom, 110).transition(.opacity)
-                        }
-                    }
-                }
-                .ignoresSafeArea(edges: .bottom)
+                GeometryReader { g in readingArea(content, g.size) }
+                    .ignoresSafeArea(edges: .bottom)
             } else if let loadError {
                 Spacer()
                 VStack(spacing: 16) {
@@ -70,11 +56,54 @@ struct ReaderScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(bg)
-        .overlay {
-            if let chat = chatHolder.chat, chat.isOpen, let content {
-                ChatPanel(chat: chat, recorder: chat.recorder, content: content).zIndex(2)
-            }
+        .overlay { chatOverlay }
+    }
+
+    @ViewBuilder private var chatOverlay: some View {
+        if let chat = chatHolder.chat, chat.isOpen, let content {
+            ChatPanel(chat: chat, recorder: chat.recorder, content: content).zIndex(2)
         }
+    }
+
+    private func readerView(_ content: BookContent) -> ReaderView {
+        let spots: [BookmarkSpot] = (model.bookmarks[book.id] ?? []).map { BookmarkSpot(n: $0.n, start: $0.lineStart) }
+        return ReaderView(content: content, textSize: model.textSize, lineSpacing: model.lineSpacing,
+                          start: model.positions[book.id], jumpTo: $jumpTo, anchor: readingLine, band: band,
+                          highlight: narrator.word, follow: narrator.isPlaying, night: model.nightActive,
+                          bookmarks: spots, handle: handle, events: events(content))
+    }
+
+    private func readingArea(_ content: BookContent, _ size: CGSize) -> some View {
+        ZStack(alignment: .bottom) {
+            readerView(content)
+            readingDecor(size)
+            overlays(size)
+        }
+    }
+
+    @ViewBuilder private func readingDecor(_ size: CGSize) -> some View {
+        if model.focusOn { ReadingGlow(line: readingLine, sigma: glowSigma, height: size.height, bg: bg) }
+        ReadingDot(line: readingLine, height: size.height, width: size.width,
+                   color: model.nightActive ? Theme.nightAccent : Theme.accent)
+        edgeFades
+    }
+
+    @ViewBuilder private func overlays(_ size: CGSize) -> some View {
+        if model.easyButton { easyPill(size) }
+        if let e = easy { easyCard(e, size) }
+        rail
+        if let r = recap { recapCard(r) }
+        if let note = narrator.notice { noticeToast(note) }
+    }
+
+    private func noticeToast(_ note: String) -> some View {
+        Text(note).font(Theme.ui(14, .medium)).foregroundStyle(Theme.text)
+            .padding(.horizontal, 16).frame(height: 40).glass(Capsule())
+            .padding(.bottom, 110).transition(.opacity)
+    }
+
+    private func withLifecycle<V: View>(_ v: V) -> some View {
+        v
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
@@ -82,70 +111,97 @@ struct ReaderScreen: View {
         .onAppear { applyBrightness(true) }
         .onChange(of: model.nightActive) { applyBrightness(true) }
         .onChange(of: model.nightBrightness) { applyBrightness(true) }
+        .onChange(of: model.nightScreen) { applyBrightness(true) }
         .onChange(of: scenePhase) { _, p in applyBrightness(p == .active) }
-        .onChange(of: narrator.isPlaying) { updateNowPlaying() }
-        .animation(.easeOut(duration: 0.25), value: narrator.notice)
+        .onChange(of: narrator.isPlaying) { _, playing in narrationChanged(playing) }
+        .onChange(of: narrator.speed) { updateNowPlaying() }
         .onChange(of: narrator.currentChapterKey) { updateNowPlaying() }
-        .onDisappear {
-            applyBrightness(false)
-            RemoteControls.shared.clear()
-            narrator.stop()
-            #if os(iOS)
-            UIApplication.shared.isIdleTimerDisabled = false
-            #endif
-        }
+        .animation(.easeOut(duration: 0.25), value: narrator.notice)
+        .onDisappear { leave() }
         .task { Pronunciation.shared.warmUp(); await load() }
-        .sheet(isPresented: $showSettings) {
-            SettingsSheet(book: book, content: content, position: lastPos ?? model.positions[book.id])
-                .environmentObject(model)
-                .presentationDetents([.medium, .large])
-                .presentationBackground(Theme.sheet)
-        }
+    }
+
+    private func narrationChanged(_ playing: Bool) {
+        if !playing { npPausedExtra = Date().timeIntervalSince(npStartedAt) * narrator.speed }
+        updateNowPlaying()
+    }
+
+    private func leave() {
+        applyBrightness(false)
+        RemoteControls.shared.clear()
+        narrator.stop()
+        #if os(iOS)
+        UIApplication.shared.isIdleTimerDisabled = false
+        #endif
+    }
+
+    private var contentsCurrent: Int { live?.n ?? (lastPos ?? model.positions[book.id])?.sceneN ?? 1 }
+
+    private func withSheets<V: View>(_ v: V) -> some View {
+        v
+        .sheet(isPresented: $showSettings) { settingsSheet }
         .sheet(isPresented: $showContents, onDismiss: {
             // jump only after the sheet is gone (a jump during the dismiss animation can be lost)
             if let n = pendingJump { pendingJump = nil; jumpTo = n }
-        }) {
-            if let content {
-                ContentsSheet(book: book, content: content, current: live?.n ?? (lastPos ?? model.positions[book.id])?.sceneN ?? 1) { n in
-                    pendingJump = n
-                    showContents = false
-                }
-                .environmentObject(model)
-                .presentationDetents([.large])
-                .presentationBackground(Theme.sheet)
+        }) { contentsSheet }
+        .sheet(item: $wordCard) { req in wordCardSheet(req) }
+        .sheet(item: languageAskBinding) { ask in languageSheet(ask) }
+    }
+
+    private var settingsSheet: some View {
+        SettingsSheet(book: book, content: content, position: lastPos ?? model.positions[book.id])
+            .environmentObject(model)
+            .presentationDetents([.medium, .large])
+            .presentationBackground(Theme.sheet)
+    }
+
+    @ViewBuilder private var contentsSheet: some View {
+        if let content {
+            ContentsSheet(book: book, content: content, current: contentsCurrent) { n in
+                pendingJump = n
+                showContents = false
             }
-        }
-        .sheet(item: $wordCard) { req in
-            WordCardView(request: req, askAI: { card in
-                wordCard = nil
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                    ask("What does “\(card.word)” mean here?", from: req.scene, to: req.scene, quote: req.sentence)
-                }
-            })
             .environmentObject(model)
             .presentationDetents([.large])
             .presentationBackground(Theme.sheet)
         }
-        .sheet(item: Binding(get: { askLanguage.map { LanguageAsk(sel: $0) } }, set: { if $0 == nil { askLanguage = nil } })) { ask in
-            LanguagePicker { lang in
-                model.myLanguage = lang
-                model.saveSettings()
-                askLanguage = nil
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { translate(ask.sel) }
-            }
-            .presentationDetents([.medium, .large])
-            .presentationBackground(Theme.sheet)
-        }
     }
 
-    /// Night reading: screen to its minimum while this book is open; the reader's own brightness comes back
+    private func wordCardSheet(_ req: WordCardRequest) -> some View {
+        WordCardView(request: req, askAI: { card in
+            wordCard = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                ask("What does “\(card.word)” mean here?", from: req.scene, to: req.scene, quote: req.sentence)
+            }
+        })
+        .environmentObject(model)
+        .presentationDetents([.large])
+        .presentationBackground(Theme.sheet)
+    }
+
+    private var languageAskBinding: Binding<LanguageAsk?> {
+        Binding(get: { askLanguage.map { LanguageAsk(sel: $0) } }, set: { if $0 == nil { askLanguage = nil } })
+    }
+
+    private func languageSheet(_ ask: LanguageAsk) -> some View {
+        LanguagePicker { lang in
+            model.myLanguage = lang
+            model.saveSettings()
+            askLanguage = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { translate(ask.sel) }
+        }
+        .presentationDetents([.medium, .large])
+        .presentationBackground(Theme.sheet)
+    }
+
+    /// Night reading: the chosen screen brightness while this book is open; the reader's own brightness comes back
     /// when they leave the book or the app.
     private func applyBrightness(_ reading: Bool) {
         #if os(iOS)
         guard let screen = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.screen }).first else { return }
         if reading && model.nightActive && model.nightBrightness {
             if savedBrightness == nil { savedBrightness = screen.brightness }
-            screen.brightness = 0
+            screen.brightness = CGFloat(model.nightScreen)
         } else if let b = savedBrightness {
             screen.brightness = b
             savedBrightness = nil
@@ -335,6 +391,12 @@ struct ReaderScreen: View {
             let starts = Set(content?.chapters.map(\.firstScene) ?? [])
             narrator.isChapterStart = { starts.contains($0) }
             setupRemote()
+            narrator.onParagraph = { n, start in
+                npTiming = chapterTiming(n, start: start)
+                npStartedAt = Date()
+                npPausedExtra = 0
+                updateNowPlaying()
+            }
             await model.loadBookmarks(book.id)
             Task { await showRecapIfAway() }
             if let p = book.coverPath, let url = await model.coverURL(p),
@@ -602,12 +664,31 @@ struct ReaderScreen: View {
         }
     }
 
+    /// Lock screen: chapter, book, cover, play/pause and the chapter's progress (elapsed / total narration).
     private func updateNowPlaying() {
         guard let content else { return }
         let n = narrator.currentN ?? handle.lineAtDot()?.n ?? 1
         let title = chapterProgress(content, n: n, off: 0).0
+        var elapsed: Double? = nil, total: Double? = nil
+        if let t = npTiming {
+            let running = narrator.isPlaying ? Date().timeIntervalSince(npStartedAt) * narrator.speed : npPausedExtra
+            elapsed = t.elapsed + running
+            total = t.total
+        }
         RemoteControls.shared.nowPlaying(title: title, author: book.author, book: book.displayTitle, cover: coverImage,
-                                         playing: narrator.isPlaying, rate: narrator.speed)
+                                         playing: narrator.isPlaying, rate: narrator.speed, elapsed: elapsed, duration: total)
+    }
+
+    /// Seconds of narration before paragraph n in its chapter (+ `start` into n), and the chapter's total.
+    private func chapterTiming(_ n: Int, start: Double) -> (elapsed: Double, total: Double)? {
+        guard let content, let ch = content.chapter(for: n) else { return nil }
+        let next = content.chapters.first { $0.firstScene > ch.firstScene }?.firstScene ?? Int.max
+        var total = 0.0, before = 0.0
+        for (k, c) in narrator.clips where k >= ch.firstScene && k < next {
+            total += c.duration
+            if k < n { before += c.duration }
+        }
+        return total > 0 ? (before + start, total) : nil
     }
 
     private func paragraph(_ n: Int, _ kinds: [Int: String]) -> Narrator.Paragraph? {
