@@ -8,6 +8,7 @@ import AppKit
 extension NSAttributedString.Key {
     /// Paragraph number (`Scene.n`) of every character — maps a tap or the top of the screen back to the book.
     static let hbScene = NSAttributedString.Key("hb.scene")
+    static let hbLearning = NSAttributedString.Key("hb.learning")     // a word the reader is learning (its term)
 }
 
 /// The whole book as one attributed string (one continuous flow, artifact 002 screen 5).
@@ -16,11 +17,13 @@ struct ReaderDocument {
     /// character range of each paragraph, by `n`
     let ranges: [Int: NSRange]
     let order: [Int]
+    let headingRanges: [NSRange]            // titles / headings / bylines (no learning underline there)
 
     init(content: BookContent, size: CGFloat, spacing: CGFloat = Theme.lineHeight) {
         let out = NSMutableAttributedString()
         var ranges: [Int: NSRange] = [:]
         var order: [Int] = []
+        var headings: [NSRange] = []
         let body = Theme.readingFont(size)
         let ink = PlatformColor(hex: 0xE4E1DC)
         let secondary = PlatformColor(hex: 0xA8A49E)
@@ -108,10 +111,12 @@ struct ReaderDocument {
             out.append(piece)
             ranges[sc.n] = NSRange(location: start, length: (s as NSString).length)
             order.append(sc.n)
+            if ["heading", "title", "byline", "front_matter"].contains(sc.kind) { headings.append(ranges[sc.n]!) }
         }
         text = out
         self.ranges = ranges
         self.order = order
+        self.headingRanges = headings
     }
 }
 

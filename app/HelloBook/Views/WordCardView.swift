@@ -9,6 +9,9 @@ struct WordCardView: View {
     let request: WordCardRequest?
     let saved: SavedWord?
     var entry: BundleEntry? = nil                   // a bundle word: the book's meaning is shown as the meaning
+    /// "Still remember?" (tapped while reading): the meaning is hidden until tapped; then remembered / forgot.
+    var recall: ((Bool) -> Void)? = nil
+    @State private var revealed = false
     var askAI: ((WordCard) -> Void)?
 
     @State private var card: WordCard?
@@ -24,11 +27,11 @@ struct WordCardView: View {
     init(request: WordCardRequest, askAI: @escaping (WordCard) -> Void) {
         self.request = request; self.saved = nil; self.askAI = askAI
     }
-    init(entry: BundleEntry) {
-        self.request = nil; self.saved = nil; self.entry = entry; self.askAI = nil
+    init(entry: BundleEntry, recall: ((Bool) -> Void)? = nil) {
+        self.request = nil; self.saved = nil; self.entry = entry; self.askAI = nil; self.recall = recall
     }
-    init(saved: SavedWord) {
-        self.request = nil; self.saved = saved; self.askAI = nil
+    init(saved: SavedWord, recall: ((Bool) -> Void)? = nil) {
+        self.request = nil; self.saved = saved; self.askAI = nil; self.recall = recall
         _card = State(initialValue: saved.card)
         _imagePath = State(initialValue: saved.imagePath ?? saved.card.imagePath)
         _caption = State(initialValue: saved.card.imageCaption)
@@ -41,24 +44,13 @@ struct WordCardView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     header
-                    picture
-                    if let caption {
-                        section("In the picture") { Text(caption.replacingOccurrences(of: "In the picture, ", with: "").capitalizedFirst) }
-                    }
-                    if let card { details(card) }
-                    else if let error {
-                        Text(error).font(Theme.ui(15)).foregroundStyle(Color(hex: 0xE08A7B))
-                        Button("Try again") { Task { await load() } }.buttonStyle(PillButton(filled: false))
-                    } else {
-                        HStack(spacing: 10) { ProgressView().tint(Theme.secondary); Text("Making the card…") }
-                            .font(Theme.ui(15)).foregroundStyle(Theme.secondary)
-                    }
+                    if recall != nil && !revealed { stillRemember } else { revealedBody }
                 }
                 .padding(.horizontal, 22).padding(.top, 26).padding(.bottom, 20)
                 .frame(maxWidth: 640, alignment: .leading)
                 .frame(maxWidth: .infinity)
             }
-            buttons
+            if recall != nil { if revealed { recallButtons } } else { buttons }
         }
         .background(Theme.sheet)
         .nightReading()
@@ -73,6 +65,48 @@ struct WordCardView: View {
             }
             .presentationBackground(Theme.sheet)
         }
+    }
+
+    /// "Still remember?" — the meaning stays hidden until the reader taps.
+    private var stillRemember: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("STILL REMEMBER?").font(Theme.ui(11, .medium)).kerning(1.4).foregroundStyle(Theme.accent)
+            Text("You’re learning this word. Do you remember what it means?")
+                .font(Theme.ui(17)).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
+            Button { withAnimation(.easeOut(duration: 0.2)) { revealed = true } } label: {
+                Label("Show the meaning", systemImage: "eye").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(PillButton())
+        }
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.card, in: RoundedRectangle(cornerRadius: 18))
+    }
+
+    private var recallButtons: some View {
+        HStack(spacing: 12) {
+            Button { recall?(false); dismiss() } label: { Text("I forgot").frame(maxWidth: .infinity) }
+                .buttonStyle(PillButton(filled: false))
+            Button { recall?(true); dismiss() } label: { Text("I remembered").frame(maxWidth: .infinity) }
+                .buttonStyle(PillButton())
+        }
+        .padding(.horizontal, 20).padding(.top, 10).padding(.bottom, 18)
+        .frame(maxWidth: 640).frame(maxWidth: .infinity)
+        .background(Theme.sheet)
+    }
+
+    @ViewBuilder private var revealedBody: some View {
+                    picture
+                    if let caption {
+                        section("In the picture") { Text(caption.replacingOccurrences(of: "In the picture, ", with: "").capitalizedFirst) }
+                    }
+                    if let card { details(card) }
+                    else if let error {
+                        Text(error).font(Theme.ui(15)).foregroundStyle(Color(hex: 0xE08A7B))
+                        Button("Try again") { Task { await load() } }.buttonStyle(PillButton(filled: false))
+                    } else {
+                        HStack(spacing: 10) { ProgressView().tint(Theme.secondary); Text("Making the card…") }
+                            .font(Theme.ui(15)).foregroundStyle(Theme.secondary)
+                    }
     }
 
     private var header: some View {

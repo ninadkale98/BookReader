@@ -287,6 +287,28 @@ final class ReaderFlowTests: XCTestCase {
         app.buttons["Done"].tap()
     }
 
+    /// Words v2: words the reader is learning get a faint dotted underline while reading; tapping one opens
+    /// "Still remember?" (meaning hidden until tapped) → I remembered / I forgot.
+    func testLearningUnderline() {
+        app.terminate()
+        app.launchArguments = ["-hbOpen", "Pride and Prejudice", "-hbJump", "14"]
+        app.launch()
+        XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 25))
+        sleep(8)
+        shot("underline")
+        // "thousand" in "four or five thousand a year" (where -hbJump 14 puts it on this simulator)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.36, dy: 0.747)).tap()
+        XCTAssertTrue(app.staticTexts["STILL REMEMBER?"].waitForExistence(timeout: 5), "Still remember? opens")
+        XCTAssertFalse(app.staticTexts["MEANING"].exists, "the meaning is hidden at first")
+        shot("still-remember")
+        app.buttons["Show the meaning"].tap()
+        XCTAssertTrue(app.staticTexts["MEANING"].waitForExistence(timeout: 20), "meaning after tapping")
+        XCTAssertTrue(app.buttons["I remembered"].exists && app.buttons["I forgot"].exists)
+        shot("still-remember-revealed")
+        app.buttons["I remembered"].tap()
+        XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 5), "back to reading")
+    }
+
     func testSettings() {
         openBook()
         app.buttons["Reading settings"].tap()

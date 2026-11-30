@@ -35,6 +35,7 @@ struct ReaderEvents {
     var onPosition: (_ n: Int, _ offset: Double) -> Void = { _, _ in }        // scroll stopped (saved)
     var onProgress: (_ n: Int, _ offset: Double) -> Void = { _, _ in }        // while scrolling (chapter bar)
     var onScrolling: (_ active: Bool) -> Void = { _ in }
+    var onLearningTap: (_ term: String) -> Void = { _ in }                // tapped a faintly underlined word
     var onSelection: (_ action: SelectionAction, _ sel: ReaderSelection) -> Void = { _, _ in }
 }
 
@@ -66,6 +67,7 @@ struct ReaderView {
     var follow: Bool                          // keep the highlighted word inside the focus area
     var night = false                         // true black + warm highlight
     var bookmarks: [BookmarkSpot] = []        // lines shown with a soft tint
+    var learning: Set<String> = []            // words the reader is learning: faint dotted underline (code only)
     let handle: ReaderHandle
     var events: ReaderEvents
 
@@ -83,6 +85,61 @@ struct ReaderView {
         var spots: [BookmarkSpot] = []
         var marked: [NSRange] = []
         var markNight = false
+        var learnTerms: Set<String> = []
+        var learnRanges: [NSRange] = []
+        var learnJob = 0
+
+        /// Faint dotted underline under the words the reader is learning — found with a regex (simple word forms
+        /// too), never in headings, applied as attributes so the layout and scroll position don't change.
+        func applyLearning(_ storage: NSTextStorage, terms: Set<String>) {
+            learnTerms = terms
+            for r in learnRanges where NSMaxRange(r) <= storage.length {
+                storage.removeAttribute(.underlineStyle, range: r)
+                storage.removeAttribute(.underlineColor, range: r)
+                storage.removeAttribute(.hbLearning, range: r)
+            }
+            learnRanges = []
+            guard !terms.isEmpty, let doc else { return }
+            learnJob += 1
+            let job = learnJob
+            let text = storage.string
+            let skip = doc.headingRanges
+            Task.detached(priority: .utility) {
+                let found = Self.findLearning(in: text, terms: terms, skip: skip)
+                await MainActor.run {
+                    guard job == self.learnJob, storage.length == (text as NSString).length else { return }
+                    let style = NSUnderlineStyle.single.rawValue | NSUnderlineStyle.patternDot.rawValue
+                    for (r, term) in found {
+                        storage.addAttributes([.underlineStyle: style,
+                                               .underlineColor: PlatformColor(hex: 0x7FC4B8, alpha: 0.55),
+                                               .hbLearning: term], range: r)
+                    }
+                    self.learnRanges = found.map(\.0)
+                }
+            }
+        }
+
+        nonisolated static func findLearning(in text: String, terms: Set<String>, skip: [NSRange]) -> [(NSRange, String)] {
+            func esc(_ s: String) -> String { NSRegularExpression.escapedPattern(for: s) }
+            var out: [(NSRange, String)] = []
+            let ns = text as NSString
+            for term in terms.sorted(by: { $0.count > $1.count }) {
+                let parts = term.split(separator: " ").map(String.init)
+                guard let first = parts.first, first.count >= 2 else { continue }
+                // first word: + s/es/ed/d/ing/ly/er/est, and the dropped-e forms (decide → deciding)
+                var head = esc(first) + "(?:s|es|ed|d|ing|ly|er|est)?"
+                if first.hasSuffix("e"), first.count > 3 { head = "(?:\(head)|\(esc(String(first.dropLast())))(?:ing|ed|er|est))" }
+                let rest = parts.dropFirst().map { "\\s+" + esc($0) }.joined()
+                guard let re = try? NSRegularExpression(pattern: "\\b" + head + rest + "\\b", options: [.caseInsensitive]) else { continue }
+                for m in re.matches(in: text, range: NSRange(location: 0, length: ns.length)) {
+                    let r = m.range
+                    if skip.contains(where: { NSIntersectionRange($0, r).length > 0 }) { continue }
+                    if out.contains(where: { NSIntersectionRange($0.0, r).length > 0 }) { continue }
+                    out.append((r, term))
+                }
+            }
+            return out
+        }
 
         /// Tint bookmarked lines (re-run when bookmarks, text or night change).
         func applyMarks(_ storage: NSTextStorage, _ layout: ReaderLayout, night: Bool) {
@@ -337,6 +394,10 @@ extension ReaderView: UIViewRepresentable {
             guard let v, let doc = c?.doc else { return nil }
             return v.readerLayout.selection(v.selectedRange, doc: doc)
         }
+        let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tappedText(_:)))
+        tap.cancelsTouchesInView = false
+        tap.delegate = context.coordinator
+        v.addGestureRecognizer(tap)
         return v
     }
 
@@ -364,6 +425,8 @@ extension ReaderView: UIViewRepresentable {
                 c.highlighted = nil
                 c.marked = []
                 c.spots = []
+                c.learnTerms = []
+                c.learnRanges = []
             }
             v.setNeedsLayout()
             DispatchQueue.main.async {
@@ -387,6 +450,10 @@ extension ReaderView: UIViewRepresentable {
             c.spots = bookmarks
             DispatchQueue.main.async { c.applyMarks(v.textStorage, v.readerLayout, night: night) }
         }
+        if c.learnTerms != learning {
+            c.learnTerms = learning
+            DispatchQueue.main.async { c.applyLearning(v.textStorage, terms: learning) }
+        }
         if c.highlighted != highlight {
             if let old = c.highlighted, NSMaxRange(old) <= v.textStorage.length {
                 v.textStorage.removeAttribute(.backgroundColor, range: old)
@@ -399,6 +466,24 @@ extension ReaderView: UIViewRepresentable {
             c.highlighted = highlight
         }
     }
+}
+
+extension ReaderView.Coordinator: UIGestureRecognizerDelegate {
+    /// A tap on a faintly underlined word (a word the reader is learning) → "Still remember?".
+    @objc func tappedText(_ g: UITapGestureRecognizer) {
+        guard let v = g.view as? ReaderTextView, v.selectedRange.length == 0 else { return }
+        var p = g.location(in: v)
+        p.x -= v.textContainerInset.left
+        p.y -= v.textContainerInset.top
+        let lm = v.readerLayout.layoutManager
+        var frac: CGFloat = 0
+        let i = lm.characterIndex(for: p, in: v.textContainer, fractionOfDistanceBetweenInsertionPoints: &frac)
+        guard i < v.textStorage.length, let term = v.textStorage.attribute(.hbLearning, at: i, effectiveRange: nil) as? String else { return }
+        let glyph = lm.glyphIndexForCharacter(at: i)
+        guard lm.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: v.textContainer).insetBy(dx: -4, dy: -4).contains(p) else { return }
+        events.onLearningTap(term)
+    }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 }
 
 extension ReaderView.Coordinator: UITextViewDelegate {
@@ -463,6 +548,20 @@ final class ReaderTextView: NSTextView {
     weak var coordinator: ReaderView.Coordinator?
     var anchor: CGFloat = 0
     private var menuSelection: ReaderSelection?
+
+    /// A click on a faintly underlined word (a word the reader is learning) → "Still remember?".
+    override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 1, let ts = textStorage {
+            let i = characterIndexForInsertion(at: convert(event.locationInWindow, from: nil))
+            for k in [i, i - 1] where k >= 0 && k < ts.length {
+                if let term = ts.attribute(.hbLearning, at: k, effectiveRange: nil) as? String {
+                    coordinator?.events.onLearningTap(term)
+                    return
+                }
+            }
+        }
+        super.mouseDown(with: event)
+    }
 
     static func make() -> (NSScrollView, ReaderTextView) {
         let storage = NSTextStorage()
@@ -638,6 +737,8 @@ extension ReaderView: NSViewRepresentable {
                 c.highlighted = nil
                 c.marked = []
                 c.spots = []
+                c.learnTerms = []
+                c.learnRanges = []
             }
             DispatchQueue.main.async {
                 if let (n, off) = keep { v.scroll(to: n, offset: off) }
@@ -652,6 +753,10 @@ extension ReaderView: NSViewRepresentable {
         if let ts = v.textStorage, c.spots != bookmarks || c.markNight != night {
             c.spots = bookmarks
             DispatchQueue.main.async { c.applyMarks(ts, v.readerLayout, night: night) }
+        }
+        if let ts = v.textStorage, c.learnTerms != learning {
+            c.learnTerms = learning
+            DispatchQueue.main.async { c.applyLearning(ts, terms: learning) }
         }
         if c.highlighted != highlight, let ts = v.textStorage {
             if let old = c.highlighted, NSMaxRange(old) <= ts.length {

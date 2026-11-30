@@ -31,6 +31,7 @@ struct ReaderScreen: View {
     @State private var dotLine: (n: Int, range: NSRange)?
     @State private var recap: String?
     @State private var easy: (n: Int, text: String?)?
+    @State private var recall: RecallAsk?
     @State private var people: [StorySoFar.Person] = []          // who's who so far (for Meaning on a name)
     @State private var personCard: PersonAsk?
 
@@ -72,7 +73,8 @@ struct ReaderScreen: View {
         return ReaderView(content: content, textSize: model.textSize, lineSpacing: model.lineSpacing,
                           start: model.positions[book.id], jumpTo: $jumpTo, anchor: readingLine, band: band,
                           highlight: narrator.word, follow: narrator.isPlaying, night: model.nightActive,
-                          bookmarks: spots, handle: handle, events: events(content))
+                          bookmarks: spots, learning: model.words.readingTerms(saved: model.savedWords),
+                          handle: handle, events: events(content))
     }
 
     private func readingArea(_ content: BookContent, _ size: CGSize) -> some View {
@@ -149,6 +151,21 @@ struct ReaderScreen: View {
         .sheet(item: $wordCard) { req in wordCardSheet(req) }
         .sheet(item: languageAskBinding) { ask in languageSheet(ask) }
         .sheet(item: $personCard) { pc in personSheet(pc) }
+        .sheet(item: $recall) { r in recallSheet(r) }
+    }
+
+    /// "Still remember?" — a word the reader is learning, tapped in the text.
+    @ViewBuilder private func recallSheet(_ r: RecallAsk) -> some View {
+        Group {
+            if let e = r.entry {
+                WordCardView(entry: e) { ok in model.words.recalled(list: r.list, word: e.term, ok) }
+            } else if let w = r.saved {
+                WordCardView(saved: w) { ok in model.words.recalled(list: r.list, word: w.word, ok) }
+            }
+        }
+        .environmentObject(model)
+        .presentationDetents([.large])
+        .presentationBackground(Theme.sheet)
     }
 
     private var settingsSheet: some View {
@@ -512,6 +529,10 @@ struct ReaderScreen: View {
             onScrolling: { active in
                 if scrolling != active { scrolling = active }
                 if active { if recap != nil { withAnimation { recap = nil } }; if easy != nil { withAnimation { easy = nil } } }
+            },
+            onLearningTap: { term in
+                guard let src = model.words.source(of: term, saved: model.savedWords) else { return }
+                recall = RecallAsk(list: src.list, saved: src.saved, entry: src.entry)
             },
             onSelection: { action, sel in
                 switch action {
@@ -896,4 +917,13 @@ final class ChatHolder: ObservableObject {
         willSet { objectWillChange.send() }
         didSet { forward = chat?.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() } }
     }
+}
+
+
+/// A learning word tapped while reading (its list, and where it comes from).
+struct RecallAsk: Identifiable {
+    let id = UUID()
+    let list: String
+    let saved: SavedWord?
+    let entry: BundleEntry?
 }

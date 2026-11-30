@@ -210,6 +210,31 @@ final class WordsStore: ObservableObject {
         Task { _ = try? await client().from("word_progress").upsert(p).execute() }
     }
 
+    /// Words to underline while reading: saved words (unless known) + bundle words the reader has started.
+    func readingTerms(saved: [SavedWord]) -> Set<String> {
+        var s = Set<String>()
+        let mine = progress["mine"] ?? [:]
+        for w in saved where mine[w.word.lowercased()]?.stage != .known { s.insert(w.word.lowercased()) }
+        for (list, words) in progress where list != "mine" { for (w, p) in words where p.stage == .learning { s.insert(w) } }
+        return s
+    }
+
+    /// Where a tapped word comes from: (list key, the bundle entry if it is a bundle word).
+    func source(of term: String, saved: [SavedWord]) -> (list: String, saved: SavedWord?, entry: BundleEntry?)? {
+        if let w = saved.first(where: { $0.word.lowercased() == term }) { return ("mine", w, nil) }
+        for (list, words) in progress where list != "mine" && words[term] != nil {
+            if let e = entries[list]?.first(where: { $0.term.lowercased() == term }) { return (list, nil, e) }
+        }
+        return nil
+    }
+
+    /// "Still remember?" while reading: remembered → right, forgot → back to learning.
+    func recalled(list key: String, word: String, _ remembered: Bool) {
+        let k = word.lowercased()
+        let old = progress[key]?[k] ?? WordProgress(list: key, word: k)
+        save(Learning.apply(old, remembered ? .right : .wrong))
+    }
+
     /// Terms the reader is learning (any list) — for the faint underline while reading.
     var learningTerms: Set<String> {
         var s = Set<String>()
