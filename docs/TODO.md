@@ -1,9 +1,10 @@
 # TODO
 
 ## App — agreed order (2026-11-29)
-- [x] (now) Background listening + lock screen / Control Centre + AirPods: press = play/pause, double press = ask AI (hands-free, answer read aloud, story resumes; locked → skip paragraph)
+- [x] Background listening + lock screen / Control Centre (cover, chapter, play/pause, non-draggable chapter progress) + AirPods: press = play/pause, double press = ask AI hands-free with the app open (answer on screen; no device voice; locked → nothing)
 - [x] "Previously…" recap card after 12 h away (+ "Story so far" in Contents)
-- [x] Who's who — Contents tab "People" (characters met so far, spoiler-free); Meaning on a character name → character card
+- [x] Who's who — Contents tab "People" (characters met so far, spoiler-free)
+- [ ] Meaning on a character's name → their People card instead of the dictionary card (not built yet)
 - [x] Easy English pill at the reading line (simpler version under the paragraph; on/off in Aa)
 - [x] Bookmarks (top bar icon; Contents tab "Bookmarks"). No highlights.
 - [ ] NEXT: automatic narration on upload (cloud GPU, ≈$0.10–0.20/book) + expressive narration + music (docs/NARRATION.md)
@@ -45,9 +46,9 @@
 - [ ] Let the agent decide when to draw an image (part of the agent design); for now the app calls /images explicitly.
 - [ ] ~~Marathi speech-to-text quality~~ — skipped for now (2026-11-29). Notes: DeepSeek ASR chosen 2026-11-28; not in its official list; synthetic test mostly right (~5 misspelt words). Test real Marathi + Hinglish clips; fallback candidates: Sarvam AI (Indian languages), ElevenLabs Scribe, Whisper.
 - [ ] Hinglish transcripts come back fully in Devanagari (English words transliterated) — decide if OK.
-- [ ] ~~Spoken answers (TTS)~~ — skipped for now (2026-11-28/29). Options noted: Apple (free, Hindi, no Marathi), Gemini Flash-Lite TTS, Sarvam, ElevenLabs.
+- [ ] ~~Spoken answers (TTS)~~ — no device voice at all (user, 2026-11-29); skipped for now (2026-11-28/29). Options noted: Apple (free, Hindi, no Marathi), Gemini Flash-Lite TTS, Sarvam, ElevenLabs.
 
 ## App
-- [ ] Read scenes in pages (PostgREST returns at most ~1000 rows per request; a novel has ~2,100 paragraphs).
+- [x] Read scenes in pages (BookLoader pages 1000 rows).
 - [ ] Check Supabase plan upload limit vs MAX_PDF_MB.
-- [ ] Redesign reading UI as continuous reading (D16).
+- [x] Redesign reading UI as continuous reading (D16).
