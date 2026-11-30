@@ -221,24 +221,38 @@ async def direct(book: dict, scenes: list[dict]) -> tuple[dict, float]:
     return chapters, cost
 
 
+def _vdist(a: dict, b: dict) -> float:
+    """How different two voices sound: pitch (≈ 8 Hz per unit) + timbre (MFCC distance, ≈ 12 per unit)."""
+    t = sum((x - y) ** 2 for x, y in zip(a.get("mfcc") or [], b.get("mfcc") or [])) ** 0.5
+    return abs(a.get("f0", 0) - b.get("f0", 0)) / 8 + t / 12
+
+
 def cast_voices(chapters: dict) -> dict[str, dict]:
-    """name (normalised) → library voice; a character keeps one voice for the whole book, and within a chapter no
-    two characters share a voice. Closest match on gender, then age, then pitch."""
-    lib = LIB["voices"]
+    """name (normalised) → library voice. A character keeps one voice for the whole book. Voices are chosen by
+    MEASURED difference (pitch + timbre, voice_library.json): each new character gets the voice furthest from the
+    narrator and from the characters already in that chapter, among voices of the same gender and a close age.
+    (Labels like "low pitch" are unreliable — the measurements decide.)"""
+    lib = [v for v in LIB["voices"] if not v.get("skip")]
+    narrator = LIB["narrator"]
     chosen: dict[str, dict] = {}
     used_global: dict[str, int] = {}
     for ch in sorted(chapters):
-        taken = {chosen[norm(c["name"])]["id"] for c in chapters[ch]["cast"] if norm(c["name"]) in chosen}
-        for c in sorted(chapters[ch]["cast"], key=lambda c: -c["lines"]):
+        cast = sorted(chapters[ch]["cast"], key=lambda c: -c["lines"])
+        here = [narrator] + [chosen[norm(c["name"])] for c in cast if norm(c["name"]) in chosen]
+        taken = {v["id"] for v in here if "id" in v}
+        for c in cast:
             key = norm(c["name"])
             if key in chosen:
                 continue
+            options = [v for v in lib if v["gender"] == c["gender"] and v["id"] not in taken] or \
+                      [v for v in lib if v["gender"] == c["gender"]] or lib
+
             def score(v):
-                return ((v["gender"] != c["gender"]) * 100 + abs(AGES.index(v["age"]) - AGES.index(c["age"])) * 10
-                        + abs(PITCHES.index(v["pitch"]) - PITCHES.index(c["pitch"])) * 3 + used_global.get(v["id"], 0))
-            options = [v for v in lib if v["id"] not in taken] or lib
-            v = min(options, key=score)
+                age_gap = abs(AGES.index(v["age"]) - AGES.index(c["age"])) if v["age"] in AGES else 2
+                return min(_vdist(v, h) for h in here) - 3.0 * age_gap - 0.3 * used_global.get(v["id"], 0)
+            v = max(options, key=score)
             chosen[key] = v
+            here.append(v)
             taken.add(v["id"])
             used_global[v["id"]] = used_global.get(v["id"], 0) + 1
     return chosen
