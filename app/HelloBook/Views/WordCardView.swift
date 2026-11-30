@@ -1,4 +1,3 @@
-import AVFoundation
 import SwiftUI
 
 /// Word card (Meaning): word + how to say it · picture · meaning (and here) · my language · how to use it ·
@@ -17,7 +16,6 @@ struct WordCardView: View {
     @State private var error: String?
     @State private var busy = false
     @State private var pickLanguage = false
-    private let speech = AVSpeechSynthesizer()
 
     init(request: WordCardRequest, askAI: @escaping (WordCard) -> Void) {
         self.request = request; self.saved = nil; self.askAI = askAI
@@ -86,12 +84,14 @@ struct WordCardView: View {
                 }
             }
             Spacer()
-            Button { say() } label: {
-                Image(systemName: "speaker.wave.2.fill").font(.system(size: 18)).foregroundStyle(Theme.accent)
-                    .frame(width: 48, height: 48).glass(Circle())
+            if let say = request?.say {                       // the narrator saying it (no device voice)
+                Button { say() } label: {
+                    Image(systemName: "speaker.wave.2.fill").font(.system(size: 18)).foregroundStyle(Theme.accent)
+                        .frame(width: 48, height: 48).glass(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Say it")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Say it")
         }
     }
 
@@ -208,17 +208,6 @@ struct WordCardView: View {
             }
         }
         if let p = imagePath { imageURL = await model.coverURL(p) }
-    }
-
-    private func say() {
-        speech.stopSpeaking(at: .immediate)
-        #if os(iOS)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
-        #endif
-        let u = AVSpeechUtterance(string: word)
-        u.voice = Narrator.voice
-        u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.8
-        speech.speak(u)
     }
 }
 

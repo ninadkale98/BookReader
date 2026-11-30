@@ -1,11 +1,11 @@
 import AVFoundation
 import Foundation
 
-/// Listen / Read aloud. Paragraphs with a narration clip (VoiceStudio, backend/scripts/narrate.py) play the real
-/// narrator with exact word timings; others fall back to Apple's best installed English voice.
+/// Listen / Read aloud — ONLY the book's narrator (VoiceStudio clips, backend/scripts/narrate.py) with exact word
+/// timings. No built-in device voice anywhere (user, 2026-11-29): a part that isn't narrated yet says so on screen.
 /// `word` is the word being spoken, as a range in the book's text, so the reader can highlight and follow it.
 @MainActor
-final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
+final class Narrator: NSObject, ObservableObject {
     struct Paragraph {
         let n: Int
         let text: String
@@ -21,6 +21,8 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     @Published private(set) var currentChapterKey = 0
 
     var clips: [Int: NarrationClip] = [:]
+    /// Short message for the reader ("This part isn't narrated yet."), cleared after a few seconds.
+    @Published var notice: String?
 
     // MARK: sleep timer
     enum Sleep: Equatable { case off, chapter, minutes(Int) }
@@ -33,7 +35,7 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     private var playedInSession = 0
     private var sleepTimer: Timer?
     private var fading = false
-    /// Listening speed (0.6×–1.6×). Changes the narrator immediately; Apple's voice from its next sentence.
+    /// Listening speed (0.6×–1.6×). Changes the narrator immediately.
     @Published var speed: Double = UserDefaults.standard.object(forKey: "hb.listenSpeed") as? Double ?? 1.0 {
         didSet {
             UserDefaults.standard.set(speed, forKey: "hb.listenSpeed")
@@ -42,30 +44,20 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
     }
     var sign: ((String) async -> URL?)?
 
-    private let synth = AVSpeechSynthesizer()
     private var player: AVPlayer?
     private var timeObserver: Any?
     private var endObserver: NSObjectProtocol?
     private var next: (() -> Paragraph?)?
     private var session = 0                               // bumps on stop: late callbacks are ignored
-    private var spoken: [ObjectIdentifier: (base: Int, session: Int, listen: Bool)] = [:]
     private var urls: [String: URL] = [:]
-
-    override init() {
-        super.init()
-        synth.delegate = self
-    }
-
-    static let voice: AVSpeechSynthesisVoice? = {
-        let en = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") }
-        func best(_ q: AVSpeechSynthesisVoiceQuality) -> AVSpeechSynthesisVoice? {
-            en.first { $0.quality == q && $0.language == "en-GB" } ?? en.first { $0.quality == q && $0.language == "en-US" }
-                ?? en.first { $0.quality == q }
-        }
-        return best(.premium) ?? best(.enhanced) ?? AVSpeechSynthesisVoice(language: "en-GB")
-    }()
+    private var missesInARow = 0
 
     var hasNarration: Bool { !clips.isEmpty }
+
+    private func tell(_ message: String) {
+        notice = message
+        Task { try? await Task.sleep(for: .seconds(3.5)); if notice == message { notice = nil } }
+    }
 
     private func activateAudio() {
         #if os(iOS)
@@ -91,7 +83,7 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
                 return
             }
         }
-        utter(text, at: range.location, rate: slow ? 0.75 : 0.92, listen: false)
+        tell("This part isn’t narrated yet.")
     }
 
     // MARK: Listen (paragraph after paragraph until stopped)
@@ -101,6 +93,7 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         self.next = next
         isPlaying = true
         playedInSession = 0
+        missesInARow = 0
         if case .minutes(let m) = sleep { sleepAt = Date().addingTimeInterval(Double(m) * 60) }
         sleepTimer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -127,7 +120,6 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
                 }
             }
         } else {
-            synth.stopSpeaking(at: .word)
             stop()
             sleep = .off
         }
@@ -141,8 +133,6 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         session += 1
         next = nil
         isPlaying = false
-        synth.stopSpeaking(at: .immediate)
-        spoken.removeAll()
         teardownPlayer()
         word = nil
     }
@@ -153,26 +143,25 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         if sleep == .chapter, playedInSession > 0, isChapterStart?(p.n) == true {
             stop(); sleep = .off; return                       // sleep timer: this chapter is done
         }
+        guard let clip = clips[p.n] else {
+            // not narrated (title pages, or a book still being narrated): skip a few quietly, then say so and stop
+            missesInARow += 1
+            if missesInARow > 3 { stop(); tell("This part isn’t narrated yet."); return }
+            advance()
+            return
+        }
+        missesInARow = 0
         playedInSession += 1
         currentN = p.n
         if isChapterStart?(p.n) == true { currentChapterKey = p.n }
-        let from = p.startAt > 0 ? clips[p.n]?.words.first { $0[2] >= p.startAt - p.prefix }?[0] : nil
-        if let clip = clips[p.n] {
-            let s = session
-            Task {
-                let url = await url(for: clip.path)
-                guard s == session, isPlaying else { return }
-                if let url { playClip(url, clip: clip, p: p, from: from, to: nil, listen: true) }
-                else { utterFrom(p) }
-            }
-        } else {
-            utterFrom(p)
+        let from = p.startAt > 0 ? clip.words.first { $0[2] >= p.startAt - p.prefix }?[0] : nil
+        let s = session
+        Task {
+            let url = await url(for: clip.path)
+            guard s == session, isPlaying else { return }
+            if let url { playClip(url, clip: clip, p: p, from: from, to: nil, listen: true) }
+            else { stop(); tell("Couldn’t load the narration. Check your connection.") }
         }
-    }
-
-    private func utterFrom(_ p: Paragraph) {
-        let start = min(max(0, p.startAt), (p.text as NSString).length)
-        utter((p.text as NSString).substring(from: start), at: p.range.location + start, listen: true)
     }
 
     private func url(for path: String) async -> URL? {
@@ -227,32 +216,5 @@ final class Narrator: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
         endObserver = nil
         player?.pause()
         player = nil
-    }
-
-    // MARK: Apple voice (fallback)
-    private func utter(_ text: String, at location: Int, rate: Float = 0.92, listen: Bool) {
-        let u = AVSpeechUtterance(string: text)
-        u.voice = Self.voice
-        u.rate = min(AVSpeechUtteranceMaximumSpeechRate,
-                     AVSpeechUtteranceDefaultSpeechRate * rate * Float(listen ? speed : 1))
-        u.postUtteranceDelay = 0.15
-        spoken[ObjectIdentifier(u)] = (location, session, listen)
-        synth.speak(u)
-    }
-
-    nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, willSpeakRangeOfSpeechString r: NSRange, utterance u: AVSpeechUtterance) {
-        let id = ObjectIdentifier(u)
-        Task { @MainActor in
-            guard let info = self.spoken[id], info.session == self.session else { return }
-            self.word = NSRange(location: info.base + r.location, length: r.length)
-        }
-    }
-
-    nonisolated func speechSynthesizer(_ s: AVSpeechSynthesizer, didFinish u: AVSpeechUtterance) {
-        let id = ObjectIdentifier(u)
-        Task { @MainActor in
-            guard let info = self.spoken.removeValue(forKey: id), info.session == self.session else { return }
-            if info.listen { self.advance() } else { self.word = nil }
-        }
     }
 }

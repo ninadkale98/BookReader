@@ -49,6 +49,11 @@ struct ReaderScreen: View {
                         if let e = easy { easyCard(e, g.size) }
                         rail
                         if let r = recap { recapCard(r) }
+                        if let note = narrator.notice {
+                            Text(note).font(Theme.ui(14, .medium)).foregroundStyle(Theme.text)
+                                .padding(.horizontal, 16).frame(height: 40).glass(Capsule())
+                                .padding(.bottom, 110).transition(.opacity)
+                        }
                     }
                 }
                 .ignoresSafeArea(edges: .bottom)
@@ -79,6 +84,7 @@ struct ReaderScreen: View {
         .onChange(of: model.nightBrightness) { applyBrightness(true) }
         .onChange(of: scenePhase) { _, p in applyBrightness(p == .active) }
         .onChange(of: narrator.isPlaying) { updateNowPlaying() }
+        .animation(.easeOut(duration: 0.25), value: narrator.notice)
         .onChange(of: narrator.currentChapterKey) { updateNowPlaying() }
         .onDisappear {
             applyBrightness(false)
@@ -168,10 +174,18 @@ struct ReaderScreen: View {
         return max(0, readingLine - r)...min(1, readingLine + r)
     }
 
+    /// Where the chapter bar measures from: the spoken word while listening, else the reading line.
+    private func barPosition() -> (Int, Double) {
+        if narrator.isPlaying, let w = narrator.word, let n = handle.sceneAt(w.location) { return (n, 0) }
+        if let l = live { return (l.n, l.off) }
+        if let p = lastPos { return (p.sceneN, p.sceneOffset) }
+        if let p = model.positions[book.id] { return (p.sceneN, p.sceneOffset) }
+        return (1, 0)
+    }
+
     // MARK: top bar — back · chapter + hairline · Contents · Aa
     private func topBar(_ content: BookContent) -> some View {
-        let spoken = narrator.isPlaying ? narrator.word.flatMap { handle.sceneAt($0.location) }.map { ($0, 0.0) } : nil
-        let pos = spoken ?? live ?? lastPos.map { ($0.sceneN, $0.sceneOffset) } ?? model.positions[book.id].map { ($0.sceneN, $0.sceneOffset) } ?? (1, 0)
+        let pos: (Int, Double) = barPosition()
         let (title, fraction) = chapterProgress(content, n: pos.0, off: pos.1)
         return ZStack {
             VStack(spacing: 7) {
@@ -374,7 +388,12 @@ struct ReaderScreen: View {
                 switch action {
                 case .meaning:
                     narrator.stop()
-                    wordCard = WordCardRequest(word: sel.text, sentence: sel.sentence, bookId: book.id, scene: sel.from)
+                    let kinds = Dictionary(content.scenes.map { ($0.n, $0.kind) }, uniquingKeysWith: { a, _ in a })
+                    let para = paragraph(sel.from, kinds)
+                    let say: (() -> Void)? = narrator.clips[sel.from] == nil ? nil : {
+                        narrator.say(sel.raw, range: sel.range, slow: true, paragraph: para)
+                    }
+                    wordCard = WordCardRequest(word: sel.text, sentence: sel.sentence, bookId: book.id, scene: sel.from, say: say)
                 case .readAloud:
                     let kinds = Dictionary(content.scenes.map { ($0.n, $0.kind) }, uniquingKeysWith: { a, _ in a })
                     narrator.say(sel.raw, range: sel.range, slow: sel.isWord,
@@ -479,31 +498,47 @@ struct ReaderScreen: View {
         }
         .buttonStyle(.plain)
         .glass(Capsule())
-        .position(x: size.width - max(30, (size.width - Theme.maxColumn) / 2 - 10), y: readingLine * size.height - 26)
+        .position(x: easyPillX(size.width), y: readingLine * size.height - 26)
         .accessibilityLabel(easy == nil ? "Easy English for this paragraph" : "Hide Easy English")
     }
 
+    private func easyPillX(_ width: CGFloat) -> CGFloat {
+        let margin: CGFloat = (width - Theme.maxColumn) / 2 - 10
+        return width - max(30, margin)
+    }
+
     private func easyCard(_ e: (n: Int, text: String?), _ size: CGSize) -> some View {
-        let w = min(size.width - 32, Theme.maxColumn)
-        return VStack(alignment: .leading, spacing: 6) {
+        let w: CGFloat = min(size.width - 32, Theme.maxColumn)
+        let y: CGFloat = min(size.height * 0.8, readingLine * size.height + 24 + size.height * 0.17)
+        let maxH: CGFloat = size.height * 0.34
+        return easyCardBody(e.text, maxHeight: maxH)
+            .padding(16)
+            .frame(width: w, alignment: .leading)
+            .background(Theme.card.opacity(0.97), in: RoundedRectangle(cornerRadius: 18))
+            .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.07)))
+            .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
+            .position(x: size.width / 2, y: y)
+            .onTapGesture { withAnimation(.easeOut(duration: 0.2)) { easy = nil } }
+            .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+
+    @ViewBuilder private func easyCardBody(_ text: String?, maxHeight: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
             Text("EASY ENGLISH").font(Theme.ui(11, .medium)).kerning(1.2).foregroundStyle(Theme.accent)
-            if let t = e.text {
-                ScrollView { Text(t).font(Theme.ui(16)).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading) }
-                    .frame(maxHeight: size.height * 0.34)
-                    .fixedSize(horizontal: false, vertical: true)
+            if let t = text {
+                ScrollView {
+                    Text(t).font(Theme.ui(16)).foregroundStyle(Theme.text).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: maxHeight)
+                .fixedSize(horizontal: false, vertical: true)
             } else {
-                HStack(spacing: 8) { ProgressView().tint(Theme.secondary); Text("Making it simpler…") }
-                    .font(Theme.ui(14)).foregroundStyle(Theme.dim)
+                HStack(spacing: 8) {
+                    ProgressView().tint(Theme.secondary)
+                    Text("Making it simpler…")
+                }
+                .font(Theme.ui(14)).foregroundStyle(Theme.dim)
             }
         }
-        .padding(16)
-        .frame(width: w, alignment: .leading)
-        .background(Theme.card.opacity(0.97), in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18).stroke(Color.white.opacity(0.07)))
-        .shadow(color: .black.opacity(0.35), radius: 12, y: 4)
-        .position(x: size.width / 2, y: min(size.height * 0.8, readingLine * size.height + 24 + size.height * 0.17))
-        .onTapGesture { withAnimation(.easeOut(duration: 0.2)) { easy = nil } }
-        .transition(.opacity.combined(with: .move(edge: .top)))
     }
 
     // MARK: "Previously…" — after 12+ hours away
@@ -555,7 +590,7 @@ struct ReaderScreen: View {
         narrator.stop()
         let chat = chatHolder.chat ?? ChatController(model: model, book: book)
         chatHolder.chat = chat
-        chat.onHandsFreeDone = { if wasPlaying { startListen(at: nil) } else { updateNowPlaying() } }
+        chat.onHandsFreeDone = { resume in if wasPlaying && resume { startListen(at: nil) } else { updateNowPlaying() } }
         let line = handle.lineAtDot()
         let f = handle.focusScenes() ?? (line?.n ?? 1, line?.n ?? 1)
         #if os(iOS)
@@ -690,6 +725,7 @@ struct WordCardRequest: Identifiable {
     let sentence: String?
     let bookId: UUID?
     let scene: Int
+    var say: (() -> Void)? = nil          // the narrator saying the word (only where the paragraph is narrated)
 }
 
 private struct LanguageAsk: Identifiable {
