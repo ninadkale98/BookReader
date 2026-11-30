@@ -26,6 +26,7 @@
 		66BA9F54565C383F2016D9CF /* FirstLaunchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79BD3D8BE3A7129862B28EB9 /* FirstLaunchView.swift */; };
 		6D05DDAC9A218B45C24CB5F8 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3AEA3CAAE3E80153CB08662 /* AppModel.swift */; };
 		6DE91E49FBDF9536B18FC4B5 /* BookLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2410B58F70CB3A96D473894 /* BookLoader.swift */; };
+		6E7DE88C2436E87300B23AED /* HelloBookWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E6667D476BB0B3FC9470DE50 /* HelloBookWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		70AA60C3A8084F4A6492CF16 /* ReaderFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BF4A06DD1A5CB9127D1F0E1 /* ReaderFlowTests.swift */; };
 		71115F64242792D4E06EEB29 /* WordFeedView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 612FB9F1780601B09A22BC5F /* WordFeedView.swift */; };
 		735CCD19EEC2A4D960FA95E3 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C5058D4F78884C0097FFADE /* Theme.swift */; };
@@ -41,6 +42,7 @@
 		B75AD56A36210037AF813849 /* API.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E515F8E42BA1FB3FC8571CF /* API.swift */; };
 		B8E68C8ED3A2C8CFA14E97AA /* Platform.swift in Sources */ = {isa = PBXBuildFile; fileRef = 798A9326EA8201CA829115F6 /* Platform.swift */; };
 		BA52CFB70C858C4D49B6E716 /* Recorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE989DA6C872CA10F61D3441 /* Recorder.swift */; };
+		BAEA9B14BBA05C8E86FC5BBE /* HelloBookWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7589195470B3DB8B27888600 /* HelloBookWidget.swift */; };
 		BB6EC96FDA878FF0C36A785B /* Narrator.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1273F4055C082540026FECA /* Narrator.swift */; };
 		D6DA65222197844E707AB5DB /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = B7333987D70F34E080A255C7 /* Supabase */; };
 		D7D529FC130593E73695C089 /* SettingsSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9143CF991C9ABAD316D2478 /* SettingsSheet.swift */; };
@@ -52,6 +54,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		7D25D79342F1F6B77750DFBB /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 604FD8A3EE22C9ED30CF9111 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E227C045D8CB97DE86160145;
+			remoteInfo = HelloBookWidget;
+		};
 		F7D914C4465CE144EF446B0C /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 604FD8A3EE22C9ED30CF9111 /* Project object */;
@@ -60,6 +69,20 @@
 			remoteInfo = HelloBook;
 		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		8074B7A559611A94464D745E /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				6E7DE88C2436E87300B23AED /* HelloBookWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		055CFB11B81C1DEF534C0191 /* ImportView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImportView.swift; sourceTree = "<group>"; };
@@ -76,12 +99,14 @@
 		566DAD7EFA5E917755229E68 /* HelloBook-macOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "HelloBook-macOS.entitlements"; sourceTree = "<group>"; };
 		56B971D40184F65C293CCC06 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		59174C3591C92FF9F4E5F3BD /* TalkEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TalkEngine.swift; sourceTree = "<group>"; };
+		5E6ED89FB15667027F99DCDE /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		612FB9F1780601B09A22BC5F /* WordFeedView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordFeedView.swift; sourceTree = "<group>"; };
 		61D98EA693A879245022F2D0 /* WordsStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordsStore.swift; sourceTree = "<group>"; };
 		6825B44625DBAB0E1D0B90D5 /* ReaderDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderDocument.swift; sourceTree = "<group>"; };
 		690B9D08C87E0B36A100C06D /* HelloBookUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = HelloBookUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		6C5058D4F78884C0097FFADE /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
 		74FBA1F90F91FD2CF08AF4CA /* WordTalkView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WordTalkView.swift; sourceTree = "<group>"; };
+		7589195470B3DB8B27888600 /* HelloBookWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HelloBookWidget.swift; sourceTree = "<group>"; };
 		798A9326EA8201CA829115F6 /* Platform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Platform.swift; sourceTree = "<group>"; };
 		79BD3D8BE3A7129862B28EB9 /* FirstLaunchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FirstLaunchView.swift; sourceTree = "<group>"; };
 		7F86A1A85973D7BF97F087B7 /* HelloBook.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = HelloBook.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -89,6 +114,7 @@
 		8BF4A06DD1A5CB9127D1F0E1 /* ReaderFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderFlowTests.swift; sourceTree = "<group>"; };
 		8E49F09D6514C289157EB2F3 /* OFL-Literata.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OFL-Literata.txt"; sourceTree = "<group>"; };
 		908C8BD46B89871247780E6F /* OFL-Lexend.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "OFL-Lexend.txt"; sourceTree = "<group>"; };
+		91A0B95DA25AA3F3C92A25CD /* HelloBookWidget.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = HelloBookWidget.entitlements; sourceTree = "<group>"; };
 		92837E84AA9B982D4ED24A53 /* cmudict.tsv */ = {isa = PBXFileReference; path = cmudict.tsv; sourceTree = "<group>"; };
 		938531A8671E95F0C0737F31 /* ReaderScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderScreen.swift; sourceTree = "<group>"; };
 		94E13290DC5D79FFE1CA6B66 /* ShelfView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfView.swift; sourceTree = "<group>"; };
@@ -106,6 +132,7 @@
 		DE989DA6C872CA10F61D3441 /* Recorder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recorder.swift; sourceTree = "<group>"; };
 		E2410B58F70CB3A96D473894 /* BookLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BookLoader.swift; sourceTree = "<group>"; };
 		E4E6DABDBF416FF2A0DAC9E8 /* RemoteControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteControls.swift; sourceTree = "<group>"; };
+		E6667D476BB0B3FC9470DE50 /* HelloBookWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = HelloBookWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		F23C7CC539118BBD8862A9DA /* Words.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Words.swift; sourceTree = "<group>"; };
 		FDE54AEFC0ED1C4464A82715 /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -127,6 +154,7 @@
 			children = (
 				7F86A1A85973D7BF97F087B7 /* HelloBook.app */,
 				690B9D08C87E0B36A100C06D /* HelloBookUITests.xctest */,
+				E6667D476BB0B3FC9470DE50 /* HelloBookWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -175,6 +203,7 @@
 			children = (
 				FB733228E68B5456105180BC /* HelloBook */,
 				36452B4A709F9A3DA7E9AEC9 /* HelloBookUITests */,
+				D7395A8600F41CB995DC1572 /* HelloBookWidget */,
 				1A35C9721AA94A5B3DFDF169 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -224,6 +253,16 @@
 				842FC07E8E007D2653763CC4 /* piano-bed.m4a */,
 			);
 			path = Music;
+			sourceTree = "<group>";
+		};
+		D7395A8600F41CB995DC1572 /* HelloBookWidget */ = {
+			isa = PBXGroup;
+			children = (
+				91A0B95DA25AA3F3C92A25CD /* HelloBookWidget.entitlements */,
+				7589195470B3DB8B27888600 /* HelloBookWidget.swift */,
+				5E6ED89FB15667027F99DCDE /* Info.plist */,
+			);
+			path = HelloBookWidget;
 			sourceTree = "<group>";
 		};
 		E0E0DEFA174B35A9F24F1995 /* Fonts */ = {
@@ -283,6 +322,23 @@
 			productReference = 690B9D08C87E0B36A100C06D /* HelloBookUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		E227C045D8CB97DE86160145 /* HelloBookWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E6920C2072AD7669700E7F14 /* Build configuration list for PBXNativeTarget "HelloBookWidget" */;
+			buildPhases = (
+				7EC84F957D4BF7C903BF6269 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = HelloBookWidget;
+			packageProductDependencies = (
+			);
+			productName = HelloBookWidget;
+			productReference = E6667D476BB0B3FC9470DE50 /* HelloBookWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		EF09892DB8616705DE8E76BD /* HelloBook */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 314488A680CFFC460A15E5BA /* Build configuration list for PBXNativeTarget "HelloBook" */;
@@ -290,10 +346,12 @@
 				6CC63541DB8A5D8CA206B7E7 /* Sources */,
 				ADEDDAF1FFB3FDB0C4CD7C6D /* Resources */,
 				D4417EF6B5F4CBF123CD2F86 /* Frameworks */,
+				8074B7A559611A94464D745E /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				8DFA5B0C0B6D1F867F0B0DE1 /* PBXTargetDependency */,
 			);
 			name = HelloBook;
 			packageProductDependencies = (
@@ -316,6 +374,10 @@
 						DevelopmentTeam = XUNGZGDFQL;
 						ProvisioningStyle = Automatic;
 						TestTargetID = EF09892DB8616705DE8E76BD;
+					};
+					E227C045D8CB97DE86160145 = {
+						DevelopmentTeam = XUNGZGDFQL;
+						ProvisioningStyle = Automatic;
 					};
 					EF09892DB8616705DE8E76BD = {
 						DevelopmentTeam = XUNGZGDFQL;
@@ -342,6 +404,7 @@
 			targets = (
 				EF09892DB8616705DE8E76BD /* HelloBook */,
 				DD4975C401D85E2C8889B790 /* HelloBookUITests */,
+				E227C045D8CB97DE86160145 /* HelloBookWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -412,6 +475,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		7EC84F957D4BF7C903BF6269 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BAEA9B14BBA05C8E86FC5BBE /* HelloBookWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -419,6 +490,11 @@
 			isa = PBXTargetDependency;
 			target = EF09892DB8616705DE8E76BD /* HelloBook */;
 			targetProxy = F7D914C4465CE144EF446B0C /* PBXContainerItemProxy */;
+		};
+		8DFA5B0C0B6D1F867F0B0DE1 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E227C045D8CB97DE86160145 /* HelloBookWidget */;
+			targetProxy = 7D25D79342F1F6B77750DFBB /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -480,6 +556,23 @@
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.10;
+			};
+			name = Release;
+		};
+		7943ABF104DA5BD57EDA2A28 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = HelloBookWidget/HelloBookWidget.entitlements;
+				INFOPLIST_FILE = HelloBookWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.ninadkale.hellobook.widget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -547,6 +640,23 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.10;
+			};
+			name = Debug;
+		};
+		8EB7073AA58AEF9A8991FB38 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = HelloBookWidget/HelloBookWidget.entitlements;
+				INFOPLIST_FILE = HelloBookWidget/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.ninadkale.hellobook.widget;
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};
@@ -651,6 +761,15 @@
 			buildConfigurations = (
 				F9992E4BB0031EFA70758B83 /* Debug */,
 				F949F14DA19F7C050EEC8221 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E6920C2072AD7669700E7F14 /* Build configuration list for PBXNativeTarget "HelloBookWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8EB7073AA58AEF9A8991FB38 /* Debug */,
+				7943ABF104DA5BD57EDA2A28 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

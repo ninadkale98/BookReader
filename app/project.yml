@@ -25,6 +25,8 @@ targets:
     dependencies:
       - package: Supabase
         product: Supabase
+      - target: HelloBookWidget
+        platformFilters: [ios]
     info:
       path: HelloBook/Info.plist
       properties:
@@ -40,6 +42,9 @@ targets:
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         LSSupportsOpeningDocumentsInPlace: true
         ITSAppUsesNonExemptEncryption: false
+        CFBundleURLTypes:
+          - CFBundleURLName: com.ninadkale.hellobook
+            CFBundleURLSchemes: [hellobook]
         UIBackgroundModes: [audio]
         CFBundleDocumentTypes:
           - CFBundleTypeName: PDF document
@@ -56,6 +61,23 @@ targets:
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: true
         "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": HelloBook/HelloBook-macOS.entitlements
         "CODE_SIGN_ENTITLEMENTS[sdk=iphone*]": HelloBook/HelloBook-iOS.entitlements
+  HelloBookWidget:          # home / lock screen widget (iOS): a word you're learning (docs/WORDS.md §5)
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: HelloBookWidget
+    info:
+      path: HelloBookWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Hello Book
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ninadkale.hellobook.widget
+        CODE_SIGN_ENTITLEMENTS: HelloBookWidget/HelloBookWidget.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
   HelloBookUITests:         # local only: real taps in the simulator (not archived)
     type: bundle.ui-testing
     platform: iOS

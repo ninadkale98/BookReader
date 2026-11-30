@@ -11,6 +11,7 @@ struct RootView: View {
     @State private var picking = false
     @State private var importing: (data: Data, name: String)?
     @State private var pickError: String?
+    @State private var widgetWord: RecallAsk?               // opened from the widget (hellobook://word?…)
 
     var body: some View {
         ZStack {
@@ -65,7 +66,23 @@ struct RootView: View {
             receive(url)
         }
         // "Open in Hello Book" from Files, Safari, Mail… (CFBundleDocumentTypes: PDF)
-        .onOpenURL { url in if url.isFileURL { receive(url) } }
+        .onOpenURL { url in
+            if url.isFileURL { receive(url); return }
+            // the widget: hellobook://word?list=travel&term=itinerary → that word's page
+            guard url.scheme == "hellobook", url.host == "word",
+                  let q = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems,
+                  let term = q.first(where: { $0.name == "term" })?.value?.lowercased() else { return }
+            if let src = model.words.source(of: term, saved: model.savedWords) {
+                widgetWord = RecallAsk(list: src.list, saved: src.saved, entry: src.entry)
+            }
+        }
+        .sheet(item: $widgetWord) { w in
+            Group {
+                if let e = w.entry { WordCardView(entry: e) } else if let s = w.saved { WordCardView(saved: s) }
+            }
+            .environmentObject(model)
+            .presentationBackground(Theme.sheet)
+        }
         #if os(iOS)
         .fullScreenCover(isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } })) { importSheet }
         #else
