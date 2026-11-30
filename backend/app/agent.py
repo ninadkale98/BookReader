@@ -64,6 +64,9 @@ How to answer:
 - When you use a tool, call it straight away without writing anything first.
 - For anything else in the book use the tools: search_book to find where something is mentioned,
   read_book to read exact paragraphs. Use the book's own words when it helps.
+- "Story so far" and "People met so far" (below) are your memory of the book up to the reader. To recall an earlier
+  event or find WHERE it happened, call story_notes (section-by-section notes with paragraph ranges), then read_book
+  that range for the exact words.
 - General knowledge (history, science, word meanings): just answer, no tool needed.
 - Never mention paragraph numbers (¶) to the reader; they are only for you.
 - NO SPOILERS: never reveal what happens after the reader's position — not from the tools and not from your own
@@ -95,6 +98,12 @@ TOOLS = [
             "from_n": {"type": "integer"}, "to_n": {"type": "integer"},
             "include_later": {"type": "boolean"},
         }, "required": ["from_n", "to_n"]}}},
+    {"type": "function", "function": {
+        "name": "story_notes",
+        "description": "Section-by-section notes of the book up to the reader's position (spoiler-free): each "
+                       "section's paragraph range and a 2-3 line summary, plus everyone met so far. Use it to recall "
+                       "earlier events or find where something happened, then read_book that range.",
+        "parameters": {"type": "object", "properties": {}}}},
     {"type": "function", "function": {
         "name": "draw",
         "description": "Show the reader a simple picture that explains a word, object, scene or idea.",
@@ -182,6 +191,15 @@ class Ctx:
                 + f"\nReader is at ¶{f_to} of {self.book.get('total_scenes') or '?'}"
                 + (f", in \"{current['title']}\"" if current else "") + ".")
         self.screen = focus_text or "(nothing)"
+        try:                                     # memory of the story so far — saved notes only, no AI call
+            from .digest import story_state      # late import (digest → words → agent)
+            st = await story_state(self.book, f_to + 1, self.user, generate=False)
+            if st["recap"]:
+                card += f"\nStory so far (up to the reader, spoiler-free): {st['recap']}"
+            if st["people"]:
+                card += "\nPeople met so far: " + "; ".join(f"{p['name']} — {p['who']}" for p in st["people"][:15])
+        except Exception:                        # never block a chat on this
+            log.exception("story context")
         msgs = [{"role": "system", "content": SYSTEM + "\n\n" + card}]
         hist = await db.select("chat_messages", {"user_id": f"eq.{self.user.id}", "book_id": f"eq.{b.book_id}",
                                                  "select": "role,content,created_at", "order": "created_at.desc",
@@ -195,6 +213,19 @@ class Ctx:
     # ---------------------------------------------------------------- tools
     def _limit(self, later: bool | None) -> int | None:
         return None if later or self.position is None else self.position
+
+    async def story_notes(self) -> str:
+        if not self.book:
+            return "No book is open."
+        from .digest import story_state
+        st = await story_state(self.book, (self.position or 1) + 1, self.user, generate=True)
+        if not st["notes"]:
+            return "No notes yet — the reader is still near the beginning. Use read_book."
+        lines = [f"¶{x['from_n']}–¶{x['to_n']}: {x['summary']}" for x in st["notes"]]
+        out = "Section notes up to the reader (spoiler-free):\n" + "\n".join(lines)
+        if st["people"]:
+            out += "\n\nPeople met so far:\n" + "\n".join(f"- {p['name']}: {p['who']}" for p in st["people"])
+        return out[-12000:]
 
     async def search_book(self, query: str, include_later: bool = False) -> str:
         if not self.book:
@@ -237,7 +268,8 @@ class Ctx:
         return "The picture is being drawn and will appear next to your answer."
 
     async def run_tool(self, name: str, args: dict) -> str:
-        fn = {"search_book": self.search_book, "read_book": self.read_book, "draw": self.draw}.get(name)
+        fn = {"search_book": self.search_book, "read_book": self.read_book, "story_notes": self.story_notes,
+              "draw": self.draw}.get(name)
         if not fn:
             return f"Unknown tool {name}."
         try:
@@ -293,7 +325,8 @@ def _cost(usage: dict) -> float:
     return (1.0 if is_peak() else 0.5) * (hit * ph + miss * pm + usage.get("completion_tokens", 0) * po) / 1e6
 
 
-TOOL_LABEL = {"search_book": "Searching the book…", "read_book": "Reading the book…", "draw": "Drawing a picture…"}
+TOOL_LABEL = {"search_book": "Searching the book…", "read_book": "Reading the book…",
+              "story_notes": "Remembering the story…", "draw": "Drawing a picture…"}
 
 
 async def _run(user: User, body: ChatIn, ctx: Ctx, messages: list[dict]) -> AsyncIterator[bytes]:

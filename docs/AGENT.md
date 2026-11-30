@@ -91,3 +91,12 @@ DeepSeek pricing/ASR/TTS: api-docs.deepseek.com/quick_start/pricing, /guides/asr
 Apple: developer.apple.com/documentation/speech/speechtranscriber · Cloudflare: developers.cloudflare.com/workers-ai/platform/pricing ·
 DeepInfra: deepinfra.com/black-forest-labs/FLUX-1-schnell · ElevenLabs: elevenlabs.io/pricing/api · AssemblyAI: assemblyai.com/pricing ·
 Gemini TTS: aistudio.google.com/docs/pricing
+
+
+## Story memory (2026-11-29)
+- Every chat's system card includes **Story so far** (cached recap) and **People met so far** (top 15) up to the
+  reader's position — read from `book_digest` / `book_recaps` only (`story_state(generate=False)`): no AI call.
+- Tool **story_notes**: section-by-section notes (¶ ranges + 2–3 line summaries) + people up to the reader, generated
+  on demand if missing (`story_state(generate=True)`); the agent then uses `read_book` on a range for exact words.
+- Tested at P&P ¶400: "When did Darcy first insult Elizabeth…" → found and quoted the Meryton ball line ($0.0005);
+  "Who is Charlotte Lucas?" → answered from memory, no tool ($0.0001).

@@ -99,22 +99,24 @@ async def _digest(book: dict, idx: int, sec: list[dict], user: User) -> dict:
     return row
 
 
-@router.get("/books/{book_id}/so-far")
-async def so_far(book_id: str, n: int, user: User = Depends(current_user)):
-    book = await _book(book_id, user)
+async def story_state(book: dict, n: int, user: User, *, generate: bool) -> dict:
+    """Recap, section notes and people for everything before paragraph n (spoiler-free).
+    generate=False → only what is already saved (no AI call at all; used as background context for every chat)."""
+    book_id = book["id"]
     db = supa()
     chapters = await db.select("chapters", {"book_id": f"eq.{book_id}", "select": "idx,title,first_scene"})
     real = [c["first_scene"] for c in chapters if not (c["idx"] == 0 and c["title"].lower() == "front matter")]
     story_from = min(real) if real else 0                  # title page, copyright… are not the story
     secs = sections([s for s in await _scenes(book_id) if s["n"] >= story_from], {c["first_scene"] for c in chapters})
     done = [i for i, sec in enumerate(secs) if sec[-1]["n"] < n]          # sections fully before the reader
+    empty = {"recap": None, "is_story": True, "people": [], "notes": [], "upto_n": None}
     if not done:
-        return {"recap": None, "is_story": True, "people": [], "upto_n": None}
+        return empty
     have = {r["block"]: r for r in await db.select("book_digest", {"book_id": f"eq.{book_id}", "block": f"lte.{done[-1]}",
                                                                    "select": "block,from_n,to_n,summary,people,is_story",
                                                                    "order": "block"})}
     missing = [i for i in done if i not in have]
-    if missing:
+    if missing and generate:
         await _budget_ok(user)
         gate = asyncio.Semaphore(6)
 
@@ -122,19 +124,25 @@ async def so_far(book_id: str, n: int, user: User = Depends(current_user)):
             async with gate:
                 have[i] = await _digest(book, i, secs[i], user)
         await asyncio.gather(*(one(i) for i in missing))
+    if not generate:                                      # background context: the saved prefix only
+        done = [i for i in done if i in have]
+        while done and done[-1] != len(done) - 1 + done[0]:
+            done.pop()
+        if not done:
+            return empty
     digests = [have[i] for i in done]
     is_story = sum(d["is_story"] for d in digests) * 2 >= len(digests)
 
     # recap: cached per (book, last section) — shared by every reader at this point of the book
     last = done[-1]
-    cached = await db.select("book_recaps", {"book_id": f"eq.{book_id}", "block": f"eq.{last}", "select": "text"})
-    if cached:
-        recap = cached[0]["text"]
-    else:
+    cached = await db.select("book_recaps", {"book_id": f"eq.{book_id}", "block": f"lte.{last}", "select": "block,text",
+                                             "order": "block.desc", "limit": "1"})
+    recap = cached[0]["text"] if cached else None
+    if generate and (not cached or cached[0]["block"] != last):
         await _budget_ok(user)
         notes = "\n".join(f"{k + 1}. {d['summary']}" for k, d in enumerate(digests[-60:]))
         r, cost = await _ask(RECAP_SYSTEM, f"Book: {book['title']}\nSection notes so far:\n{notes}", 700)
-        recap = (r.get("recap") or "").strip()
+        recap = (r.get("recap") or "").strip() or recap
         if recap:
             try:
                 await db.insert("book_recaps", {"book_id": book_id, "block": last, "text": recap}, returning=False)
@@ -143,7 +151,7 @@ async def so_far(book_id: str, n: int, user: User = Depends(current_user)):
         await db.insert("usage_events", {"user_id": user.id, "book_id": book_id, "kind": "recap", "model": CHAT_MODEL,
                                          "units": 1, "cost_usd": round(cost, 6)}, returning=False)
 
-    # people: merged by code (first appearance order, latest description wins)
+    # people: merged by code (first appearance order, most informative description wins)
     people: dict[str, dict] = {}
     if is_story:
         for d in digests:
@@ -160,7 +168,16 @@ async def so_far(book_id: str, n: int, user: User = Depends(current_user)):
                     people[key] = {"name": p["name"].strip(), "who": (p.get("who") or "").strip(), "mentions": 1,
                                    "first_n": d["from_n"]}
     plist = sorted(people.values(), key=lambda p: (-min(p["mentions"], 3), p["first_n"]))[:40]
-    return {"recap": recap or None, "is_story": is_story, "people": plist, "upto_n": digests[-1]["to_n"]}
+    notes = [{"from_n": d["from_n"], "to_n": d["to_n"], "summary": d["summary"]} for d in digests]
+    return {"recap": recap, "is_story": is_story, "people": plist, "notes": notes, "upto_n": digests[-1]["to_n"]}
+
+
+@router.get("/books/{book_id}/so-far")
+async def so_far(book_id: str, n: int, user: User = Depends(current_user)):
+    book = await _book(book_id, user)
+    st = await story_state(book, n, user, generate=True)
+    st.pop("notes", None)
+    return st
 
 
 EASY_SYSTEM = """Rewrite this paragraph from a book in Easy English for a language learner or a child: same meaning,
