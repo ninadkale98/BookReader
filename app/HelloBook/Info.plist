@@ -46,7 +46,7 @@
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Hold the AI button to ask a question about the book with your voice, or talk with the AI in Talk mode.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>In Talk mode, Hello Book listens for you saying “done” so it knows when to answer, and stops talking when you start speaking.</string>
+	<string>In Talk mode, Hello Book listens for when you pause so it knows when to answer, and stops talking when you start speaking.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Lexend.ttf</string>

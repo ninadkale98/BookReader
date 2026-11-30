@@ -27,10 +27,15 @@ struct SavedWord: Codable, Identifiable, Hashable {
     var bookId: UUID?
     var imagePath: String?
     var createdAt: Date
+    var known: Int? = 0
+    var learning: Int? = 0
+    var lastPracticed: Date? = nil
     enum CodingKeys: String, CodingKey {
-        case id, word, card, sentence
-        case bookId = "book_id", imagePath = "image_path", createdAt = "created_at"
+        case id, word, card, sentence, known, learning
+        case bookId = "book_id", imagePath = "image_path", createdAt = "created_at", lastPracticed = "last_practiced"
     }
+    /// Practice order: still-learning and never-practised words first.
+    var practiceScore: Int { (known ?? 0) * 2 - (learning ?? 0) * 3 }
 }
 
 extension API {

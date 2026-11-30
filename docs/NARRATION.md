@@ -34,9 +34,10 @@ OmniVoice weights are CC-BY-NC → personal use only.
 - Backend: `POST /speech {text}` streams PCM 44.1 kHz mono; `GET /words/say?word=` saves `words/audio/<word>.wav`
   once (shared). `/chat` takes `talk: true` → spoken-style answers (2–4 sentences, may ask back, no pictures).
 - App: AI panel → **Talk** (headphones) or AirPods double press. `TalkEngine`: AVAudioEngine with voice processing
-  (echo cancellation), Apple on-device speech recognizer only to spot the last word **"done"** (ends the turn) and
-  the reader talking over Vincent (**interrupt**); the turn audio (16 kHz WAV) is transcribed by DeepSeek. Answer is
+  (echo cancellation). The reader's turn ends when they **pause for 1.2 s** (no new words from Apple's on-device
+  recognizer and the mic quiet; 2.5 s cap in a noisy room) — no "done" needed (user, 2026-11-30); talking over
+  Vincent **interrupts** him; the turn audio (16 kHz WAV) is transcribed by DeepSeek. Answer is
   split into sentences as it streams; each goes to `/speech`; one player node, no gaps. Stays on until ✕; pause
   button; orb shows listening / thinking / speaking. Engine restarts itself on audio configuration changes.
 - Word cards: the speaker plays Vincent saying the word.
-- Needs on device: "done" detection and interrupting (can't be tested in the simulator).
+- Needs on device: the 1.2 s pause end and interrupting (can't be tested in the simulator).

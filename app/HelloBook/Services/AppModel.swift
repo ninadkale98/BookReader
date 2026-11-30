@@ -238,7 +238,7 @@ final class AppModel: ObservableObject {
     // MARK: my words
     func loadWords() async {
         if let w: [SavedWord] = try? await supabase.from("saved_words")
-            .select("id,word,card,sentence,book_id,image_path,created_at").order("created_at", ascending: false)
+            .select("id,word,card,sentence,book_id,image_path,created_at,known,learning,last_practiced").order("created_at", ascending: false)
             .execute().value {
             savedWords = w
         }
@@ -251,9 +251,19 @@ final class AppModel: ObservableObject {
         struct Row: Encodable { let word: String; let card: WordCard; let sentence: String?; let book_id: UUID?; let image_path: String? }
         let row = Row(word: card.word.lowercased(), card: card, sentence: sentence, book_id: bookId, image_path: card.imagePath)
         if let saved: SavedWord = try? await supabase.from("saved_words").insert(row)
-            .select("id,word,card,sentence,book_id,image_path,created_at").single().execute().value {
+            .select("id,word,card,sentence,book_id,image_path,created_at,known,learning,last_practiced").single().execute().value {
             savedWords.insert(saved, at: 0)
         }
+    }
+
+    /// Words practice: swipe right = know it, left = still learning.
+    func practiced(_ w: SavedWord, knew: Bool) {
+        guard let i = savedWords.firstIndex(where: { $0.id == w.id }) else { return }
+        if knew { savedWords[i].known = (savedWords[i].known ?? 0) + 1 } else { savedWords[i].learning = (savedWords[i].learning ?? 0) + 1 }
+        savedWords[i].lastPracticed = Date()
+        struct Row: Encodable { let known: Int; let learning: Int; let last_practiced: Date }
+        let row = Row(known: savedWords[i].known ?? 0, learning: savedWords[i].learning ?? 0, last_practiced: Date())
+        Task { _ = try? await supabase.from("saved_words").update(row).eq("id", value: w.id.uuidString).execute() }
     }
 
     func removeWord(_ w: SavedWord) async {

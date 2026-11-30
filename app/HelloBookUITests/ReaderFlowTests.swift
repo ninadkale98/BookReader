@@ -204,6 +204,30 @@ final class ReaderFlowTests: XCTestCase {
         sleep(1); shot("talk-ended")
     }
 
+    /// Words practice: tap flips the card, swipe right = know it, swipe left = still learning.
+    func testWordsPractice() {
+        app.terminate()
+        app.launchArguments = ["-hbPractice"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Tap to see the meaning"].firstMatch.waitForExistence(timeout: 20), "deck open")
+        sleep(2)                                         // let the full-screen sheet finish sliding in
+        XCTAssertEqual(app.staticTexts.matching(identifier: "Tap to see the meaning").count, 1, "only the top card is visible")
+        let total = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH[c] ' of 4' OR label CONTAINS ' of '")).firstMatch.label
+        shot("practice-front")
+        app.staticTexts["Tap to see the meaning"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["MEANING"].waitForExistence(timeout: 5), "card flipped")
+        shot("practice-back")
+        let card = app.staticTexts["MEANING"]
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: card.coordinate(withNormalizedOffset: CGVector(dx: 6, dy: 0.5)))
+        sleep(1)
+        XCTAssertNotEqual(app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' of '")).firstMatch.label, total, "swiped to the next card")
+        shot("practice-next")
+        while app.buttons["I know it"].exists { app.buttons["I know it"].tap(); sleep(1) }
+        XCTAssertTrue(app.staticTexts["Nice work!"].waitForExistence(timeout: 5), "summary")
+        shot("practice-done")
+    }
+
     func testSettings() {
         openBook()
         app.buttons["Reading settings"].tap()

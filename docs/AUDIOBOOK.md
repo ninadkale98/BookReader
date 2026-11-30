@@ -1,0 +1,134 @@
+# Audiobook system — architecture (draft 2026-11-30)
+
+**Goal (user):** any book a reader uploads becomes something like a movie without pictures:
+- a narrator, plus **every character in their own consistent voice** (a woman speaking → her voice, the same voice
+  every time she speaks);
+- **expressive** delivery: angry, whispering, laughing or tense when the scene is;
+- **music underneath that follows the story's mood**: tender piano for a quiet moment, a tense bed when it gets
+  intense. The music is clearly audible, never louder than the voices, and the reader can turn it off;
+- **fast and cheap like ingestion:** the first chapter is listenable within about 2 minutes of upload, the whole
+  book in about 15–20 minutes; voice costs about $1–3 per book (one-off, shared by every reader).
+
+The user liked the round-2 examples: character voices are "crazy good", **piano is the favourite**, ambient also
+good, and the music should be louder than in round 1.
+
+## Pipeline (one job per book, after ingestion)
+
+```
+ ingest (exists) ─► 1 UNDERSTAND ─► 2 CAST ─► 3 SCRIPT ─► 4 VOICE ─► 5 CHECK ─► 6 STORE ─► app plays voice + music
+                        │                                                         ▲
+                        └──────────────► 7 SCORE (music cues) ────────────────────┘
+```
+Stages 3–6 run **per chapter, in parallel, chapter 1 first**, so listening can start while the rest is being made.
+
+### 1. Understand: the story bible (DeepSeek flash, all sections in parallel, ≈1 min, < $0.05)
+This extends the existing section digest (`book_digest`, sections of about 12k characters). Each section also returns:
+- `characters`: name, aliases ("Mr. Darcy", "Darcy", "Fitzwilliam"), gender, age (child / young / adult / old),
+  personality and voice in a few words ("gruff, slow, Northern farmer").
+- `scenes`: a paragraph range plus mood (tender, melancholy, hopeful, playful, tense, suspense, dread, action,
+  grief, romance, triumph, neutral) and intensity 1–5.
+
+The code merges these into one **story bible** per book (`book_cast`, `book_moods`), reusing the
+people-merging logic that already exists. The story bible feeds stages 2 and 7, and the existing People and recap
+features.
+
+### 2. Cast (code + one LLM call)
+- **Narrator:** one voice per book, chosen from the book's genre and tone (warm male, warm female, older storyteller).
+  Later the reader can pick a different one.
+- **Main characters** (most lines) each get a **distinct** voice that matches their gender, age and personality,
+  from the provider's voice library or a designed voice. No two main characters share a voice.
+- Needs from the provider (to be verified): enough **distinct voices across gender and age** (including children
+  and old people), per-line emotion control, 20–50 parallel requests. The multi-voice sample the user loved was
+  made with OmniVoice voice design, not with the hosted voice.
+- **Minor characters** share a small pool of voices by gender and age.
+- The cast is saved once (`book_cast.voice_id`), which keeps voices **consistent across the whole book**.
+
+### 3. Script: who says what, and how (DeepSeek flash, per chapter in parallel)
+- **Code** splits each paragraph into narration and quoted speech (“…”, "…", ‘…’, and dashes for some books). The
+  text itself is never rewritten by an AI, so it can't be corrupted.
+- **The LLM only labels the pieces:** for each quote, the speaker (from the cast, using the last few paragraphs to
+  follow "he said / she replied" and turn-taking); for each piece, emotion, intensity, pace, and the pause after it.
+  It outputs ids and labels, not text, so output is small: fast and cheap.
+- Validation: unknown speakers fall back to the narrator, and labels are checked against the cast.
+- **This is the riskiest stage:** a wrong voice on a line is worse than one narrator for everything. **Gate:** check
+  real chapters by hand (Drive My Car, Pride and Prejudice) before any bulk synthesis, and measure attribution
+  accuracy. Low-confidence lines get the narrator.
+- Result: `segments` per paragraph: `[{from, to, speaker, emotion, intensity, pace, pause_after}]`.
+
+### 4. Voice: synthesis through a provider adapter
+- `synthesize(text, voice, style) -> audio (+ word timings if the provider has them)`. One adapter per provider,
+  so we can switch or mix providers (see "Voice choice"). Style comes from stage 3: emotion tags or instructions,
+  depending on what the model supports.
+- Narrator runs are joined up to about 600 characters for natural flow (as `narrate.py` does today). Each dialogue
+  line is generated in its character's voice. Previous and next text are passed as context where the provider
+  supports it, so the tone carries over between lines.
+- **Many requests in parallel** (20–50), ordered by reading position: chapter 1 is done in about 1–2 minutes.
+- **Cache** by hash(text + voice + style + model): re-runs and fixes only pay for what changed.
+
+### 5. Check: word timings + automatic QA
+- **Word timings are required** (the app highlights each word as it is spoken). They come from the provider's
+  timestamps where it has them; otherwise from alignment on a GPU next to the TTS. faster-whisper on a 1 GB Fly
+  CPU can't keep up with about 10 h of audio in 15 minutes. This is a **provider selection criterion**.
+- Compare each clip with the text, using the timings or a back-transcription. This catches
+  skipped words, repeated words and invented words, which expressive models sometimes produce. Bad clips are
+  retried once with another seed, then flagged.
+- Normalise loudness (voices at −18 LUFS) and trim silence to the script's pause lengths.
+
+### 6. Store (extends today's `narrations` table)
+- Still one clip per paragraph (the app's gapless queue and word highlighting keep working). Inside a clip, the
+  segments are joined, and `words` keeps the word timings; a new `speakers` column holds the segment spans, so the
+  app can show who is talking.
+- **Shared across readers:** narration is keyed by the book's content hash, not by who uploaded it. Two readers
+  uploading the same book pay once; today's paths are per owner, so this needs changing.
+- `narration_jobs` table: status, progress per chapter, cost, provider and version. A book can be re-voiced later
+  with a better model, and the app plays the newest complete version.
+
+### 7. Score: music that follows the mood
+- **A library of original beds, composed once** with sound-studio and reused across books. There's no per-book
+  music cost and the quality stays high. About 16–24 beds, grouped by mood × intensity, each a 2–3 minute seamless
+  loop. **Piano is the main family** (the user's favourite): tender, melancholy, hopeful, playful, tense,
+  suspense, grief, romance. Ambient covers night, travel, mystery and calm. A few darker or pulse beds cover
+  action and dread.
+- Code turns the scene moods from stage 1 into **music cues**: paragraph range → bed and level. It smooths them
+  (no bed shorter than about 45 s, no flip-flopping), changes beds only at scene or paragraph boundaries with a
+  4–6 s crossfade, and leaves some scenes silent (breathing room).
+- **Level:** by default the music sits about 10–12 dB under the voice while people talk (round 2 "medium" to
+  "clear"), rises a few dB in pauses, and follows a music volume slider and on/off switch in the app.
+
+### 8. App playback
+- The voice uses the current gapless queue (unchanged). A **second player** plays the music cues: it loops the
+  bed, crossfades at cue changes, and ducks gently while someone speaks. We know exactly when speech plays from
+  the timings, so no audio analysis is needed on the device.
+- Lock screen, AirPods, speed and Talk mode keep working. At speeds other than 1× only the voice speeds up; the
+  music doesn't.
+
+## Speed and cost per book (≈500k characters, ≈10 h of audio)
+| Stage | Where | Time | Cost |
+|---|---|---|---|
+| Understand + script | DeepSeek flash, parallel | 2–4 min | < $0.10 |
+| Voice | hosted API (20–50 parallel) or serverless GPUs | 10–15 min (chapter 1: 1–2 min) | voice choice below |
+| Check | Fly worker CPU (or provider timestamps) | in parallel with voice | ≈ $0 |
+| Music | library; cues are code | instant | $0 |
+
+## Voice choice (decide with the user; research in progress)
+- **Hosted, premium** (e.g. the HeyGen Turbo / Vincent quality): about $4 per 1M characters, so **about $2 per
+  book**; nothing to run.
+- **Open source on rented GPUs** (Modal/RunPod per-second billing): possibly $0.10–0.50 per book, but must have a
+  commercial licence (OmniVoice is non-commercial: personal use only).
+- **Hybrid:** a premium narrator plus cheaper character voices, or the other way round.
+The adapter in stage 4 makes this a configuration choice, not a rewrite.
+
+## Where it runs
+- Orchestration runs on the existing **Fly worker** group: a new job kind `narrate`, autoscaled like ingestion, with
+  Discord alerts on failure.
+- Hosted voices are called from the Fly workers. Open-source voices run as a Modal/RunPod function (TTS + alignment
+  on GPU), called by the worker.
+- Storage and tables are in Supabase as today: `book-assets/{owner}/{book}/audio/{version}/{n}.m4a` and
+  `music/{bed}.m4a` (shared).
+
+## Build order
+1. Story bible (characters with gender/age/voice; scene moods) + cast + script for one book, checked by hand on
+   Drive My Car and Pride and Prejudice: are the right lines going to the right people?
+2. Provider adapter + synthesis + QA + store, as a Fly `narrate` job (chapter 1 first).
+3. Music library (piano family first) + cues + the app's music player with ducking, volume and on/off.
+4. Whole-book run end to end; measure time and cost; listen.

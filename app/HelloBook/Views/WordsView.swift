@@ -5,6 +5,7 @@ import SwiftUI
 struct WordsView: View {
     @EnvironmentObject var model: AppModel
     @State private var open: SavedWord?
+    @State private var practicing = false
 
     var body: some View {
         ScrollView {
@@ -17,6 +18,23 @@ struct WordsView: View {
                     }
                 }
                 .padding(.top, 12)
+                if !model.savedWords.isEmpty {
+                    Button { practicing = true } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "rectangle.stack.fill").font(.system(size: 20)).foregroundStyle(Theme.onAccent)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Practice").font(Theme.ui(17, .medium)).foregroundStyle(Theme.onAccent)
+                                Text("Swipe right if you know it, left to keep learning")
+                                    .font(Theme.ui(13)).foregroundStyle(Theme.onAccent.opacity(0.75))
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").foregroundStyle(Theme.onAccent.opacity(0.7))
+                        }
+                        .padding(16).frame(maxWidth: .infinity)
+                        .glass(RoundedRectangle(cornerRadius: 18), tint: Theme.accent)
+                    }
+                    .buttonStyle(.plain)
+                }
                 if model.savedWords.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         Image(systemName: "character.book.closed").font(.system(size: 28)).foregroundStyle(Theme.accent)
@@ -38,6 +56,14 @@ struct WordsView: View {
         }
         .background(Theme.background)
         .refreshable { await model.loadWords() }
+        #if DEBUG
+        .task { if ProcessInfo.processInfo.arguments.contains("-hbPractice") { try? await Task.sleep(for: .seconds(1.5)); practicing = true } }
+        #endif
+        #if os(iOS)
+        .fullScreenCover(isPresented: $practicing) { PracticeView().environmentObject(model) }
+        #else
+        .sheet(isPresented: $practicing) { PracticeView().environmentObject(model).frame(minWidth: 480, minHeight: 720) }
+        #endif
         .sheet(item: $open) { w in
             WordCardView(saved: w)
                 .environmentObject(model)

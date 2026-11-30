@@ -31,6 +31,8 @@ struct ReaderScreen: View {
     @State private var dotLine: (n: Int, range: NSRange)?
     @State private var recap: String?
     @State private var easy: (n: Int, text: String?)?
+    @State private var people: [StorySoFar.Person] = []          // who's who so far (for Meaning on a name)
+    @State private var personCard: PersonAsk?
 
     var body: some View {
         withSheets(withLifecycle(screen))
@@ -146,6 +148,7 @@ struct ReaderScreen: View {
         }) { contentsSheet }
         .sheet(item: $wordCard) { req in wordCardSheet(req) }
         .sheet(item: languageAskBinding) { ask in languageSheet(ask) }
+        .sheet(item: $personCard) { pc in personSheet(pc) }
     }
 
     private var settingsSheet: some View {
@@ -177,6 +180,24 @@ struct ReaderScreen: View {
         .environmentObject(model)
         .presentationDetents([.large])
         .presentationBackground(Theme.sheet)
+    }
+
+    private func personSheet(_ pc: PersonAsk) -> some View {
+        PersonCardView(selected: pc.selected, people: pc.people) { p in
+            personCard = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+                ask("Who is \(p.name), and what do we know about them so far?", from: pc.scene, to: pc.scene, quote: nil)
+            }
+        }
+        .environmentObject(model)
+        .presentationDetents([.medium, .large])
+        .presentationBackground(Theme.sheet)
+    }
+
+    /// People met so far (cached on the server; cheap). Only for stories.
+    private func loadPeople() async {
+        let n = model.positions[book.id]?.sceneN ?? 1
+        if let s = try? await model.api.storySoFar(book: book.id, n: max(n, 1)), s.isStory { people = s.people }
     }
 
     private var languageAskBinding: Binding<LanguageAsk?> {
@@ -426,6 +447,7 @@ struct ReaderScreen: View {
                 updateNowPlaying()
             }
             await model.loadBookmarks(book.id)
+            Task { await loadPeople() }
             Task { await showRecapIfAway() }
             if let p = book.coverPath, let url = await model.coverURL(p),
                let (data, _) = try? await URLSession.shared.data(from: url) { coverImage = PlatformImage(data: data) }
@@ -446,6 +468,13 @@ struct ReaderScreen: View {
                 }
             }
             if args.contains("-hbNight") { model.nightMode = 1 }
+            if let i = args.firstIndex(of: "-hbPerson"), i + 1 < args.count {      // People card for a name
+                Task {
+                    await loadPeople()
+                    let who = PersonCardView.matches(args[i + 1], in: people)
+                    if !who.isEmpty { personCard = PersonAsk(selected: args[i + 1], people: who, scene: 1) }
+                }
+            }
             if let i = args.firstIndex(of: "-hbTalkSay"), i + 1 < args.count {    // Talk mode with an injected question
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
                     guard let chat = chatHolder.chat else { return }
@@ -488,6 +517,8 @@ struct ReaderScreen: View {
                 switch action {
                 case .meaning:
                     narrator.stop()
+                    let who = PersonCardView.matches(sel.text, in: people)
+                    if !who.isEmpty { personCard = PersonAsk(selected: sel.text, people: who, scene: sel.from); return }
                     let kinds = Dictionary(content.scenes.map { ($0.n, $0.kind) }, uniquingKeysWith: { a, _ in a })
                     let para = paragraph(sel.from, kinds)
                     let say: (() -> Void)? = narrator.clips[sel.from] == nil ? nil : {
@@ -841,6 +872,13 @@ struct WordCardRequest: Identifiable {
     let bookId: UUID?
     let scene: Int
     var say: (() -> Void)? = nil          // the narrator saying the word (only where the paragraph is narrated)
+}
+
+struct PersonAsk: Identifiable {
+    let id = UUID()
+    let selected: String
+    let people: [StorySoFar.Person]
+    let scene: Int
 }
 
 private struct LanguageAsk: Identifiable {

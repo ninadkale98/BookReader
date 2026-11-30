@@ -130,8 +130,10 @@ extension ReaderLayout {
         return ReaderSelection(text: text, raw: s.substring(with: r), range: r, from: from, to: to, sentence: sentence, isWord: isWord)
     }
 
-    /// The text line nearest to container y: its used rect and its characters.
-    func line(atY y: CGFloat) -> (rect: CGRect, chars: NSRange)? {
+    /// The text line nearest to container y: its used rect, its characters, and the visual middle of its letters.
+    /// (Lines are taller than the letters for comfortable spacing, and TextKit puts that extra space ABOVE the
+    /// letters — so the middle of the line box is not the middle of the text. `textMid` is: baseline − ½ x-height.)
+    func line(atY y: CGFloat) -> (rect: CGRect, chars: NSRange, textMid: CGFloat)? {
         guard storage.length > 0 else { return nil }
         let p = CGPoint(x: 1, y: max(0, y))
         layoutManager.ensureLayout(forBoundingRect: CGRect(x: 0, y: max(0, y - 400), width: container.size.width, height: 800),
@@ -139,7 +141,14 @@ extension ReaderLayout {
         let g = layoutManager.glyphIndex(for: p, in: container)
         var gr = NSRange()
         let used = layoutManager.lineFragmentUsedRect(forGlyphAt: g, effectiveRange: &gr)
-        return (used, layoutManager.characterRange(forGlyphRange: gr, actualGlyphRange: nil))
+        let chars = layoutManager.characterRange(forGlyphRange: gr, actualGlyphRange: nil)
+        var mid = used.midY
+        if chars.location < storage.length, let font = storage.attribute(.font, at: chars.location, effectiveRange: nil) as? PlatformFont {
+            let frag = layoutManager.lineFragmentRect(forGlyphAt: gr.location, effectiveRange: nil)
+            let baseline = frag.minY + layoutManager.location(forGlyphAt: gr.location).y   // location is relative to the fragment
+            mid = baseline - font.xHeight * 0.55
+        }
+        return (used, chars, mid)
     }
 
     func lineInfo(atY y: CGFloat) -> (n: Int, range: NSRange, text: String)? {
@@ -201,7 +210,7 @@ final class ReaderTextView: UITextView {
         guard anchor > 0, let l = readerLayout.line(atY: target + anchorY - textContainerInset.top) else {
             return min(max(0, target), maxY)
         }
-        return min(max(0, l.rect.midY + textContainerInset.top - anchorY), maxY)
+        return min(max(0, l.textMid + textContainerInset.top - anchorY), maxY)
     }
 
     func lineAtDot() -> (n: Int, range: NSRange, text: String)? {
@@ -302,7 +311,7 @@ final class ReaderTextView: UITextView {
         readerLayout.layoutManager.ensureLayout(forCharacterRange: NSRange(location: 0, length: NSMaxRange(r)))
         let rect = readerLayout.rect(of: r)
         guard let l = readerLayout.line(atY: rect.midY) else { return }
-        let target = min(max(0, l.rect.midY + textContainerInset.top - anchorY), max(0, contentSize.height - bounds.height))
+        let target = min(max(0, l.textMid + textContainerInset.top - anchorY), max(0, contentSize.height - bounds.height))
         guard abs(contentOffset.y - target) > 1, !isTracking else { return }
         UIView.animate(withDuration: 0.35, delay: 0, options: [.curveEaseInOut, .allowUserInteraction]) {
             self.contentOffset = CGPoint(x: 0, y: target)
@@ -534,7 +543,7 @@ final class ReaderTextView: NSTextView {
         guard anchor > 0, let l = readerLayout.line(atY: target + anchorY - textContainerOrigin.y) else {
             return min(max(0, target), maxY)
         }
-        return min(max(0, l.rect.midY + textContainerOrigin.y - anchorY), maxY)
+        return min(max(0, l.textMid + textContainerOrigin.y - anchorY), maxY)
     }
 
     func lineAtDot() -> (n: Int, range: NSRange, text: String)? {
@@ -570,7 +579,7 @@ final class ReaderTextView: NSTextView {
         guard let sv = enclosingScrollView, NSMaxRange(r) <= (string as NSString).length else { return }
         readerLayout.layoutManager.ensureLayout(forCharacterRange: NSRange(location: 0, length: NSMaxRange(r)))
         guard let l = readerLayout.line(atY: readerLayout.rect(of: r).midY) else { return }
-        let target = alignedOffset(l.rect.midY + textContainerOrigin.y - anchorY)
+        let target = alignedOffset(l.textMid + textContainerOrigin.y - anchorY)
         guard abs(sv.contentView.bounds.minY - target) > 1 else { return }
         NSAnimationContext.runAnimationGroup { ctx in
             ctx.duration = 0.35

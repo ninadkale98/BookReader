@@ -198,14 +198,12 @@ final class ChatController: ObservableObject {
         f?()
     }
 
-    /// The reader said "…done": transcribe (DeepSeek), drop the trailing "done", ask with a spoken-style answer.
+    /// The reader paused after speaking: transcribe (DeepSeek), ask with a spoken-style answer.
     private func talkTurn(_ wav: Data) {
         phase = .hearing
         Task {
             let raw = (try? await model.api.transcribe(wav, bookId: book.id)) ?? ""
-            let text = raw.replacingOccurrences(of: #"[\s,.!?]*\bdone\b[\s,.!?]*$"#, with: "",
-                                                options: [.regularExpression, .caseInsensitive])
-                .trimmingCharacters(in: .whitespacesAndNewlines)
+            let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
             guard talkMode else { return }
             if text.isEmpty { phase = .idle; talk.listen(); return }
             send(text, talk: true)
@@ -302,7 +300,7 @@ struct ChatPanel: View {
     private var headerText: some View {
         VStack(spacing: 2) {
             Text(chat.talkMode ? "Talk" : "Ask about this book").font(Theme.ui(18, .medium)).foregroundStyle(Theme.text)
-            Text(chat.talkMode ? "Say “done” when you finish · talk any time to interrupt"
+            Text(chat.talkMode ? "Pause when you finish · talk any time to interrupt"
              : chat.phase == .listening ? (chat.locked ? "Listening… tap the lock to send" : "Listening… let go to send")
              : "Knows this book and your past chats")
                 .font(Theme.ui(13)).foregroundStyle(chat.phase == .listening ? Theme.accent : Theme.dim)

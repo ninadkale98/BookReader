@@ -33,7 +33,7 @@ targets:
         UIAppFonts: [Lexend.ttf, Literata.ttf]
         ATSApplicationFontsPath: .
         NSMicrophoneUsageDescription: Hold the AI button to ask a question about the book with your voice, or talk with the AI in Talk mode.
-        NSSpeechRecognitionUsageDescription: In Talk mode, Hello Book listens for you saying “done” so it knows when to answer, and stops talking when you start speaking.
+        NSSpeechRecognitionUsageDescription: In Talk mode, Hello Book listens for when you pause so it knows when to answer, and stops talking when you start speaking.
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]

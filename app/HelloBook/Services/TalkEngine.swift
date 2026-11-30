@@ -4,8 +4,8 @@ import Speech
 
 /// Talk mode audio: listens and speaks at the same time.
 /// - Mic through the voice-processing (echo-cancelling) input, so the AI's own voice isn't heard as the reader.
-/// - Apple's speech recognizer runs only to spot "done" (end of the reader's turn) and the reader starting to talk
-///   over the AI (interrupt). The words themselves are transcribed by DeepSeek, as everywhere else.
+/// - The reader's turn ends when they pause for 1.2 s (no new words, mic quiet). Apple's on-device speech recognizer
+///   only tells us when words are being said (pause + interrupt); the words themselves are transcribed by DeepSeek.
 /// - The answer is spoken by Vincent (HeyGen Voice Turbo via our /speech), sentence by sentence as it is written,
 ///   streamed into one player so there are no gaps. No device voice.
 @MainActor
@@ -22,7 +22,7 @@ final class TalkEngine: ObservableObject {
     @Published private(set) var level: Float = 0            // mic level 0…1 (the orb ripples with it)
     @Published private(set) var heard = ""                    // live words (for the "Listening…" line)
 
-    /// The reader finished a turn (said "done"): 16 kHz mono 16-bit WAV of what they said.
+    /// The reader finished a turn (paused): 16 kHz mono 16-bit WAV of what they said.
     var onTurn: ((Data) -> Void)?
     /// The reader started talking over the AI.
     var onInterrupt: (() -> Void)?
@@ -39,6 +39,15 @@ final class TalkEngine: ObservableObject {
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var task: SFSpeechRecognitionTask?
     private var wordsAtSpeakStart = 0
+
+    /// End of the reader's turn: this long with no new words (and the mic quiet), after they've said something.
+    static let endPause: TimeInterval = 1.2
+    /// …or this long with no new words even if the room is noisy, so a TV or fan can't keep the turn open forever.
+    static let endPauseNoisy: TimeInterval = 2.5
+    private var wordCount = 0
+    private var lastWordAt = Date.distantPast
+    private var lastLoudAt = Date.distantPast
+    private var pauseTimer: Timer?
 
     private var sentences: [String] = []
     private var speakTask: Task<Void, Never>?
@@ -70,7 +79,13 @@ final class TalkEngine: ObservableObject {
         engine.connect(player, to: engine.mainMixerNode, format: playFormat)
         let inFormat = input.outputFormat(forBus: 0)
         sink.configure(from: inFormat, to: recFormat)
-        sink.onLevel = { [weak self] l in DispatchQueue.main.async { self?.level = l } }
+        sink.onLevel = { [weak self] l in
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.level = l
+                if l > 0.45 { self.lastLoudAt = Date() }        // ≈ −27 dBFS: someone is talking
+            }
+        }
         let sink = self.sink
         input.installTap(onBus: 0, bufferSize: 2048, format: inFormat) { buf, _ in sink.handle(buf) }   // audio thread
         engine.prepare()
@@ -95,6 +110,7 @@ final class TalkEngine: ObservableObject {
         if let o = configObserver { NotificationCenter.default.removeObserver(o); configObserver = nil }
         speakTask?.cancel()
         speakTask = nil
+        stopPauseTimer()
         task?.cancel(); task = nil
         request?.endAudio(); request = nil
         sink.setRequest(nil)
@@ -126,7 +142,7 @@ final class TalkEngine: ObservableObject {
     }
 
     func togglePause() {
-        if state == .paused { listen() } else { stopSpeaking(); task?.cancel(); state = .paused; level = 0 }
+        if state == .paused { listen() } else { stopSpeaking(); stopPauseTimer(); task?.cancel(); state = .paused; level = 0 }
     }
 
     // MARK: listening
@@ -146,6 +162,8 @@ final class TalkEngine: ObservableObject {
     private func newTurn() {
         sink.resetPCM()
         heard = ""
+        wordCount = 0
+        armPauseTimer()
         task?.cancel()
         request?.endAudio()
         let r = SFSpeechAudioBufferRecognitionRequest()
@@ -166,18 +184,39 @@ final class TalkEngine: ObservableObject {
         let words = text.lowercased().split { !$0.isLetter }.map(String.init)
         switch state {
         case .listening:
-            if words.last == "done" { finishTurn() }            // "…done" ends the reader's turn
+            if words.count != wordCount { wordCount = words.count; lastWordAt = Date() }
         case .speaking, .thinking:
             if words.count >= wordsAtSpeakStart + 2 {           // the reader started talking over the AI
                 stopSpeaking()
                 state = .listening
+                wordCount = words.count; lastWordAt = Date()      // what they're saying now is their next turn
+                armPauseTimer()
                 onInterrupt?()
             }
         default: break
         }
     }
 
+    private func armPauseTimer() {
+        pauseTimer?.invalidate()
+        pauseTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkPause() }
+        }
+    }
+
+    private func stopPauseTimer() { pauseTimer?.invalidate(); pauseTimer = nil }
+
+    /// The reader has said something and then paused → their turn is over.
+    private func checkPause() {
+        guard state == .listening, wordCount > 0 else { return }
+        let now = Date()
+        let sinceWord = now.timeIntervalSince(lastWordAt)
+        let quiet = now.timeIntervalSince(lastLoudAt) >= 0.8
+        if (sinceWord >= Self.endPause && quiet) || sinceWord >= Self.endPauseNoisy { finishTurn() }
+    }
+
     private func finishTurn() {
+        stopPauseTimer()
         let pcm = sink.takePCM()
         state = .thinking
         heard = ""
@@ -206,6 +245,7 @@ final class TalkEngine: ObservableObject {
     /// An answer is on its way (however the question was asked): stop taking the turn, keep the interrupt ear open.
     func expectAnswer() {
         guard state == .listening else { return }
+        stopPauseTimer()
         state = .thinking
         heard = ""
         task?.cancel()
@@ -327,7 +367,7 @@ final class TalkEngine: ObservableObject {
 }
 
 
-/// Audio-thread side of Talk mode: mic level, feeding the "done"/interrupt recognizer, and recording the reader's
+/// Audio-thread side of Talk mode: mic level, feeding the pause/interrupt recognizer, and recording the reader's
 /// turn as 16 kHz mono 16-bit PCM (what DeepSeek ASR takes). Thread-safe.
 final class TapSink: @unchecked Sendable {
     private let lock = NSLock()

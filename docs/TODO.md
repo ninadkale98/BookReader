@@ -4,13 +4,14 @@
 - [x] Background listening + lock screen / Control Centre (cover, chapter, play/pause, non-draggable chapter progress) + AirPods: press = play/pause, double press = ask AI hands-free with the app open (answer on screen; no device voice; locked → nothing)
 - [x] "Previously…" recap card after 12 h away (+ "Story so far" in Contents)
 - [x] Who's who — Contents tab "People" (characters met so far, spoiler-free)
-- [ ] Meaning on a character's name → their People card instead of the dictionary card (not built yet)
+- [x] Meaning on a character's name → their People card ("Who is this?" + Ask AI about them); "Bennet" shows every Bennet
 - [x] Easy English pill at the reading line (simpler version under the paragraph; on/off in Aa)
 - [x] Bookmarks (top bar icon; Contents tab "Bookmarks"). No highlights.
-- [x] Talk mode: voice conversation with Vincent (HeyGen Turbo via OpenRouter), say "done", interrupt by talking, AirPods double press (cp-027)
+- [x] Talk mode: voice conversation with Vincent (HeyGen Turbo via OpenRouter), pause 1.2 s to send (was: say "done"), interrupt by talking, AirPods double press (cp-027)
 - [x] ✦ hold-to-talk + slide up to lock; word pronunciation with Vincent; gapless narration (cp-027)
-- [ ] NEXT: automatic narration on upload (cloud GPU, ≈$0.10–0.20/book) + expressive narration + music (docs/NARRATION.md)
-- [ ] END: Words practice — swipe cards; user will provide a design doc
+- [ ] NEXT: listen to `listening-examples/` and choose (music? which bed? character voices?) → automatic narration on upload (cloud GPU, ≈$0.10–0.20/book) + expressive narration + music (docs/NARRATION.md)
+- [x] Words practice — swipe cards (right = know it, left = still learning; tap flips; Vincent says the word; still-learning words first next time)
+- [ ] Words practice v2 — user will send a design doc + more default words
 - [ ] VERY END: Sign in with Apple + account recovery (before anyone else uses the app); rotate keys pasted in chat
 
 ## Ingestion
