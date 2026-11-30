@@ -20,3 +20,4 @@ __pycache__/
 
 # free-library source PDFs (not committed)
 testdata/library/
+backend/.work/
