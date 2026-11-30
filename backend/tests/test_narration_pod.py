@@ -52,3 +52,13 @@ def test_queued_book_keeps_pod_and_force_deletes(monkeypatch):
     assert narration._POD and not deleted
     run(narration.release_pod(force=True))             # a failing GPU is never kept
     assert deleted == ["p2"] and narration._POD is None
+
+
+def test_subtle_style_softens(monkeypatch):
+    monkeypatch.setattr(narration, "STYLE", "subtle")
+    assert narration.soften("shouting, furious and desperate", "Kafuku", "[gasps]", "“Stop!”") == ("natural, understated", "")
+    assert narration.soften("quietly tense", "narrator", "", "x") == ("calm, even storytelling, quietly tense", "")
+    assert narration.soften("wry, amused", "Misaki", "[laughs]", "she laughed") == ("wry, amused, understated", "[laughs]")
+    assert narration.soften("very angry but controlled", "Kafuku", "[pauses]", "x") == ("angry, controlled, understated", "[pauses]")
+    monkeypatch.setattr(narration, "STYLE", "dramatic")
+    assert narration.soften("shouting", "Kafuku", "[gasps]", "x") == ("shouting", "[gasps]")

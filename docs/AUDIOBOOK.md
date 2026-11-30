@@ -157,6 +157,14 @@ first, quality gate) → per paragraph word timings (faster-whisper base.en on t
 Storage + `narrations`. Caps: NARRATE_BOOK_CAP_USD (3), NARRATE_DAILY_CAP_USD (16). A narration failure never marks
 the book failed; Discord alert.
 
+**Style** (NARRATE_STYLE, default `subtle`, from 2026-11-30): the director writes understated directions — the
+narrator a calm, even storyteller with at most a light touch of mood, characters natural and understated — and
+`soften()` strips intense words ("shouting", "sobbing", "very"…) and keeps [sighs]/[laughs]-style tags only when the
+text says so. `dramatic` is the earlier style (every line acted to the moment); books narrated before stay as they
+are. A/B/C sample: Desktop `HelloBook-Men-Without-Women-full-cast/expression-A-B-C.m4a`. Workers claim through
+`claim_narration_job_v2` (migration …14); the old function claims nothing, so a worker on older code never starts a
+new book.
+
 **One warm GPU for the queue** (migration `…13_narration_one_gpu.sql`): only one job is in its GPU half at a time.
 When a book's voice work ends, the pod goes straight to the next queued book while the finished book's word timings
 run in the background. With nothing queued, the pod stays warm for POD_GRACE_SECONDS (300) so a book uploaded just

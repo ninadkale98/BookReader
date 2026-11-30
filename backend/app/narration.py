@@ -118,15 +118,63 @@ CAST_SYSTEM = """You cast a full-cast audiobook. You get one complete chapter (o
 Include everyone who speaks a quoted line (unnamed ones by role: "the bartender"). Do NOT include the first-person
 narrator. At most 14 entries. Base gender and age on the text."""
 
-SCRIPT_SYSTEM = """You are the director of a full-cast audiobook. You get the cast, a few paragraphs of context, and
+# NARRATE_STYLE: "subtle" (default — a fine audiobook reader: calm narration, understated characters) or "dramatic"
+# (the first full-cast books, before 2026-11-30: every line acted to the moment). Changing it never touches books
+# already narrated.
+STYLE = os.environ.get("NARRATE_STYLE", "subtle")
+
+_SCRIPT_HEAD = """You are the director of a full-cast audiobook. You get the cast, a few paragraphs of context, and
 numbered pieces of the text (narration or QUOTE). The words are fixed — never change them. Respond in json:
 {"pieces": [{"id": <number>, "speaker": "narrator" or an exact cast name,
-             "direction": "3-8 plain words: how THIS piece is said, specific to the moment",
-             "tag": "" or one of [sighs] [laughs] [chuckles] [clears throat] [gasps] [scoffs] [pauses] — rarely,
+             "direction": DIRECTION,
+             "tag": TAG,
              "pause_after": seconds: 0.12-0.3 inside a paragraph; 0.35-1.2 at a paragraph's end}]}
 Every piece gets an entry, in order. A QUOTE goes to whoever says it (follow "she said", names, turn-taking).
-In a first-person story the 'I' narrator's quotes go to "narrator". Narration is always "narrator", directed to the
-scene's mood but never acting a character. Vary the directions; literary, not a cartoon. If unsure: "narrator"."""
+In a first-person story the 'I' narrator's quotes go to "narrator". """
+
+SCRIPT_DRAMATIC = (_SCRIPT_HEAD
+    .replace("DIRECTION", '"3-8 plain words: how THIS piece is said, specific to the moment"')
+    .replace("TAG", '"" or one of [sighs] [laughs] [chuckles] [clears throat] [gasps] [scoffs] [pauses] — rarely')
+    + """Narration is always "narrator", directed to the
+scene's mood but never acting a character. Vary the directions; literary, not a cartoon. If unsure: "narrator".""")
+
+SCRIPT_SUBTLE = (_SCRIPT_HEAD
+    .replace("DIRECTION", '"2-6 plain words, understated: how a fine audiobook reader would say it"')
+    .replace("TAG", '"" — or one of [sighs] [laughs] [chuckles] [clears throat] [gasps] [scoffs] [pauses] ONLY when the '
+                    'text itself says the person does it (\'she laughed\')')
+    + """Narration is always "narrator": a calm, even storytelling voice, with at most a light touch of the
+scene's mood ("calm, a little tense"); it never acts. Characters speak naturally, like real people in conversation —
+emotion shown lightly, never performed. Restraint over drama: no shouting, sobbing, screaming, trembling or dramatic
+whispering unless the text says so, and even then keep it gentle. If unsure: "narrator".""")
+
+SCRIPT_SYSTEM = SCRIPT_DRAMATIC if STYLE == "dramatic" else SCRIPT_SUBTLE
+
+_LOUD = re.compile(r"\b(shout\w*|scream\w*|yell\w*|sob\w*|crying|wail\w*|bellow\w*|roar\w*|boom\w*|"
+                   r"furious\w*|enraged|rage|hysteric\w*|frantic\w*|panick?\w*|terrified|desperate\w*|"
+                   r"trembl\w*|shaking|quivering|breathless\w*|choked?|choking|ecstatic\w*|manic\w*|explosive\w*|"
+                   r"dramatic\w*|intense\w*|passionate\w*|venomous\w*|menacing\w*|very|extremely|deeply|"
+                   r"highly|wildly|utterly)\b", re.I)
+_TAG_WORDS = {"[sighs]": "sigh", "[laughs]": "laugh", "[chuckles]": "chuckl", "[clears throat]": "throat",
+              "[gasps]": "gasp", "[scoffs]": "scoff", "[pauses]": ""}
+
+
+def soften(direction: str, speaker: str, tag: str, text: str) -> tuple[str, str]:
+    """Subtle style: strip intense words from a direction, keep the narrator calm and characters understated;
+    keep a tag only when the text itself says it (or it's a pause). → (direction, tag)"""
+    if STYLE == "dramatic":
+        return direction, tag
+    parts = [" ".join(_LOUD.sub("", x).split()).strip(" ;-") for x in re.split(r",|;|\band\b|\bbut\b", direction)]
+    if speaker == "narrator":
+        parts = [x for x in parts if x and not re.fullmatch(r"(calm|even|steady|storytelling)\w*", x, re.I)]
+    d = ", ".join(x for x in parts if x and len(x) > 2)
+    if speaker == "narrator":
+        d = "calm, even storytelling" + (f", {d}" if d else "")
+    else:
+        d = (d or "natural") + ", understated"
+    if tag and _TAG_WORDS.get(tag) and _TAG_WORDS[tag] not in text.lower():
+        tag = ""
+    return d[:90], tag
+
 
 
 async def ask(http: httpx.AsyncClient, system: str, user: str, max_tokens: int) -> tuple[dict, float]:
@@ -208,6 +256,8 @@ async def direct(book: dict, scenes: list[dict]) -> tuple[dict, float]:
                 p["speaker"] = sp if (p["quote"] and sp in names) else "narrator"
                 p["direction"] = re.sub(r"[\[\]]", "", str(x.get("direction") or ""))[:80].strip()
                 p["tag"] = x.get("tag") if x.get("tag") in TAGS else ""
+                if p["kind"] not in ("heading", "title", "byline"):
+                    p["direction"], p["tag"] = soften(p["direction"], p["speaker"], p["tag"], p["text"])
                 try:
                     pa = float(x.get("pause_after"))
                 except (TypeError, ValueError):
@@ -658,7 +708,7 @@ async def run_once(db: Supabase, worker: str) -> bool:
                                                   "select": "id", "limit": "1"})
         if warm:
             return False
-    jobs = await db.rpc("claim_narration_job", {"worker": worker})
+    jobs = await db.rpc("claim_narration_job_v2", {"worker": worker})
     if not jobs:
         return False
     job = jobs[0]
