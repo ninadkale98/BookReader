@@ -146,10 +146,41 @@ struct WordFeedView: View {
 
     // MARK: flow
     private func refill() {
-        guard queue.count < 3 else { return }
+        guard queue.count < 4 else { return }
         let avoid = Set(shown.suffix(min(6, max(0, items.count - 1)))).union(queue.map(\.item.key))
         let next = Learning.next(items, store.progress(list), avoid: avoid, count: 6)
-        queue += next.map { FeedCard(item: $0, kind: .learn) }
+        let cards = next.map { FeedCard(item: $0, kind: .learn) }
+        queue += cards
+        enrich(cards)
+    }
+
+    /// Ask the AI for fresh cards (learning → mostly fill the gap, sometimes word-around; known → fill the gap).
+    /// Learn cards stay as they are if the AI is slow or offline; the card on screen is never swapped.
+    private func enrich(_ cards: [FeedCard]) {
+        let progress = store.progress(list)
+        var wants: [(UUID, API.FeedRequest)] = []
+        for c in cards {
+            guard let p = progress[c.item.key], p.stage != .new else { continue }
+            let roll = Double.random(in: 0..<1)
+            let kind = p.stage == .known ? "gap" : roll < 0.6 ? "gap" : roll < 0.85 ? "around" : nil
+            guard let kind else { continue }
+            wants.append((c.id, API.FeedRequest(word: c.item.term, meaning: c.item.meaning, kind: kind, recent: p.recent)))
+        }
+        guard !wants.isEmpty else { return }
+        let situation: String? = { if case .bundle(let b) = list { return b.title }; return nil }()
+        Task {
+            guard let got = try? await model.api.wordFeed(situation: situation, items: wants.map(\.1)) else { return }
+            for r in got {
+                guard let id = wants.first(where: { $0.1.word == r.word })?.0,
+                      let i = queue.firstIndex(where: { $0.id == id }), i > 0 else { continue }
+                if r.kind == "gap", let s = r.sentence, let a = r.answer, let o = r.options {
+                    queue[i].kind = .gap(GapQuiz(sentence: s, options: o, answer: a))
+                } else if r.kind == "around" {
+                    queue[i].kind = .around(AroundCard(partners: r.partners, similar: r.similar, opposite: r.opposite,
+                                                       register: r.register, confusing: r.confusing, simpler: r.simpler))
+                }
+            }
+        }
     }
 
     /// Learn card swiped (or button): right = I know it, left = not yet.

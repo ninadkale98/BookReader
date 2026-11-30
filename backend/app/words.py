@@ -134,3 +134,121 @@ async def word_image(body: ImageIn, user: User = Depends(current_user)):
     await db.update("word_cards", {"word": f"eq.{word}"},
                     {"image_path": out["path"], "image_caption": caption, "image_scene": out.get("scene")})
     return {"path": out["path"], "caption": caption}
+
+
+# ---------------------------------------------------------------- Words v2: live feed cards (docs/WORDS.md §1)
+class FeedItem(BaseModel):
+    word: str = Field(min_length=1, max_length=80)
+    meaning: str | None = Field(default=None, max_length=400)
+    kind: str = Field(pattern="^(gap|around)$")
+    recent: list[str] = Field(default_factory=list, max_length=8)     # sentences already shown — never repeat
+
+
+class FeedIn(BaseModel):
+    situation: str | None = Field(default=None, max_length=80)       # bundle title ("Travel"), None for My words
+    items: list[FeedItem] = Field(min_length=1, max_length=10)
+
+
+FEED_SYSTEM = """You make quick practice cards for an English-learning app (learners, kids and grandparents).
+Plain, natural, everyday English. Every card must be NEW: never reuse a sentence listed under "already shown".
+Respond in json: {"cards": [ ... one per requested item, same order ... ]}
+For kind "gap": {"word": the word as given, "kind": "gap",
+  "sentence": one natural sentence (max 22 words) where the word fits, with the word replaced by exactly "____",
+  "answer": the exact form that fills the gap (e.g. "inundated" for "inundate"; the whole phrase for an idiom),
+  "options": 4 options: the answer + 3 wrong ones of the same kind and form (other verbs for a verb, other idioms
+             for an idiom). STRICT: a wrong option must NOT make a correct, natural sentence — check each one; if a
+             wrong option would also fit (a synonym like "schedule" for "itinerary", "out of the way" for "off the
+             beaten path"), replace it with one that clearly doesn't. Write the sentence so that only the answer fits
+             (add a clue in the sentence if needed).}
+For kind "around": {"word": ..., "kind": "around",
+  "partners": 2-4 common word partners / short collocations ("make a decision"), or [],
+  "similar": 2-4 similar words, "opposite": 1-3 opposites or [],
+  "register": one short sentence: formal or casual, where people use it,
+  "confusing": one short sentence about a word it is often mixed up with, or "",
+  "simpler": the simple everyday way to say it}
+Vary the situations from card to card. If a situation is given, set most sentences in that situation."""
+
+
+VERIFY_SYSTEM = """You check fill-the-gap questions for an English-learning app. For each numbered sentence, list
+EVERY option that makes a correct, natural English sentence when put in the gap (grammar AND meaning).
+Respond in json: {"fits": {"0": ["option", ...], "1": [...], ...}}"""
+
+
+def _valid_gap(c: dict, word: str) -> bool:
+    s, ans, opts = c.get("sentence") or "", (c.get("answer") or "").strip(), c.get("options") or []
+    if s.count("____") != 1 or not ans or not isinstance(opts, list) or not 3 <= len(opts) <= 4:
+        return False
+    low = [str(o).strip().lower() for o in opts]
+    if len(set(low)) != len(low) or ans.lower() not in low:
+        return False
+    w = word.lower()
+    stem = w.split()[0][:4] if " " in w else w[:4]                     # the answer must be a form of the word
+    if stem not in ans.lower():
+        return False
+    return w not in s.lower().replace("____", "")                      # don't give the answer away
+
+
+@router.post("/words/feed")
+async def words_feed(body: FeedIn, user: User = Depends(current_user)):
+    """Fresh fill-the-gap and word-around cards for the next words in a list — one AI call per batch."""
+    await _budget_ok(user)
+    lines = []
+    for i, it in enumerate(body.items):
+        lines.append(f'{i + 1}. kind={it.kind} word="{it.word}"' + (f' meaning="{it.meaning}"' if it.meaning else "")
+                     + (f'\n   already shown: {json.dumps(it.recent[-6:])}' if it.recent else ""))
+    user_msg = (f"Situation: {body.situation}\n" if body.situation else "") + "Items:\n" + "\n".join(lines)
+    req = {"model": CHAT_MODEL, "thinking": {"type": "disabled"}, "temperature": 0.9, "max_tokens": 2500,
+           "response_format": {"type": "json_object"},
+           "messages": [{"role": "system", "content": FEED_SYSTEM}, {"role": "user", "content": user_msg}]}
+    async with httpx.AsyncClient(timeout=60) as http:
+        r = await http.post(f"{DEEPSEEK}/chat/completions", json=req, headers={"Authorization": f"Bearer {_key()}"})
+    if r.status_code != 200:
+        raise HTTPException(502, "could not make cards")
+    data = r.json()
+    try:
+        cards = json.loads(data["choices"][0]["message"]["content"]).get("cards") or []
+    except (KeyError, ValueError):
+        raise HTTPException(502, "could not make cards")
+    # second look: drop any fill-the-gap card where another option also makes a correct sentence (fairness)
+    gaps = [(i, c) for i, (it, c) in enumerate(zip(body.items, cards))
+            if it.kind == "gap" and isinstance(c, dict) and _valid_gap(c, it.word)]
+    ambiguous: set[int] = set()
+    if gaps:
+        check = "\n".join(f'{k}. "{c["sentence"]}" options: {json.dumps(c["options"])}' for k, (_, c) in enumerate(gaps))
+        vreq = {"model": CHAT_MODEL, "thinking": {"type": "disabled"}, "temperature": 0, "max_tokens": 600,
+                "response_format": {"type": "json_object"},
+                "messages": [{"role": "system", "content": VERIFY_SYSTEM}, {"role": "user", "content": check}]}
+        try:
+            async with httpx.AsyncClient(timeout=40) as http:
+                vr = await http.post(f"{DEEPSEEK}/chat/completions", json=vreq, headers={"Authorization": f"Bearer {_key()}"})
+            vd = vr.json()
+            fits = json.loads(vd["choices"][0]["message"]["content"]).get("fits") or {}
+            for k, (i, c) in enumerate(gaps):
+                ok = [str(o).strip().lower() for o in (fits.get(str(k)) or [])]
+                if ok != [c["answer"].strip().lower()]:
+                    ambiguous.add(i)
+            data.setdefault("usage", {})
+            for key, val in (vd.get("usage") or {}).items():
+                if isinstance(val, int):
+                    data["usage"][key] = data["usage"].get(key, 0) + val
+        except Exception:                                              # noqa: BLE001 — unchecked → don't risk it
+            ambiguous = {i for i, _ in gaps}
+    out = []
+    for i, (it, c) in enumerate(zip(body.items, cards)):
+        if i in ambiguous:
+            continue
+        if not isinstance(c, dict):
+            continue
+        if it.kind == "gap" and _valid_gap(c, it.word):
+            opts = [str(o).strip() for o in c["options"]]
+            import random
+            random.shuffle(opts)
+            out.append({"word": it.word, "kind": "gap", "sentence": c["sentence"].strip(), "answer": c["answer"].strip(),
+                        "options": opts})
+        elif it.kind == "around":
+            out.append({"word": it.word, "kind": "around",
+                        **{k: c.get(k) for k in ("partners", "similar", "opposite", "register", "confusing", "simpler")}})
+    await supa().insert("usage_events", {"user_id": user.id, "kind": "word_feed", "model": CHAT_MODEL,
+                                         "units": len(out), "cost_usd": round(_cost(data.get("usage", {})), 6)},
+                        returning=False)
+    return {"cards": out}

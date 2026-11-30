@@ -236,6 +236,34 @@ final class ReaderFlowTests: XCTestCase {
         shot("words-home")
     }
 
+    /// Words v2: AI cards (needs the local server: -hbAPI). Learning words that are due get fill-the-gap /
+    /// word-around cards, made fresh by the AI and checked on the server.
+    func testWordsAICards() {
+        app.terminate()
+        app.launchArguments = ["-hbAPI", "http://127.0.0.1:8931", "-hbBundle", "travel"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Tap to see everything"].waitForExistence(timeout: 25), "first card")
+        var sawGap = false, sawAround = false
+        for _ in 0..<8 {
+            sleep(2)
+            if app.staticTexts["FILL THE GAP"].exists {
+                sawGap = true
+                shot("feed-gap")
+                app.buttons.matching(NSPredicate(format: "label != '' AND NOT label IN {'Close','Browse','Next','Say it'}")).element(boundBy: 0).tap()
+                sleep(1); shot("feed-gap-answered")
+                app.buttons["Next"].tap()
+            } else if app.staticTexts["AROUND THE WORD"].exists {
+                sawAround = true
+                shot("feed-around")
+                app.buttons["Next"].tap()
+            } else if app.buttons["I know it"].exists {
+                app.buttons["I know it"].tap()
+            }
+            if sawGap && sawAround { break }
+        }
+        XCTAssertTrue(sawGap || sawAround, "AI cards appeared in the feed")
+    }
+
     func testSettings() {
         openBook()
         app.buttons["Reading settings"].tap()

@@ -48,6 +48,27 @@ extension API {
     }
 
     /// The word spoken by Vincent (made once, shared) → storage path of a WAV.
+    /// Words v2: fresh fill-the-gap / word-around cards for the next words of a list (one AI call per batch).
+    struct FeedRequest: Encodable { let word: String; let meaning: String?; let kind: String; let recent: [String] }
+    struct FeedResponse: Decodable {
+        let word: String
+        let kind: String
+        let sentence: String?
+        let answer: String?
+        let options: [String]?
+        let partners: [String]?
+        let similar: [String]?
+        let opposite: [String]?
+        let register: String?
+        let confusing: String?
+        let simpler: String?
+    }
+    func wordFeed(situation: String?, items: [FeedRequest]) async throws -> [FeedResponse] {
+        struct Body: Encodable { let situation: String?; let items: [FeedRequest] }
+        struct R: Decodable { let cards: [FeedResponse] }
+        return try JSONDecoder().decode(R.self, from: try await post("words/feed", Body(situation: situation, items: items))).cards
+    }
+
     func wordSay(_ word: String) async throws -> String {
         var c = URLComponents(url: Config.apiURL.appending(path: "words/say"), resolvingAgainstBaseURL: false)!
         c.queryItems = [URLQueryItem(name: "word", value: word)]
