@@ -622,20 +622,22 @@ struct ReaderScreen: View {
                 if easy?.n == n { withAnimation(.easeOut(duration: 0.2)) { easy = (n, t ?? "Couldn’t simplify this paragraph. Try again.") } }
             }
         } label: {
-            Text("Easy").font(Theme.ui(12, .medium))
-                .foregroundStyle(easy == nil ? Theme.secondary : Theme.accent)
-                .padding(.horizontal, 10).frame(height: 28)
-                .contentShape(Capsule())
+            // a small icon on the reading line, mirroring the teal dot on the other side — out of the text's way
+            Image(systemName: easy == nil ? "e.circle" : "e.circle.fill")
+                .font(.system(size: 15, weight: .regular))
+                .foregroundStyle(easy == nil ? Theme.dim : Theme.accent)
+                .frame(width: 30, height: 30)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .glass(Capsule())
-        .position(x: easyPillX(size.width), y: readingLine * size.height - 26)
+        .position(x: easyPillX(size.width), y: readingLine * size.height)
         .accessibilityLabel(easy == nil ? "Easy English for this paragraph" : "Hide Easy English")
     }
 
+    /// Same distance from the right edge as the teal dot is from the left (see ReadingDot).
     private func easyPillX(_ width: CGFloat) -> CGFloat {
-        let margin: CGFloat = (width - Theme.maxColumn) / 2 - 10
-        return width - max(30, margin)
+        let margin = max(Theme.sideMargin, (width - Theme.maxColumn) / 2)
+        return width - max(11, margin - 13)
     }
 
     private func easyCard(_ e: (n: Int, text: String?), _ size: CGSize) -> some View {

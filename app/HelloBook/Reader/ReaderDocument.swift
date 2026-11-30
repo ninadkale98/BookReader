@@ -55,7 +55,15 @@ struct ReaderDocument {
                 attrs[.font] = f
                 attrs[.foregroundColor] = secondary
                 attrs[.kern] = 1.6
-                attrs[.paragraphStyle] = style(f.pointSize * 1.5, after: size * 1.0, before: i == 0 ? 0 : size * 1.6)
+                if (sc.level ?? 1) <= 1 {
+                    // a chapter: centred, a light dotted underline, and more air before it so chapters feel separate
+                    attrs[.underlineStyle] = NSUnderlineStyle.single.rawValue | NSUnderlineStyle.patternDot.rawValue
+                    attrs[.underlineColor] = dim.withAlphaComponent(0.7)
+                    attrs[.paragraphStyle] = style(f.pointSize * 1.8, after: size * 1.4, before: i == 0 ? 0 : size * 3.2,
+                                                   align: .center)
+                } else {
+                    attrs[.paragraphStyle] = style(f.pointSize * 1.5, after: size * 1.0, before: i == 0 ? 0 : size * 1.6)
+                }
             case "title":
                 s = sc.text ?? ""
                 let f = Theme.readingFont(size * 1.4, weight: 500)
@@ -92,7 +100,12 @@ struct ReaderDocument {
             s = s.replacingOccurrences(of: "$", with: "")      // inline LaTeX markers (math rendering: later)
             if s.isEmpty { continue }
             let start = out.length
-            out.append(NSAttributedString(string: s + "\n", attributes: attrs))
+            let piece = NSMutableAttributedString(string: s + "\n", attributes: attrs)
+            if attrs[.underlineStyle] != nil, !s.isEmpty {        // the dotted underline ends at the last letter
+                piece.removeAttribute(.kern, range: NSRange(location: (s as NSString).length - 1, length: 1))
+                piece.removeAttribute(.underlineStyle, range: NSRange(location: (s as NSString).length, length: 1))
+            }
+            out.append(piece)
             ranges[sc.n] = NSRange(location: start, length: (s as NSString).length)
             order.append(sc.n)
         }
