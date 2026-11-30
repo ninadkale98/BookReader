@@ -412,10 +412,13 @@ async def spent_today(db: Supabase) -> float:
 
 # One warm GPU for the whole queue (docs/AUDIOBOOK.md): a job's voice work uses the pod and hands it to the next
 # queued job; the CPU half (word timings + upload) runs in the background meanwhile. The pod is deleted when the queue
-# is empty — and deletes itself (10 idle min / POD_MAX_MINUTES) if this worker dies.
+# is empty for POD_GRACE_SECONDS (so a book uploaded just after doesn't pay for a fresh boot) — and deletes itself
+# (10 idle min / POD_MAX_MINUTES) if this worker dies.
 _POD: dict | None = None                     # {"id", "base", "price"}
+_IDLE_AT: float | None = None                # when the warm GPU ran out of queued books
 _BACKGROUND: set[asyncio.Task] = set()
 POD_MAX_MINUTES = int(os.environ.get("POD_MAX_MINUTES", "240"))
+POD_GRACE = int(os.environ.get("POD_GRACE_SECONDS", "300"))
 
 
 def busy() -> bool:
@@ -424,25 +427,35 @@ def busy() -> bool:
 
 
 async def release_pod(force: bool = False) -> None:
-    global _POD
+    """Delete the warm GPU — unless a book is queued, or it went idle less than POD_GRACE seconds ago."""
+    global _POD, _IDLE_AT
     if _POD is None:
         return
     if not force:
         queued = await Supabase().select("narration_jobs", {"status": "eq.queued", "select": "id", "limit": "1"})
         if queued:
-            log.info("pod %s kept warm for the next queued book", _POD["id"])
+            if _IDLE_AT is None:
+                log.info("pod %s kept warm for the next queued book", _POD["id"])
+            return
+        if _IDLE_AT is None:
+            _IDLE_AT = time.time()
+            log.info("pod %s idle — kept warm %ds in case another book arrives", _POD["id"], POD_GRACE)
+            return
+        if time.time() - _IDLE_AT < POD_GRACE:
             return
     async with httpx.AsyncClient(timeout=60) as http:
         await delete_pod(http, _POD["id"])
-    _POD = None
+    _POD, _IDLE_AT = None, None
 
 
 async def _pod(http: httpx.AsyncClient, db: Supabase, job: dict) -> tuple[dict, bool]:
     """The warm GPU if it's still healthy, else a fresh one (booted and checked). → (pod, fresh)."""
-    global _POD
+    global _POD, _IDLE_AT
+    _IDLE_AT = None
     if _POD is not None:
         try:
             if (await http.get(f"{_POD['base']}/health", timeout=15)).status_code == 200:
+                await db.update("narration_jobs", {"id": f"eq.{job['id']}"}, {"pod_id": _POD["id"]})
                 return _POD, False
         except httpx.HTTPError:
             pass
@@ -637,12 +650,13 @@ async def run_once(db: Supabase, worker: str) -> bool:
     if not enabled():
         return False
     if _POD is None:
-        # a book just finished its voice work on another worker's warm GPU → let that worker take the next one
-        recent = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=2)).isoformat()
-        handoff = await db.select("narration_jobs", {"status": "eq.running", "progress->>stage": "eq.timings",
-                                                     "locked_by": f"neq.{worker}", "locked_at": f"gte.{recent}",
-                                                     "select": "id", "limit": "1"})
-        if handoff:
+        # another worker may hold a warm GPU (handing over, or in its idle grace) → let it take the next book.
+        # Its jobs heartbeat locked_at; if that worker is gone, this one claims once the window has passed.
+        recent = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=POD_GRACE + 120)).isoformat()
+        warm = await db.select("narration_jobs", {"status": "in.(running,done)", "pod_id": "not.is.null",
+                                                  "locked_by": f"neq.{worker}", "locked_at": f"gte.{recent}",
+                                                  "select": "id", "limit": "1"})
+        if warm:
             return False
     jobs = await db.rpc("claim_narration_job", {"worker": worker})
     if not jobs:

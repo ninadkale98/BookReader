@@ -153,9 +153,15 @@ runtime base, or a bigger runner. Not needed for secure-cloud pods (boot 3.7–8
 (`supabase/migrations/20261130000011_narration_jobs.sql`). A processed book is queued (AUTO_NARRATE=1); the Fly worker
 claims it after the ingest queue is empty: director → cast from the voice library (`backend/app/voice_library.json`,
 38 designed voices + narrator, clips in Storage `book-assets/library/voices/`) → one secure GPU session (chapter 1
-first, quality gate) → pod deleted → per paragraph word timings (faster-whisper base.en on the worker's CPU,
-performance-4x) → Storage + `narrations`. Caps: NARRATE_BOOK_CAP_USD (3), NARRATE_DAILY_CAP_USD (6). A narration
-failure never marks the book failed; Discord alert.
+first, quality gate) → per paragraph word timings (faster-whisper base.en on the worker's CPU, performance-4x) →
+Storage + `narrations`. Caps: NARRATE_BOOK_CAP_USD (3), NARRATE_DAILY_CAP_USD (16). A narration failure never marks
+the book failed; Discord alert.
+
+**One warm GPU for the queue** (migration `…13_narration_one_gpu.sql`): only one job is in its GPU half at a time.
+When a book's voice work ends, the pod goes straight to the next queued book while the finished book's word timings
+run in the background. With nothing queued, the pod stays warm for POD_GRACE_SECONDS (300) so a book uploaded just
+after doesn't pay for a fresh boot (~6 min, ~$0.45), then it is deleted. A worker without the warm pod doesn't claim
+while another worker's job heartbeated in the last grace + 2 min. Each job records the pod it used (`pod_id`).
 
 **Known limits / next:**
 - The voice library and character voices are OmniVoice designs (CC-BY-NC): regenerate with a commercial designer
