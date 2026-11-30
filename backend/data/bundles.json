@@ -1,0 +1,4486 @@
+[
+ {
+  "id": "workplace",
+  "title": "Workplace",
+  "subtitle": "Meetings, emails and the office",
+  "entries": [
+   {
+    "kind": "word",
+    "term": "Alleviate",
+    "meaning": "To make a problem or situation less severe or intense."
+   },
+   {
+    "kind": "word",
+    "term": "Anomalous",
+    "meaning": "Deviating from the norm; unusual."
+   },
+   {
+    "kind": "word",
+    "term": "Austerity",
+    "meaning": "Sternness or strictness in economic policy; reduced spending."
+   },
+   {
+    "kind": "word",
+    "term": "Bureaucracy",
+    "meaning": "A system of administration marked by complex rules and procedures."
+   },
+   {
+    "kind": "word",
+    "term": "Camaraderie",
+    "meaning": "A spirit of friendship and trust among colleagues."
+   },
+   {
+    "kind": "word",
+    "term": "Clairvoyant",
+    "meaning": "Able to perceive future events or beyond normal senses."
+   },
+   {
+    "kind": "word",
+    "term": "Commensurate",
+    "meaning": "Proportional or corresponding in size or degree."
+   },
+   {
+    "kind": "word",
+    "term": "Conjecture",
+    "meaning": "An opinion or conclusion formed without complete information."
+   },
+   {
+    "kind": "word",
+    "term": "Consortium",
+    "meaning": "A group of companies or organizations formed for a common purpose."
+   },
+   {
+    "kind": "word",
+    "term": "Contingency",
+    "meaning": "A future event that is possible but cannot be predicted with certainty."
+   },
+   {
+    "kind": "word",
+    "term": "Corroborate",
+    "meaning": "To confirm or give support to a statement or finding."
+   },
+   {
+    "kind": "word",
+    "term": "Deference",
+    "meaning": "Respect and regard for someone else’s authority or opinion."
+   },
+   {
+    "kind": "word",
+    "term": "Demographic",
+    "meaning": "Relating to the structure of populations, especially in marketing."
+   },
+   {
+    "kind": "word",
+    "term": "Dichotomy",
+    "meaning": "A division or contrast between two opposing aspects."
+   },
+   {
+    "kind": "word",
+    "term": "Disparate",
+    "meaning": "Essentially different in kind; not allowing comparison."
+   },
+   {
+    "kind": "word",
+    "term": "Empirical",
+    "meaning": "Based on observation or experience rather than theory."
+   },
+   {
+    "kind": "word",
+    "term": "Encompass",
+    "meaning": "To include comprehensively."
+   },
+   {
+    "kind": "word",
+    "term": "Ephemeral",
+    "meaning": "Lasting for a very short time; temporary."
+   },
+   {
+    "kind": "word",
+    "term": "Exacerbate",
+    "meaning": "To make a problem or situation worse."
+   },
+   {
+    "kind": "word",
+    "term": "Exonerate",
+    "meaning": "To clear someone from blame or suspicion."
+   },
+   {
+    "kind": "word",
+    "term": "Feasible",
+    "meaning": "Possible to achieve or accomplish."
+   },
+   {
+    "kind": "word",
+    "term": "Fortitude",
+    "meaning": "Strength in facing adversity or difficulty."
+   },
+   {
+    "kind": "word",
+    "term": "Forthcoming",
+    "meaning": "Willing to provide information; open."
+   },
+   {
+    "kind": "word",
+    "term": "Frenetic",
+    "meaning": "Fast and energetic in an uncontrolled way."
+   },
+   {
+    "kind": "word",
+    "term": "Gratuitous",
+    "meaning": "Unnecessary or unwarranted."
+   },
+   {
+    "kind": "word",
+    "term": "Harbinger",
+    "meaning": "A person or thing that signals the approach of something else."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Account for",
+    "meaning": "To explain the reason for something."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Back up",
+    "meaning": "To support someone or something; to provide evidence."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Bear out",
+    "meaning": "To confirm or support a statement or fact."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Break down",
+    "meaning": "To analyze something in detail or to fail or collapse."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Bring about",
+    "meaning": "To cause something to happen."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Carry out",
+    "meaning": "To perform or complete a task or project."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Catch up",
+    "meaning": "To get up to date with work or responsibilities."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Close down",
+    "meaning": "To permanently shut or stop the operations of a business."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Cut back",
+    "meaning": "To reduce expenses or production."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Deal with",
+    "meaning": "To manage or handle a situation or problem."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Draw up",
+    "meaning": "To prepare a document or plan."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Embark on",
+    "meaning": "To start a new project or venture."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Factor in",
+    "meaning": "To consider or include as part of the calculation or decision-making."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Fill in",
+    "meaning": "To provide necessary information or to take someone’s place temporarily."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Follow through",
+    "meaning": "To complete something that you have started."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Get across",
+    "meaning": "To successfully communicate an idea or message."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Iron out",
+    "meaning": "To resolve minor difficulties or details."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Keep up",
+    "meaning": "To maintain pace with something or someone."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Lay off",
+    "meaning": "To terminate employees due to economic reasons."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Opt out",
+    "meaning": "To choose not to participate in something."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Phase out",
+    "meaning": "To gradually discontinue or end something."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Set up",
+    "meaning": "To establish a new business or organization."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Step down",
+    "meaning": "To resign or leave a position."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Take over",
+    "meaning": "To assume control or responsibility for something."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Weigh in",
+    "meaning": "To offer an opinion or contribute to a discussion."
+   },
+   {
+    "kind": "idiom",
+    "term": "Back to the drawing board",
+    "meaning": "To start over after a plan fails."
+   },
+   {
+    "kind": "idiom",
+    "term": "Ball is in your court",
+    "meaning": "It’s now up to you to make the next decision."
+   },
+   {
+    "kind": "idiom",
+    "term": "Bite the bullet",
+    "meaning": "To face a difficult situation with courage."
+   },
+   {
+    "kind": "idiom",
+    "term": "Burn the midnight oil",
+    "meaning": "To work late into the night."
+   },
+   {
+    "kind": "idiom",
+    "term": "By the book",
+    "meaning": "To follow rules strictly."
+   },
+   {
+    "kind": "idiom",
+    "term": "Call it a day",
+    "meaning": "To stop working for the day."
+   },
+   {
+    "kind": "idiom",
+    "term": "Cut corners",
+    "meaning": "To do something in the easiest, quickest, or cheapest way."
+   },
+   {
+    "kind": "idiom",
+    "term": "Down to the wire",
+    "meaning": "With little time remaining before a deadline."
+   },
+   {
+    "kind": "idiom",
+    "term": "Easier said than done",
+    "meaning": "A task that is easy to talk about but hard to do."
+   },
+   {
+    "kind": "idiom",
+    "term": "Face the music",
+    "meaning": "To confront consequences of one’s actions."
+   },
+   {
+    "kind": "idiom",
+    "term": "Get the ball rolling",
+    "meaning": "To begin a process or action."
+   },
+   {
+    "kind": "idiom",
+    "term": "Give the green light",
+    "meaning": "To grant permission to proceed."
+   },
+   {
+    "kind": "idiom",
+    "term": "Go the extra mile",
+    "meaning": "To make extra effort to achieve something."
+   },
+   {
+    "kind": "idiom",
+    "term": "In a nutshell",
+    "meaning": "In summary or briefly."
+   },
+   {
+    "kind": "idiom",
+    "term": "In the same boat",
+    "meaning": "To be in the same situation as others."
+   },
+   {
+    "kind": "idiom",
+    "term": "Keep your eye on the ball",
+    "meaning": "To stay focused on a goal."
+   },
+   {
+    "kind": "idiom",
+    "term": "Learn the ropes",
+    "meaning": "To learn the basics of a job or activity."
+   },
+   {
+    "kind": "idiom",
+    "term": "Let the cat out of the bag",
+    "meaning": "To accidentally reveal a secret."
+   },
+   {
+    "kind": "idiom",
+    "term": "On the back burner",
+    "meaning": "Something that is a lower priority for now."
+   },
+   {
+    "kind": "idiom",
+    "term": "Pull strings",
+    "meaning": "To use influence to achieve something."
+   },
+   {
+    "kind": "idiom",
+    "term": "Read between the lines",
+    "meaning": "To understand hidden or implied meaning."
+   }
+  ]
+ },
+ {
+  "id": "social",
+  "title": "Social & casual",
+  "subtitle": "Friends, parties and small talk",
+  "entries": [
+   {
+    "kind": "word",
+    "term": "Amiable",
+    "meaning": "Having a friendly and pleasant manner."
+   },
+   {
+    "kind": "word",
+    "term": "Banter",
+    "meaning": "Playful and friendly exchange of teasing remarks."
+   },
+   {
+    "kind": "word",
+    "term": "Camaraderie",
+    "meaning": "A sense of mutual trust and friendship among people."
+   },
+   {
+    "kind": "word",
+    "term": "Candid",
+    "meaning": "Open, honest, and direct in speech or expression."
+   },
+   {
+    "kind": "word",
+    "term": "Charismatic",
+    "meaning": "Having a compelling charm that inspires others."
+   },
+   {
+    "kind": "word",
+    "term": "Congenial",
+    "meaning": "Pleasant and enjoyable; suited to one's taste or nature."
+   },
+   {
+    "kind": "word",
+    "term": "Convivial",
+    "meaning": "Friendly, lively, and enjoyable."
+   },
+   {
+    "kind": "word",
+    "term": "Debonair",
+    "meaning": "Charming, stylish, and confident."
+   },
+   {
+    "kind": "word",
+    "term": "Ebullient",
+    "meaning": "Cheerful, full of energy, and enthusiastic."
+   },
+   {
+    "kind": "word",
+    "term": "Effervescent",
+    "meaning": "Lively, outgoing, and bubbly in personality."
+   },
+   {
+    "kind": "word",
+    "term": "Empathetic",
+    "meaning": "Able to understand and share the feelings of others."
+   },
+   {
+    "kind": "word",
+    "term": "Endearing",
+    "meaning": "Inspiring affection or warmth."
+   },
+   {
+    "kind": "word",
+    "term": "Eloquent",
+    "meaning": "Fluent or persuasive in speaking."
+   },
+   {
+    "kind": "word",
+    "term": "Exuberant",
+    "meaning": "Filled with lively energy and excitement."
+   },
+   {
+    "kind": "word",
+    "term": "Facetious",
+    "meaning": "Treating serious issues with deliberate, playful humor."
+   },
+   {
+    "kind": "word",
+    "term": "Gregarious",
+    "meaning": "Sociable and fond of company."
+   },
+   {
+    "kind": "word",
+    "term": "Inquisitive",
+    "meaning": "Showing curiosity or an interest in learning."
+   },
+   {
+    "kind": "word",
+    "term": "Introspective",
+    "meaning": "Inclined to examine one’s own thoughts and feelings."
+   },
+   {
+    "kind": "word",
+    "term": "Jocular",
+    "meaning": "Fond of or characterized by joking."
+   },
+   {
+    "kind": "word",
+    "term": "Magnanimous",
+    "meaning": "Generous and forgiving, especially to a rival."
+   },
+   {
+    "kind": "word",
+    "term": "Nuanced",
+    "meaning": "Showing subtle shades of meaning, expression, or feeling."
+   },
+   {
+    "kind": "word",
+    "term": "Perceptive",
+    "meaning": "Having a keen ability to notice and understand subtle cues."
+   },
+   {
+    "kind": "word",
+    "term": "Personable",
+    "meaning": "Having a pleasant appearance and manner."
+   },
+   {
+    "kind": "word",
+    "term": "Sanguine",
+    "meaning": "Optimistic or positive, especially in a difficult situation."
+   },
+   {
+    "kind": "word",
+    "term": "Unassuming",
+    "meaning": "Modest; not pretentious or arrogant."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Brush up on",
+    "meaning": "To improve your knowledge of something you haven’t practiced in a while."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Catch on",
+    "meaning": "To understand or realize something gradually."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Come across as",
+    "meaning": "To seem or appear in a certain way to others."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Deal with",
+    "meaning": "To handle or manage a situation or person."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Dive into",
+    "meaning": "To start doing something with enthusiasm and commitment."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Do away with",
+    "meaning": "To remove or discard something."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Draw out",
+    "meaning": "To make someone feel comfortable enough to talk."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Drop by",
+    "meaning": "To visit someone informally or unexpectedly."
+   },
+   {
+    "kind": "phrasal",
+    "term": "End up",
+    "meaning": "To finally reach a state, place, or action, often unexpectedly."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Fall for",
+    "meaning": "To develop strong feelings for someone or something."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Figure out",
+    "meaning": "To understand or find a solution to a problem."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Get along with",
+    "meaning": "To have a friendly relationship with someone."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Give off",
+    "meaning": "To emit or radiate a certain feeling or vibe."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Hit it off",
+    "meaning": "To immediately have a good connection or relationship with someone."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Hold back",
+    "meaning": "To hesitate to share feelings or opinions."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Keep up with",
+    "meaning": "To stay informed or up to date on something."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Lay off",
+    "meaning": "To stop doing something or give someone a break."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Look up to",
+    "meaning": "To admire or respect someone."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Make out",
+    "meaning": "To manage to see or understand something with difficulty."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Pass on",
+    "meaning": "To choose not to participate or take part."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Pick up on",
+    "meaning": "To notice or become aware of something subtle."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Put off",
+    "meaning": "To delay or postpone something."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Run into",
+    "meaning": "To meet someone unexpectedly."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Turn out",
+    "meaning": "To end up or have a particular result."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Wind up",
+    "meaning": "To finish or settle something, or to find oneself in a situation."
+   },
+   {
+    "kind": "idiom",
+    "term": "Break the ice",
+    "meaning": "To start a conversation and make people feel more comfortable."
+   },
+   {
+    "kind": "idiom",
+    "term": "Hit it off",
+    "meaning": "To form a good relationship with someone quickly."
+   },
+   {
+    "kind": "idiom",
+    "term": "Small talk",
+    "meaning": "Casual or light conversation, often about unimportant topics."
+   },
+   {
+    "kind": "idiom",
+    "term": "Shoot the breeze",
+    "meaning": "To engage in casual or informal conversation."
+   },
+   {
+    "kind": "idiom",
+    "term": "By the way",
+    "meaning": "Used to introduce a new topic or give additional information."
+   },
+   {
+    "kind": "idiom",
+    "term": "Catch up",
+    "meaning": "To talk to someone you haven’t seen in a while to learn what’s new."
+   },
+   {
+    "kind": "idiom",
+    "term": "Out of the blue",
+    "meaning": "Something happening unexpectedly."
+   },
+   {
+    "kind": "idiom",
+    "term": "On the same page",
+    "meaning": "To have the same understanding or opinion about something."
+   },
+   {
+    "kind": "idiom",
+    "term": "Call it a day",
+    "meaning": "To stop working or end an activity."
+   },
+   {
+    "kind": "idiom",
+    "term": "In the loop",
+    "meaning": "To be informed or included in a conversation or decision."
+   },
+   {
+    "kind": "idiom",
+    "term": "Keep in touch",
+    "meaning": "To continue communicating with someone."
+   },
+   {
+    "kind": "idiom",
+    "term": "Make a lasting impression",
+    "meaning": "To be memorable or leave a positive effect on someone."
+   },
+   {
+    "kind": "idiom",
+    "term": "Go with the flow",
+    "meaning": "To adapt to a situation without resistance."
+   },
+   {
+    "kind": "idiom",
+    "term": "In a nutshell",
+    "meaning": "To explain something in a brief and concise way."
+   },
+   {
+    "kind": "idiom",
+    "term": "Take it easy",
+    "meaning": "To relax or not stress over something."
+   },
+   {
+    "kind": "idiom",
+    "term": "A piece of cake",
+    "meaning": "Something that is very easy to do."
+   },
+   {
+    "kind": "idiom",
+    "term": "Chill out",
+    "meaning": "To relax and not worry about something."
+   },
+   {
+    "kind": "idiom",
+    "term": "Bring it up",
+    "meaning": "To start talking about a topic."
+   },
+   {
+    "kind": "idiom",
+    "term": "Put your feet up",
+    "meaning": "To relax or rest, usually after work."
+   },
+   {
+    "kind": "idiom",
+    "term": "At the drop of a hat",
+    "meaning": "To do something immediately or without hesitation."
+   },
+   {
+    "kind": "idiom",
+    "term": "Get along",
+    "meaning": "To have a good relationship with someone."
+   },
+   {
+    "kind": "idiom",
+    "term": "Out of touch",
+    "meaning": "Not in contact or unaware of current events."
+   },
+   {
+    "kind": "idiom",
+    "term": "Blow off steam",
+    "meaning": "To release pent-up emotions, usually frustration or anger."
+   },
+   {
+    "kind": "idiom",
+    "term": "Cut to the chase",
+    "meaning": "To get to the point or main idea without wasting time."
+   },
+   {
+    "kind": "idiom",
+    "term": "Go the extra mile",
+    "meaning": "To make an extra effort to achieve something. conversations and will help make casual."
+   }
+  ]
+ },
+ {
+  "id": "academic",
+  "title": "Academic",
+  "subtitle": "School, college and study",
+  "entries": [
+   {
+    "kind": "word",
+    "term": "Accumulate",
+    "meaning": "To gather or amass over time."
+   },
+   {
+    "kind": "word",
+    "term": "Advocate",
+    "meaning": "To publicly support or recommend a particular cause or policy."
+   },
+   {
+    "kind": "word",
+    "term": "Altruistic",
+    "meaning": "Showing selfless concern for the well- being of others."
+   },
+   {
+    "kind": "word",
+    "term": "Cognizant",
+    "meaning": "Being aware or having knowledge of something."
+   },
+   {
+    "kind": "word",
+    "term": "Coherent",
+    "meaning": "Logical and consistent in reasoning or argument."
+   },
+   {
+    "kind": "word",
+    "term": "Comprehensive",
+    "meaning": "Covering all or nearly all elements; thorough."
+   },
+   {
+    "kind": "word",
+    "term": "Concede",
+    "meaning": "To admit or acknowledge something, often reluctantly."
+   },
+   {
+    "kind": "word",
+    "term": "Conjecture",
+    "meaning": "An opinion or conclusion formed based on incomplete information."
+   },
+   {
+    "kind": "word",
+    "term": "Contend",
+    "meaning": "To argue or assert a position in a discussion or debate."
+   },
+   {
+    "kind": "word",
+    "term": "Critique",
+    "meaning": "A detailed analysis and assessment, especially of an argument or work."
+   },
+   {
+    "kind": "word",
+    "term": "Delineate",
+    "meaning": "To describe or portray something precisely."
+   },
+   {
+    "kind": "word",
+    "term": "Derive",
+    "meaning": "To obtain something from a specified source."
+   },
+   {
+    "kind": "word",
+    "term": "Disseminate",
+    "meaning": "To spread or distribute information or knowledge widely."
+   },
+   {
+    "kind": "word",
+    "term": "Elucidate",
+    "meaning": "To make something clear or explain."
+   },
+   {
+    "kind": "word",
+    "term": "Empirical",
+    "meaning": "Based on observation or experience rather than theory."
+   },
+   {
+    "kind": "word",
+    "term": "Engender",
+    "meaning": "To cause or give rise to a situation, feeling, or condition."
+   },
+   {
+    "kind": "word",
+    "term": "Extrapolate",
+    "meaning": "To infer or estimate based on existing data."
+   },
+   {
+    "kind": "word",
+    "term": "Facilitate",
+    "meaning": "To make a process or task easier or more efficient."
+   },
+   {
+    "kind": "word",
+    "term": "Feasible",
+    "meaning": "Possible to achieve or carry out."
+   },
+   {
+    "kind": "word",
+    "term": "Implement",
+    "meaning": "To put a plan, decision, or agreement into effect."
+   },
+   {
+    "kind": "word",
+    "term": "Integrate",
+    "meaning": "To combine or incorporate different components into a whole."
+   },
+   {
+    "kind": "word",
+    "term": "Mitigate",
+    "meaning": "To lessen the severity or impact of something."
+   },
+   {
+    "kind": "word",
+    "term": "Prolific",
+    "meaning": "Producing a large number of works or results."
+   },
+   {
+    "kind": "word",
+    "term": "Substantiate",
+    "meaning": "To provide evidence to support or prove a claim."
+   },
+   {
+    "kind": "word",
+    "term": "Synthesize",
+    "meaning": "To combine different ideas or information to form a coherent whole."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Break down",
+    "meaning": "To analyze or explain something in detail."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Brush up on",
+    "meaning": "To refresh or review knowledge on a topic."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Call on",
+    "meaning": "To ask someone to speak or answer a question."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Carry out",
+    "meaning": "To perform or complete a task or research."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Come up with",
+    "meaning": "To think of or create an idea, plan, or solution."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Draw on",
+    "meaning": "To use knowledge or experience gained in the past."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Figure out",
+    "meaning": "To understand or solve something."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Give in",
+    "meaning": "To surrender or yield to someone else’s argument or request."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Go over",
+    "meaning": "To review or examine something carefully."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Hold back",
+    "meaning": "To prevent oneself from saying or doing something."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Look into",
+    "meaning": "To investigate or research a subject."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Make up",
+    "meaning": "To invent or create something, often for academic purposes (e.g., hypotheses)."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Narrow down",
+    "meaning": "To reduce the number of options or possibilities."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Pass on",
+    "meaning": "To relay information to others."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Pick up on",
+    "meaning": "To notice or become aware of something subtle."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Point out",
+    "meaning": "To highlight or indicate something important."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Put forward",
+    "meaning": "To present an idea, suggestion, or argument."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Run through",
+    "meaning": "To briefly explain or practice something."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Set up",
+    "meaning": "To organize or arrange something, such as a study session or experiment."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Sort out",
+    "meaning": "To organize or resolve something, such as a misunderstanding or issue."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Take up",
+    "meaning": "To begin studying or focusing on a new subject."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Throw out",
+    "meaning": "To discard or reject an idea or theory."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Turn in",
+    "meaning": "To submit or hand in academic work (e.g., assignments, papers)."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Work out",
+    "meaning": "To figure something out, especially a problem or solution."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Zoom in on",
+    "meaning": "To focus attention on a specific detail or issue."
+   },
+   {
+    "kind": "idiom",
+    "term": "A closed book",
+    "meaning": "Something or someone that is difficult to understand or know."
+   },
+   {
+    "kind": "idiom",
+    "term": "A case in point",
+    "meaning": "An example that clearly illustrates a particular point."
+   },
+   {
+    "kind": "idiom",
+    "term": "Bite off more than you can chew",
+    "meaning": "To take on a task that is too difficult or overwhelming."
+   },
+   {
+    "kind": "idiom",
+    "term": "Fill in the blanks",
+    "meaning": "To provide missing information or details."
+   },
+   {
+    "kind": "idiom",
+    "term": "Get the ball rolling",
+    "meaning": "To start an activity or process."
+   },
+   {
+    "kind": "idiom",
+    "term": "Hit the nail on the head",
+    "meaning": "To describe exactly what is causing a situation or problem."
+   },
+   {
+    "kind": "idiom",
+    "term": "In the same boat",
+    "meaning": "To be in the same situation as others, especially when dealing with a challenge."
+   },
+   {
+    "kind": "idiom",
+    "term": "Learn the ropes",
+    "meaning": "To learn the basics of a task or profession."
+   },
+   {
+    "kind": "idiom",
+    "term": "Make headway",
+    "meaning": "To make progress, especially in difficult or slow-moving situations."
+   },
+   {
+    "kind": "idiom",
+    "term": "Mind your Ps and Qs",
+    "meaning": "To be careful about your behavior and language."
+   },
+   {
+    "kind": "idiom",
+    "term": "On the same wavelength",
+    "meaning": "To have the same understanding or perspective as others."
+   },
+   {
+    "kind": "idiom",
+    "term": "Out of your depth",
+    "meaning": "To be in a situation where you are not fully capable or knowledgeable."
+   },
+   {
+    "kind": "idiom",
+    "term": "Pull your weight",
+    "meaning": "To do your fair share of work or contribute adequately."
+   },
+   {
+    "kind": "idiom",
+    "term": "Put your thinking cap on",
+    "meaning": "To think carefully and seriously about something."
+   },
+   {
+    "kind": "idiom",
+    "term": "Read between the lines",
+    "meaning": "To understand the hidden or implicit meaning in something."
+   },
+   {
+    "kind": "idiom",
+    "term": "Set the stage",
+    "meaning": "To create the conditions or groundwork for something to happen."
+   },
+   {
+    "kind": "idiom",
+    "term": "Think outside the box",
+    "meaning": "To think creatively or unconventionally."
+   },
+   {
+    "kind": "idiom",
+    "term": "Throw in the towel",
+    "meaning": "To give up or admit defeat, often after a struggle."
+   }
+  ]
+ },
+ {
+  "id": "travel",
+  "title": "Travel",
+  "subtitle": "Trips, hotels and getting around",
+  "entries": [
+   {
+    "kind": "word",
+    "term": "Itinerary",
+    "meaning": "A detailed plan or route of a journey."
+   },
+   {
+    "kind": "word",
+    "term": "Expedition",
+    "meaning": "A journey undertaken for a specific purpose, often adventurous."
+   },
+   {
+    "kind": "word",
+    "term": "Trek",
+    "meaning": "A long, arduous journey, especially on foot."
+   },
+   {
+    "kind": "word",
+    "term": "Embark",
+    "meaning": "To begin a journey or venture."
+   },
+   {
+    "kind": "word",
+    "term": "Traverse",
+    "meaning": "To travel across or through."
+   },
+   {
+    "kind": "word",
+    "term": "Breathtaking",
+    "meaning": "Extremely impressive or beautiful."
+   },
+   {
+    "kind": "word",
+    "term": "Quaint",
+    "meaning": "Attractively unusual or old-fashioned."
+   },
+   {
+    "kind": "word",
+    "term": "Excursion",
+    "meaning": "A short journey or trip, often for leisure."
+   },
+   {
+    "kind": "word",
+    "term": "Destination",
+    "meaning": "The place where someone is going or being sent."
+   },
+   {
+    "kind": "word",
+    "term": "Overnight",
+    "meaning": "Lasting or taking place during the course of a single night."
+   },
+   {
+    "kind": "word",
+    "term": "Jet lag",
+    "meaning": "Fatigue caused by traveling across time zones."
+   },
+   {
+    "kind": "word",
+    "term": "Seamless",
+    "meaning": "Smooth and without interruption."
+   },
+   {
+    "kind": "word",
+    "term": "Undisturbed",
+    "meaning": "Not disturbed; calm and peaceful."
+   },
+   {
+    "kind": "word",
+    "term": "Cultural immersion",
+    "meaning": "Deep involvement in the cultural activities of a place."
+   },
+   {
+    "kind": "word",
+    "term": "Sustainable tourism",
+    "meaning": "Travel that minimizes negative impacts on the environment and culture."
+   },
+   {
+    "kind": "word",
+    "term": "Off the beaten path",
+    "meaning": "A place not widely known or visited by tourists."
+   },
+   {
+    "kind": "word",
+    "term": "Lush",
+    "meaning": "Rich and abundant, especially in terms of vegetation."
+   },
+   {
+    "kind": "word",
+    "term": "Spectacular",
+    "meaning": "Beautiful in a dramatic or eye- catching way."
+   },
+   {
+    "kind": "word",
+    "term": "All-inclusive",
+    "meaning": "Including everything, especially in a vacation package."
+   },
+   {
+    "kind": "word",
+    "term": "Caveat",
+    "meaning": "A warning or cautionary detail."
+   },
+   {
+    "kind": "word",
+    "term": "Restorative",
+    "meaning": "Having a healing or refreshing effect."
+   },
+   {
+    "kind": "word",
+    "term": "Getaway",
+    "meaning": "A short vacation or escape."
+   },
+   {
+    "kind": "word",
+    "term": "Bungalow",
+    "meaning": "A small, single-story house or cottage."
+   },
+   {
+    "kind": "word",
+    "term": "Inaccessible",
+    "meaning": "Difficult or impossible to reach."
+   },
+   {
+    "kind": "word",
+    "term": "Jetsetter",
+    "meaning": "A person who travels frequently, especially to exotic destinations."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Check in",
+    "meaning": "To register upon arrival at a hotel or airport."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Check out",
+    "meaning": "To leave a hotel after paying the bill."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Set off",
+    "meaning": "To begin a journey or trip."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Drop off",
+    "meaning": "To leave someone or something at a destination."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Pick up",
+    "meaning": "To collect someone or something, usually from a place."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Take off",
+    "meaning": "For an aircraft to leave the ground."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Get away",
+    "meaning": "To go on vacation or take a break."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Run into",
+    "meaning": "To encounter someone unexpectedly."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Stop over",
+    "meaning": "To make a short visit at a place while en route to another destination."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Look around",
+    "meaning": "To explore or examine a place."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Go over",
+    "meaning": "To review or examine the details of a plan or trip."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Head back",
+    "meaning": "To return to a previous location."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Head off",
+    "meaning": "To begin a journey or leave a place."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Pack up",
+    "meaning": "To gather your belongings and prepare to leave."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Come back",
+    "meaning": "To return from a trip or journey."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Turn up",
+    "meaning": "To arrive, especially unexpectedly or after a delay."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Fill up",
+    "meaning": "To refuel a vehicle or fill a tank."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Stop by",
+    "meaning": "To visit a place briefly, usually on the way to somewhere else."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Settle in",
+    "meaning": "To become comfortable or familiar with a new place."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Warm up",
+    "meaning": "To get ready or prepare, especially for physical activities during travel."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Take in",
+    "meaning": "To absorb or enjoy something, especially a sight or experience."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Break down",
+    "meaning": "For a vehicle or equipment to stop working properly."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Go through",
+    "meaning": "To process or review documents, or customs at an airport."
+   },
+   {
+    "kind": "idiom",
+    "term": "Ahead of the curve",
+    "meaning": "Staying ahead of trends or competitors."
+   },
+   {
+    "kind": "idiom",
+    "term": "Ballpark figure",
+    "meaning": "An estimated number or cost."
+   },
+   {
+    "kind": "idiom",
+    "term": "Back to the drawing board",
+    "meaning": "Restarting or rethinking a plan."
+   },
+   {
+    "kind": "idiom",
+    "term": "Bite the bullet",
+    "meaning": "To endure a difficult situation."
+   },
+   {
+    "kind": "idiom",
+    "term": "Burn the midnight oil",
+    "meaning": "Working late into the night."
+   },
+   {
+    "kind": "idiom",
+    "term": "By the book",
+    "meaning": "Following rules strictly."
+   },
+   {
+    "kind": "idiom",
+    "term": "Call it a day",
+    "meaning": "To stop working for the day."
+   },
+   {
+    "kind": "idiom",
+    "term": "Cut corners",
+    "meaning": "To do something in a quicker, cheaper, or easier way."
+   },
+   {
+    "kind": "idiom",
+    "term": "Down the line",
+    "meaning": "In the future."
+   },
+   {
+    "kind": "idiom",
+    "term": "Eager beaver",
+    "meaning": "Someone who is very enthusiastic and hard-working."
+   },
+   {
+    "kind": "idiom",
+    "term": "Fingers crossed",
+    "meaning": "Hoping for a positive outcome."
+   },
+   {
+    "kind": "idiom",
+    "term": "Get the ball rolling",
+    "meaning": "To start a project or process."
+   },
+   {
+    "kind": "idiom",
+    "term": "Give the green light",
+    "meaning": "To approve something."
+   },
+   {
+    "kind": "idiom",
+    "term": "Hit the ground running",
+    "meaning": "To begin a task energetically and effectively."
+   },
+   {
+    "kind": "idiom",
+    "term": "In the loop",
+    "meaning": "To be informed or included in a group’s knowledge."
+   },
+   {
+    "kind": "idiom",
+    "term": "Keep your eye on the ball",
+    "meaning": "To stay focused."
+   },
+   {
+    "kind": "idiom",
+    "term": "Learn the ropes",
+    "meaning": "To learn how to do a particular job or task."
+   },
+   {
+    "kind": "idiom",
+    "term": "On the same page",
+    "meaning": "Thinking or agreeing in the same way."
+   },
+   {
+    "kind": "idiom",
+    "term": "Out of the loop",
+    "meaning": "Not informed or updated on a situation."
+   },
+   {
+    "kind": "idiom",
+    "term": "Pull your weight",
+    "meaning": "To do your fair share of work."
+   },
+   {
+    "kind": "idiom",
+    "term": "Put all your eggs in one basket",
+    "meaning": "Relying too much on a single plan."
+   },
+   {
+    "kind": "idiom",
+    "term": "Raise the bar",
+    "meaning": "To set higher standards."
+   },
+   {
+    "kind": "idiom",
+    "term": "Read between the lines",
+    "meaning": "To understand the hidden meaning."
+   },
+   {
+    "kind": "idiom",
+    "term": "Think outside the box",
+    "meaning": "To think creatively and unconventionally."
+   },
+   {
+    "kind": "idiom",
+    "term": "Up to speed",
+    "meaning": "Having the latest information or knowledge."
+   }
+  ]
+ },
+ {
+  "id": "problems",
+  "title": "Problem solving",
+  "subtitle": "Disagreements and fixing things",
+  "entries": [
+   {
+    "kind": "word",
+    "term": "Arbitration",
+    "meaning": "The process of resolving a dispute by an impartial third party."
+   },
+   {
+    "kind": "word",
+    "term": "Conciliation",
+    "meaning": "The act of bringing parties into agreement or harmony."
+   },
+   {
+    "kind": "word",
+    "term": "Amicable",
+    "meaning": "Characterized by friendliness and goodwill."
+   },
+   {
+    "kind": "word",
+    "term": "Mitigate",
+    "meaning": "To make a situation less severe or intense."
+   },
+   {
+    "kind": "word",
+    "term": "Reconciliation",
+    "meaning": "The restoration of friendly relations after a conflict."
+   },
+   {
+    "kind": "word",
+    "term": "Mediation",
+    "meaning": "The process of intervening in a dispute to help resolve it."
+   },
+   {
+    "kind": "word",
+    "term": "Alleviate",
+    "meaning": "To reduce or lessen the intensity of a problem or situation."
+   },
+   {
+    "kind": "word",
+    "term": "Compromise",
+    "meaning": "An agreement reached by mutual concession."
+   },
+   {
+    "kind": "word",
+    "term": "Controversy",
+    "meaning": "A prolonged public disagreement or heated discussion."
+   },
+   {
+    "kind": "word",
+    "term": "Discrepancy",
+    "meaning": "A lack of compatibility or consistency between two or more facts."
+   },
+   {
+    "kind": "word",
+    "term": "Negotiate",
+    "meaning": "To discuss terms to reach a mutually agreeable solution."
+   },
+   {
+    "kind": "word",
+    "term": "Breach",
+    "meaning": "The act of breaking or failing to uphold an agreement or law."
+   },
+   {
+    "kind": "word",
+    "term": "Resentment",
+    "meaning": "A feeling of bitterness or indignation due to perceived wrongs."
+   },
+   {
+    "kind": "word",
+    "term": "Dissension",
+    "meaning": "Disagreement that leads to conflict or division within a group."
+   },
+   {
+    "kind": "word",
+    "term": "Tactful",
+    "meaning": "Showing sensitivity in dealing with others to avoid offense."
+   },
+   {
+    "kind": "word",
+    "term": "Hostility",
+    "meaning": "Unfriendly or antagonistic behavior or attitudes."
+   },
+   {
+    "kind": "word",
+    "term": "Pacify",
+    "meaning": "To calm down or reduce anger or agitation."
+   },
+   {
+    "kind": "word",
+    "term": "Redress",
+    "meaning": "To remedy or set right an unfair or wrong situation."
+   },
+   {
+    "kind": "word",
+    "term": "Exacerbate",
+    "meaning": "To make a situation or problem worse."
+   },
+   {
+    "kind": "word",
+    "term": "Equitable",
+    "meaning": "Fair and impartial, ensuring just treatment for all parties involved."
+   },
+   {
+    "kind": "word",
+    "term": "Reproach",
+    "meaning": "To express disapproval or disappointment towards someone."
+   },
+   {
+    "kind": "word",
+    "term": "Empathy",
+    "meaning": "The ability to understand and share the feelings of another."
+   },
+   {
+    "kind": "word",
+    "term": "Diplomatic",
+    "meaning": "Skilled in handling sensitive matters or negotiations."
+   },
+   {
+    "kind": "word",
+    "term": "Clarification",
+    "meaning": "The act of making something clear or easier to understand."
+   },
+   {
+    "kind": "word",
+    "term": "Dispute",
+    "meaning": "A disagreement or argument, especially one that may escalate into conflict."
+   },
+   {
+    "kind": "idiom",
+    "term": "Bury the hatchet",
+    "meaning": "To make peace and stop fighting or arguing."
+   },
+   {
+    "kind": "idiom",
+    "term": "Burn bridges",
+    "meaning": "To damage a relationship permanently, making it difficult to reconcile."
+   },
+   {
+    "kind": "idiom",
+    "term": "Hit a brick wall",
+    "meaning": "To encounter a situation where no progress can be made."
+   },
+   {
+    "kind": "idiom",
+    "term": "Patch things up",
+    "meaning": "To reconcile or repair a damaged relationship or situation."
+   },
+   {
+    "kind": "idiom",
+    "term": "Cross that bridge when we come to it",
+    "meaning": "To deal with a problem only when it arises."
+   },
+   {
+    "kind": "idiom",
+    "term": "Smooth things over",
+    "meaning": "To ease tension or resolve a conflict in a way that makes everyone feel better."
+   },
+   {
+    "kind": "idiom",
+    "term": "A level playing field",
+    "meaning": "A situation where everyone has an equal opportunity or advantage."
+   },
+   {
+    "kind": "idiom",
+    "term": "Call a spade a spade",
+    "meaning": "To speak plainly and directly, especially in difficult situations."
+   },
+   {
+    "kind": "idiom",
+    "term": "Get the ball rolling",
+    "meaning": "To start a process or begin solving a problem."
+   },
+   {
+    "kind": "idiom",
+    "term": "Put your cards on the table",
+    "meaning": "To be open and honest about your thoughts or intentions."
+   },
+   {
+    "kind": "idiom",
+    "term": "Make a mountain out of a molehill",
+    "meaning": "To exaggerate a small problem or issue."
+   },
+   {
+    "kind": "idiom",
+    "term": "At odds with",
+    "meaning": "In disagreement or conflict with someone."
+   },
+   {
+    "kind": "idiom",
+    "term": "Read between the lines",
+    "meaning": "To understand something that is not openly stated, often in a conflict."
+   },
+   {
+    "kind": "idiom",
+    "term": "The ball is in your court",
+    "meaning": "It is now someone else’s responsibility to make a decision or take action."
+   },
+   {
+    "kind": "idiom",
+    "term": "Fight fire with fire",
+    "meaning": "To use the same methods or tactics as your opponent to resolve a situation."
+   },
+   {
+    "kind": "idiom",
+    "term": "Draw a line in the sand",
+    "meaning": "To set a boundary or limit in a situation."
+   },
+   {
+    "kind": "idiom",
+    "term": "Jump down someone's throat",
+    "meaning": "To react angrily or aggressively toward someone, often unnecessarily."
+   },
+   {
+    "kind": "idiom",
+    "term": "Bite the bullet",
+    "meaning": "To face a difficult or unpleasant situation with courage."
+   },
+   {
+    "kind": "idiom",
+    "term": "A double-edged sword",
+    "meaning": "Something that has both positive and negative consequences."
+   },
+   {
+    "kind": "idiom",
+    "term": "In the heat of the moment",
+    "meaning": "Acting impulsively or without thinking during a stressful situation."
+   },
+   {
+    "kind": "idiom",
+    "term": "Throw in the towel",
+    "meaning": "To give up or admit defeat."
+   },
+   {
+    "kind": "idiom",
+    "term": "Hit the nail on the head",
+    "meaning": "To describe a situation or problem exactly right, often helping to resolve it."
+   },
+   {
+    "kind": "idiom",
+    "term": "Let bygones be bygones",
+    "meaning": "To forgive and forget past conflicts."
+   },
+   {
+    "kind": "idiom",
+    "term": "Back to the drawing board",
+    "meaning": "To start over or reconsider a plan after it has failed."
+   },
+   {
+    "kind": "idiom",
+    "term": "Go to bat for someone",
+    "meaning": "To support or defend someone, especially in difficult situations."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Break down",
+    "meaning": "To analyze or simplify a problem into smaller parts for easier understanding."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Bring up",
+    "meaning": "To introduce a topic or issue for discussion."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Work out",
+    "meaning": "To find a solution or resolve a problem after considering different options."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Sort out",
+    "meaning": "To organize or resolve a problem or situation."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Clear up",
+    "meaning": "To resolve confusion or misunderstandings; to clarify something."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Settle down",
+    "meaning": "To resolve a dispute or situation and bring calm."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Get across",
+    "meaning": "To successfully communicate or explain an idea or argument."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Iron out",
+    "meaning": "To resolve difficulties or eliminate problems through discussion."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Look into",
+    "meaning": "To investigate or examine a situation or problem in detail."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Follow up",
+    "meaning": "To take further action or continue after initial steps have been taken."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Cut off",
+    "meaning": "To stop someone from continuing a conversation or interrupt the discussion."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Give in",
+    "meaning": "To surrender or yield to another party's demands or opinion."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Talk over",
+    "meaning": "To discuss something in detail to come to a decision or agreement."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Back down",
+    "meaning": "To withdraw or retreat from a position or argument."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Stand up for",
+    "meaning": "To defend or support a person or idea in a conflict."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Deal with",
+    "meaning": "To address or handle a problem or situation."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Push for",
+    "meaning": "To strongly advocate or insist on something during a discussion or negotiation."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Go along with",
+    "meaning": "To agree with or accept an idea, proposal, or decision."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Run into",
+    "meaning": "To encounter a problem or difficulty unexpectedly."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Speak up",
+    "meaning": "To express your opinion or concerns openly, especially in a conflict."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Put off",
+    "meaning": "To delay or postpone a discussion or resolution."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Chime in",
+    "meaning": "To interrupt or add your opinion to a conversation."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Settle for",
+    "meaning": "To accept a compromise or less than ideal solution."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Draw out",
+    "meaning": "To encourage someone to express their thoughts or feelings."
+   }
+  ]
+ },
+ {
+  "id": "health",
+  "title": "Health",
+  "subtitle": "Doctors, fitness and feeling well",
+  "entries": [
+   {
+    "kind": "word",
+    "term": "Alleviate",
+    "meaning": "To make pain or a problem less severe."
+   },
+   {
+    "kind": "word",
+    "term": "Ambulate",
+    "meaning": "To walk or move from place to place, especially after illness."
+   },
+   {
+    "kind": "word",
+    "term": "Anxiety",
+    "meaning": "A feeling of worry, nervousness, or unease about something."
+   },
+   {
+    "kind": "word",
+    "term": "Autonomous",
+    "meaning": "Operating independently, often used to describe bodily functions."
+   },
+   {
+    "kind": "word",
+    "term": "Cardiovascular",
+    "meaning": "Relating to the heart and blood vessels."
+   },
+   {
+    "kind": "word",
+    "term": "Chronic",
+    "meaning": "Persisting for a long time or constantly recurring, often describing diseases."
+   },
+   {
+    "kind": "word",
+    "term": "Convalesce",
+    "meaning": "To recover health and strength gradually after an illness."
+   },
+   {
+    "kind": "word",
+    "term": "Debilitate",
+    "meaning": "To make someone weak or feeble."
+   },
+   {
+    "kind": "word",
+    "term": "Efficacy",
+    "meaning": "The ability to produce a desired or intended result."
+   },
+   {
+    "kind": "word",
+    "term": "Endorphins",
+    "meaning": "Hormones that relieve pain and increase pleasure."
+   },
+   {
+    "kind": "word",
+    "term": "Etiology",
+    "meaning": "The cause or origin of a disease."
+   },
+   {
+    "kind": "word",
+    "term": "Holistic",
+    "meaning": "Considering the whole body or person, often in health contexts."
+   },
+   {
+    "kind": "word",
+    "term": "Homeostasis",
+    "meaning": "The state of stable, balanced internal physical and chemical conditions."
+   },
+   {
+    "kind": "word",
+    "term": "Immunocompromised",
+    "meaning": "Having a weakened immune system."
+   },
+   {
+    "kind": "word",
+    "term": "Inflammation",
+    "meaning": "A localized physical condition where part of the body becomes red, swollen, or painful."
+   },
+   {
+    "kind": "word",
+    "term": "Insomnia",
+    "meaning": "The inability to fall or stay asleep."
+   },
+   {
+    "kind": "word",
+    "term": "Neurological",
+    "meaning": "Related to the brain and nervous system."
+   },
+   {
+    "kind": "word",
+    "term": "Pathogen",
+    "meaning": "A bacterium, virus, or other microorganism that causes disease."
+   },
+   {
+    "kind": "word",
+    "term": "Prognosis",
+    "meaning": "The likely course of a disease or ailment."
+   },
+   {
+    "kind": "word",
+    "term": "Psychosomatic",
+    "meaning": "Related to physical symptoms caused by mental or emotional factors."
+   },
+   {
+    "kind": "word",
+    "term": "Rehabilitation",
+    "meaning": "Therapy to regain physical abilities after illness or injury."
+   },
+   {
+    "kind": "word",
+    "term": "Resilience",
+    "meaning": "The capacity to recover quickly from difficulties."
+   },
+   {
+    "kind": "word",
+    "term": "Sedentary",
+    "meaning": "Involving little physical activity, often used to describe lifestyle."
+   },
+   {
+    "kind": "word",
+    "term": "Stamina",
+    "meaning": "The ability to sustain prolonged physical or mental effort."
+   },
+   {
+    "kind": "word",
+    "term": "Vitality",
+    "meaning": "Energy and strength."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Build up",
+    "meaning": "To increase strength or endurance."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Calm down",
+    "meaning": "To relax after being anxious or stressed."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Cut down",
+    "meaning": "To reduce the amount of something (like sugar or caffeine)."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Fight off",
+    "meaning": "To try to resist or recover from an illness."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Get over",
+    "meaning": "To recover from an illness or negative emotion."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Work out",
+    "meaning": "To exercise for fitness."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Warm up",
+    "meaning": "To do light exercise to prepare the body for more intense activity."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Cool down",
+    "meaning": "To gradually reduce exercise intensity to end a workout."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Burn out",
+    "meaning": "To become physically or mentally exhausted from stress."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Cut out",
+    "meaning": "To completely remove something from the diet or routine."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Doze off",
+    "meaning": "To fall asleep unintentionally."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Feel up to",
+    "meaning": "To have enough energy or health to do something."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Pass out",
+    "meaning": "To faint or lose consciousness."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Pull through",
+    "meaning": "To survive a serious illness or situation."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Run down",
+    "meaning": "To feel very tired or weak."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Stay off",
+    "meaning": "To avoid certain foods or substances."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Throw up",
+    "meaning": "To vomit."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Top up",
+    "meaning": "To restore or increase energy or hydration."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Check up on",
+    "meaning": "To monitor someone’s health or condition."
+   },
+   {
+    "kind": "idiom",
+    "term": "Under the weather",
+    "meaning": "Feeling unwell."
+   },
+   {
+    "kind": "idiom",
+    "term": "Fit as a fiddle",
+    "meaning": "In good physical health."
+   },
+   {
+    "kind": "idiom",
+    "term": "In the pink of health",
+    "meaning": "In very good health."
+   },
+   {
+    "kind": "idiom",
+    "term": "On the mend",
+    "meaning": "Recovering from illness or injury."
+   },
+   {
+    "kind": "idiom",
+    "term": "Out of shape",
+    "meaning": "Not physically fit."
+   },
+   {
+    "kind": "idiom",
+    "term": "A clean bill of health",
+    "meaning": "A report that someone is healthy."
+   },
+   {
+    "kind": "idiom",
+    "term": "Back on one’s feet",
+    "meaning": "Recovered and healthy again."
+   },
+   {
+    "kind": "idiom",
+    "term": "As right as rain",
+    "meaning": "Perfectly healthy."
+   },
+   {
+    "kind": "idiom",
+    "term": "Get back into the swing of things",
+    "meaning": "Returning to normal after illness or absence."
+   },
+   {
+    "kind": "idiom",
+    "term": "Run down",
+    "meaning": "Tired and not feeling well."
+   },
+   {
+    "kind": "idiom",
+    "term": "Burning the candle at both ends",
+    "meaning": "Overworking and exhausting oneself."
+   },
+   {
+    "kind": "idiom",
+    "term": "Catch one’s breath",
+    "meaning": "Take a short break to recover energy."
+   },
+   {
+    "kind": "idiom",
+    "term": "Take a breather",
+    "meaning": "Rest or relax briefly."
+   },
+   {
+    "kind": "idiom",
+    "term": "A picture of health",
+    "meaning": "Someone who looks very healthy."
+   },
+   {
+    "kind": "idiom",
+    "term": "Fighting fit",
+    "meaning": "Extremely fit and healthy."
+   },
+   {
+    "kind": "idiom",
+    "term": "A pain in the neck",
+    "meaning": "Someone or something annoying or troublesome (mental wellness)."
+   },
+   {
+    "kind": "idiom",
+    "term": "Get back on track",
+    "meaning": "To resume a normal or healthier routine."
+   },
+   {
+    "kind": "idiom",
+    "term": "Nurse someone back to health",
+    "meaning": "Help someone recover from illness."
+   },
+   {
+    "kind": "idiom",
+    "term": "At death’s door",
+    "meaning": "Extremely ill or close to death."
+   },
+   {
+    "kind": "idiom",
+    "term": "Take it easy",
+    "meaning": "Relax and avoid stress or physical exertion."
+   },
+   {
+    "kind": "idiom",
+    "term": "Pull through",
+    "meaning": "Survive a difficult illness or situation."
+   },
+   {
+    "kind": "idiom",
+    "term": "Go under the knife",
+    "meaning": "Undergo surgery."
+   },
+   {
+    "kind": "idiom",
+    "term": "Bite the bullet",
+    "meaning": "Face something painful or difficult with courage."
+   },
+   {
+    "kind": "idiom",
+    "term": "Just what the doctor ordered",
+    "meaning": "Exactly what was needed for wellness."
+   },
+   {
+    "kind": "idiom",
+    "term": "Keep body and soul together",
+    "meaning": "Survive despite difficulties."
+   }
+  ]
+ },
+ {
+  "id": "money",
+  "title": "Money",
+  "subtitle": "Banks, budgets and investing",
+  "entries": [
+   {
+    "kind": "word",
+    "term": "Amortization",
+    "meaning": "The gradual repayment of a loan over time."
+   },
+   {
+    "kind": "word",
+    "term": "Arbitrage",
+    "meaning": "The practice of taking advantage of price differences in different markets."
+   },
+   {
+    "kind": "word",
+    "term": "Asset Allocation",
+    "meaning": "The distribution of investments across various asset classes."
+   },
+   {
+    "kind": "word",
+    "term": "Capital Gains",
+    "meaning": "Profits from the sale of an asset, such as stocks or property."
+   },
+   {
+    "kind": "word",
+    "term": "Collateral",
+    "meaning": "An asset pledged as security for a loan."
+   },
+   {
+    "kind": "word",
+    "term": "Consolidation",
+    "meaning": "The process of combining assets, liabilities, or companies."
+   },
+   {
+    "kind": "word",
+    "term": "Depreciation",
+    "meaning": "The reduction in value of an asset over time."
+   },
+   {
+    "kind": "word",
+    "term": "Diversification",
+    "meaning": "The strategy of spreading investments to reduce risk."
+   },
+   {
+    "kind": "word",
+    "term": "Dividends",
+    "meaning": "Profits distributed to shareholders from a company."
+   },
+   {
+    "kind": "word",
+    "term": "Equity",
+    "meaning": "Ownership interest in a company, often represented by stocks."
+   },
+   {
+    "kind": "word",
+    "term": "Fiduciary",
+    "meaning": "An individual or organization legally obligated to act in another’s best interest."
+   },
+   {
+    "kind": "word",
+    "term": "Hedge",
+    "meaning": "An investment made to rduce the risk of adverse price movements."
+   },
+   {
+    "kind": "word",
+    "term": "Inflation",
+    "meaning": "The rate at which the general level of prices for goods and services rises."
+   },
+   {
+    "kind": "word",
+    "term": "Insider Trading",
+    "meaning": "The illegal practice of trading on the stock exchange to one’s advantage using confidential information."
+   },
+   {
+    "kind": "word",
+    "term": "Leverage",
+    "meaning": "The use of borrowed funds to increase an investment’s potential return."
+   },
+   {
+    "kind": "word",
+    "term": "Liquidity",
+    "meaning": "The ease with which an asset can be converted into cash."
+   },
+   {
+    "kind": "word",
+    "term": "Margin",
+    "meaning": "Borrowed money used to purchase securities."
+   },
+   {
+    "kind": "word",
+    "term": "Portfolio",
+    "meaning": "A collection of financial investments held by an individual or institution."
+   },
+   {
+    "kind": "word",
+    "term": "Proprietary Trading",
+    "meaning": "When a firm trades stocks, bonds, or other financial instruments for its own profit."
+   },
+   {
+    "kind": "word",
+    "term": "Recession",
+    "meaning": "A period of economic decline typically identified by a fall in GDP."
+   },
+   {
+    "kind": "word",
+    "term": "Risk Appetite",
+    "meaning": "The level of risk an investor is willing to accept."
+   },
+   {
+    "kind": "word",
+    "term": "Securities",
+    "meaning": "Financial instruments that hold value and can be traded."
+   },
+   {
+    "kind": "word",
+    "term": "Speculation",
+    "meaning": "The act of making high-risk investments with the hope of a high return."
+   },
+   {
+    "kind": "word",
+    "term": "Volatility",
+    "meaning": "The degree of variation in a trading price over time."
+   },
+   {
+    "kind": "word",
+    "term": "Yield",
+    "meaning": "The earnings generated and realized on an investment over a particular period."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Add up",
+    "meaning": "To total an amount."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Break even",
+    "meaning": "To have no profit or loss."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Buy out",
+    "meaning": "To purchase a controlling interest in a business."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Cash in",
+    "meaning": "To exchange something for money."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Cut back",
+    "meaning": "To reduce expenses."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Dip into",
+    "meaning": "To use savings or resources."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Draw up",
+    "meaning": "To prepare a document or plan."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Pay off",
+    "meaning": "To finish paying a debt."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Put aside",
+    "meaning": "To save money for a specific purpose."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Rake in",
+    "meaning": "To earn a large amount of money."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Run up",
+    "meaning": "To accumulate a debt or bill."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Set aside",
+    "meaning": "To reserve money for future use."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Take on",
+    "meaning": "To assume a new debt or responsibility."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Sell off",
+    "meaning": "To sell assets at a low price."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Turn over",
+    "meaning": "To generate revenue."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Write off",
+    "meaning": "To remove a debt or expense as uncollectable."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Put down",
+    "meaning": "To make a partial payment."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Scale back",
+    "meaning": "To reduce operations or budget."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Take out",
+    "meaning": "To get a loan or insurance policy."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Set up",
+    "meaning": "To start a new business or account."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Run down",
+    "meaning": "To reduce resources."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Cash out",
+    "meaning": "To withdraw investment funds."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Bottom out",
+    "meaning": "To reach the lowest point in a trend."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Mark up",
+    "meaning": "To increase the price."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Buy into",
+    "meaning": "To invest in something."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Bail out",
+    "meaning": "To provide financial assistance to save from failure."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Pull out",
+    "meaning": "To withdraw an investment or end involvement."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Bring in",
+    "meaning": "To generate revenue or attract income."
+   },
+   {
+    "kind": "idiom",
+    "term": "Break the bank",
+    "meaning": "To cost too much money."
+   },
+   {
+    "kind": "idiom",
+    "term": "Cash cow",
+    "meaning": "A consistently profitable business or product."
+   },
+   {
+    "kind": "idiom",
+    "term": "Nest egg",
+    "meaning": "Savings set aside for the future."
+   },
+   {
+    "kind": "idiom",
+    "term": "Bite the bullet",
+    "meaning": "To make a difficult financial decision."
+   },
+   {
+    "kind": "idiom",
+    "term": "Burn a hole in one’s pocket",
+    "meaning": "Money that one is eager to spend."
+   },
+   {
+    "kind": "idiom",
+    "term": "In the red",
+    "meaning": "Operating at a loss or in debt."
+   },
+   {
+    "kind": "idiom",
+    "term": "In the black",
+    "meaning": "Profitable or not in debt."
+   },
+   {
+    "kind": "idiom",
+    "term": "Throw good money after bad",
+    "meaning": "Continuing to invest in a failing venture."
+   },
+   {
+    "kind": "idiom",
+    "term": "Money talks",
+    "meaning": "Wealth gives one influence or power."
+   },
+   {
+    "kind": "idiom",
+    "term": "A penny for your thoughts",
+    "meaning": "Asking someone’s opinion or ideas."
+   },
+   {
+    "kind": "idiom",
+    "term": "Go Dutch",
+    "meaning": "To split the cost of something, usually a meal."
+   },
+   {
+    "kind": "idiom",
+    "term": "Live beyond one’s means",
+    "meaning": "Spending more than one can afford."
+   },
+   {
+    "kind": "idiom",
+    "term": "A pretty penny",
+    "meaning": "Something very expensive."
+   },
+   {
+    "kind": "idiom",
+    "term": "On the money",
+    "meaning": "Exactly correct or accurate."
+   },
+   {
+    "kind": "idiom",
+    "term": "Bring home the bacon",
+    "meaning": "To earn money to support a household."
+   },
+   {
+    "kind": "idiom",
+    "term": "Hit the jackpot",
+    "meaning": "To have great financial success."
+   },
+   {
+    "kind": "idiom",
+    "term": "Cut one’s losses",
+    "meaning": "To stop investing in a losing venture."
+   },
+   {
+    "kind": "idiom",
+    "term": "Money doesn’t grow on trees",
+    "meaning": "Money is limited and should be spent wisely."
+   },
+   {
+    "kind": "idiom",
+    "term": "Pay through the nose",
+    "meaning": "To pay much more than something is worth."
+   },
+   {
+    "kind": "idiom",
+    "term": "Bet the farm",
+    "meaning": "To risk everything on a single venture."
+   },
+   {
+    "kind": "idiom",
+    "term": "Take it to the bank",
+    "meaning": "To be sure something is true or reliable."
+   },
+   {
+    "kind": "idiom",
+    "term": "Penny-wise and pound-foolish",
+    "meaning": "Being careful about small amounts but wasteful with large sums."
+   },
+   {
+    "kind": "idiom",
+    "term": "The bottom line",
+    "meaning": "The final outcome or most important factor."
+   },
+   {
+    "kind": "idiom",
+    "term": "Make a killing",
+    "meaning": "To earn a significant profit quickly."
+   }
+  ]
+ },
+ {
+  "id": "emotional",
+  "title": "Feelings",
+  "subtitle": "Talking about how you feel",
+  "entries": [
+   {
+    "kind": "word",
+    "term": "Empathetic",
+    "meaning": "Able to understand and share the feelings of others."
+   },
+   {
+    "kind": "word",
+    "term": "Cathartic",
+    "meaning": "Providing psychological relief through the expression of strong emotions."
+   },
+   {
+    "kind": "word",
+    "term": "Ambivalent",
+    "meaning": "Having mixed feelings or contradictory ideas about something or someone."
+   },
+   {
+    "kind": "word",
+    "term": "Resilient",
+    "meaning": "Able to recover quickly from difficult conditions."
+   },
+   {
+    "kind": "word",
+    "term": "Introspective",
+    "meaning": "Inclined to examine one’s own thoughts and feelings."
+   },
+   {
+    "kind": "word",
+    "term": "Disillusioned",
+    "meaning": "Disappointed in something or someone that was previously admired."
+   },
+   {
+    "kind": "word",
+    "term": "Reconciliation",
+    "meaning": "The restoration of friendly relations after a conflict."
+   },
+   {
+    "kind": "word",
+    "term": "Ebullient",
+    "meaning": "Cheerful and full of energy."
+   },
+   {
+    "kind": "word",
+    "term": "Altruistic",
+    "meaning": "Showing a selfless concern for the well- being of others."
+   },
+   {
+    "kind": "word",
+    "term": "Perceptive",
+    "meaning": "Having or showing sensitive insight or understanding."
+   },
+   {
+    "kind": "word",
+    "term": "Profound",
+    "meaning": "Showing deep understanding or insight."
+   },
+   {
+    "kind": "word",
+    "term": "Solace",
+    "meaning": "Comfort or consolation in a time of distress."
+   },
+   {
+    "kind": "word",
+    "term": "Reticent",
+    "meaning": "Not revealing one’s thoughts or feelings readily."
+   },
+   {
+    "kind": "word",
+    "term": "Compassionate",
+    "meaning": "Feeling or showing sympathy and concern for others."
+   },
+   {
+    "kind": "word",
+    "term": "Contentious",
+    "meaning": "Causing or likely to cause an argument."
+   },
+   {
+    "kind": "word",
+    "term": "Vindicated",
+    "meaning": "Cleared of blame or suspicion."
+   },
+   {
+    "kind": "word",
+    "term": "Impassioned",
+    "meaning": "Filled with or showing intense emotion."
+   },
+   {
+    "kind": "word",
+    "term": "Melancholic",
+    "meaning": "Feeling or expressing a gentle sadness."
+   },
+   {
+    "kind": "word",
+    "term": "Intransigent",
+    "meaning": "Unwilling or refusing to change one’s views or to agree."
+   },
+   {
+    "kind": "word",
+    "term": "Fortitude",
+    "meaning": "Courage in pain or adversity."
+   },
+   {
+    "kind": "word",
+    "term": "Conciliatory",
+    "meaning": "Intended to placate or pacify."
+   },
+   {
+    "kind": "word",
+    "term": "Unrequited",
+    "meaning": "(of a feeling, especially love) not returned or rewarded."
+   },
+   {
+    "kind": "word",
+    "term": "Affable",
+    "meaning": "Friendly, good-natured, or easy to talk to."
+   },
+   {
+    "kind": "word",
+    "term": "Irradiate",
+    "meaning": "To illuminate or brighten; metaphorically, to spread joy."
+   },
+   {
+    "kind": "word",
+    "term": "Vulnerable",
+    "meaning": "Exposed to the possibility of being attacked or harmed, emotionally or physically."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Bring up",
+    "meaning": "To mention a topic or start a discussion about something."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Open up",
+    "meaning": "Share personal feelings or thoughts."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Cheer up",
+    "meaning": "Become happier or make someone happier."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Calm down",
+    "meaning": "Become more relaxed and less tense."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Blow off",
+    "meaning": "Release anger or frustration."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Break down",
+    "meaning": "Become very emotional or start crying."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Move on",
+    "meaning": "Let go of past feelings or experiences."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Hold back",
+    "meaning": "Restrain emotions or avoid expressing feelings."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Bottle up",
+    "meaning": "Keep emotions inside without expressing them."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Break up",
+    "meaning": "End a relationship."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Get over",
+    "meaning": "Recover from a difficult experience or heartbreak."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Fall for",
+    "meaning": "Start to have romantic feelings for someone."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Look up to",
+    "meaning": "Admire or respect someone."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Put up with",
+    "meaning": "Tolerate something difficult or unpleasant."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Look back",
+    "meaning": "Reflect on past experiences or memories."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Make up",
+    "meaning": "Resolve a conflict or argument."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Break through",
+    "meaning": "Overcome an emotional barrier."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Reach out",
+    "meaning": "Seek help or support from others."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Warm up to",
+    "meaning": "Gradually become more open or friendly with someone."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Shut down",
+    "meaning": "Emotionally close off or withdraw."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Lean on",
+    "meaning": "Rely on someone for support or comfort."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Let down",
+    "meaning": "Disappoint someone or fail to meet expectations."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Come across",
+    "meaning": "Appear or be perceived a certain way."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Open up to",
+    "meaning": "Trust someone enough to share personal feelings."
+   },
+   {
+    "kind": "idiom",
+    "term": "Wear your heart on your sleeve",
+    "meaning": "Show emotions openly."
+   },
+   {
+    "kind": "idiom",
+    "term": "Bite your tongue",
+    "meaning": "Hold back from saying something."
+   },
+   {
+    "kind": "idiom",
+    "term": "A shoulder to cry on",
+    "meaning": "Someone who offers comfort."
+   },
+   {
+    "kind": "idiom",
+    "term": "Hit rock bottom",
+    "meaning": "Reach the lowest point emotionally."
+   },
+   {
+    "kind": "idiom",
+    "term": "Cry over spilled milk",
+    "meaning": "Get upset over something that can't be changed."
+   },
+   {
+    "kind": "idiom",
+    "term": "Get something off your chest",
+    "meaning": "Share a problem or worry."
+   },
+   {
+    "kind": "idiom",
+    "term": "Bury the hatchet",
+    "meaning": "Make peace or end a disagreement."
+   },
+   {
+    "kind": "idiom",
+    "term": "Carry the weight of the world",
+    "meaning": "Feel burdened by many responsibilities."
+   },
+   {
+    "kind": "idiom",
+    "term": "Break someone’s heart",
+    "meaning": "Cause great emotional pain."
+   },
+   {
+    "kind": "idiom",
+    "term": "On cloud nine",
+    "meaning": "Extremely happy or delighted."
+   },
+   {
+    "kind": "idiom",
+    "term": "Go through the roof",
+    "meaning": "Become very angry."
+   },
+   {
+    "kind": "idiom",
+    "term": "Out of sorts",
+    "meaning": "Feeling unwell or emotionally off."
+   },
+   {
+    "kind": "idiom",
+    "term": "Beating around the bush",
+    "meaning": "Avoid saying something directly."
+   },
+   {
+    "kind": "idiom",
+    "term": "Walk on eggshells",
+    "meaning": "Be very careful to avoid upsetting someone."
+   },
+   {
+    "kind": "idiom",
+    "term": "A bitter pill to swallow",
+    "meaning": "An unpleasant fact that must be accepted."
+   },
+   {
+    "kind": "idiom",
+    "term": "Take to heart",
+    "meaning": "Take something seriously or personally."
+   },
+   {
+    "kind": "idiom",
+    "term": "Hit the nail on the head",
+    "meaning": "Say exactly the right thing."
+   },
+   {
+    "kind": "idiom",
+    "term": "Let bygones be bygones",
+    "meaning": "Forgive past issues and move on."
+   },
+   {
+    "kind": "idiom",
+    "term": "Sweep under the rug",
+    "meaning": "Hide or ignore a problem."
+   },
+   {
+    "kind": "idiom",
+    "term": "Through thick and thin",
+    "meaning": "Stand by someone in good and bad times."
+   },
+   {
+    "kind": "idiom",
+    "term": "A change of heart",
+    "meaning": "A change in feelings or attitude."
+   },
+   {
+    "kind": "idiom",
+    "term": "Get cold feet",
+    "meaning": "Feel nervous or uncertain."
+   },
+   {
+    "kind": "idiom",
+    "term": "Keep a stiff upper lip",
+    "meaning": "Remain strong or brave during tough times."
+   },
+   {
+    "kind": "idiom",
+    "term": "On the same wavelength",
+    "meaning": "Have a mutual understanding."
+   },
+   {
+    "kind": "idiom",
+    "term": "The ball is in your court",
+    "meaning": "It's your decision or responsibility."
+   }
+  ]
+ },
+ {
+  "id": "formal",
+  "title": "Formal events",
+  "subtitle": "Weddings, ceremonies and speeches",
+  "entries": [
+   {
+    "kind": "word",
+    "term": "Commemoration",
+    "meaning": "A ceremony or event in memory of a person or event."
+   },
+   {
+    "kind": "word",
+    "term": "Gala",
+    "meaning": "A lavish social event, often for celebration or fundraising."
+   },
+   {
+    "kind": "word",
+    "term": "Jubilation",
+    "meaning": "A feeling or expression of great joy and celebration."
+   },
+   {
+    "kind": "word",
+    "term": "Laudatory",
+    "meaning": "Expressing praise and commendation."
+   },
+   {
+    "kind": "word",
+    "term": "Elegance",
+    "meaning": "The quality of being graceful and stylish."
+   },
+   {
+    "kind": "word",
+    "term": "Congenial",
+    "meaning": "Pleasant and agreeable, suited to the situation."
+   },
+   {
+    "kind": "word",
+    "term": "Panache",
+    "meaning": "Distinctive and stylish elegance."
+   },
+   {
+    "kind": "word",
+    "term": "Mirth",
+    "meaning": "Amusement or laughter, often shared in festive gatherings."
+   },
+   {
+    "kind": "word",
+    "term": "Solemnity",
+    "meaning": "The state or quality of being serious and dignified."
+   },
+   {
+    "kind": "word",
+    "term": "Ovation",
+    "meaning": "Enthusiastic and prolonged applause or approval."
+   },
+   {
+    "kind": "word",
+    "term": "Resplendent",
+    "meaning": "Shining brilliantly; attractive and impressive through being richly colorful."
+   },
+   {
+    "kind": "word",
+    "term": "Reverence",
+    "meaning": "Deep respect for someone or something, often in a ceremonial context."
+   },
+   {
+    "kind": "word",
+    "term": "Pomp",
+    "meaning": "Ceremony and splendid display, especially at a public event."
+   },
+   {
+    "kind": "word",
+    "term": "Eclectic",
+    "meaning": "Deriving ideas, style, or taste from a diverse range of sources."
+   },
+   {
+    "kind": "word",
+    "term": "Allegiance",
+    "meaning": "Loyalty or commitment to a group, often celebrated ceremonially."
+   },
+   {
+    "kind": "word",
+    "term": "Magnanimous",
+    "meaning": "Generous or forgiving, especially toward a rival or less powerful person."
+   },
+   {
+    "kind": "word",
+    "term": "Zeal",
+    "meaning": "Great energy or enthusiasm in pursuit of a cause or objective."
+   },
+   {
+    "kind": "word",
+    "term": "Propriety",
+    "meaning": "Conformity to accepted standards of behavior, often relevant at formal gatherings."
+   },
+   {
+    "kind": "word",
+    "term": "Decorum",
+    "meaning": "Behavior that is socially correct, fitting for formal events."
+   },
+   {
+    "kind": "word",
+    "term": "Ebullient",
+    "meaning": "Cheerful and full of energy, often contagious in celebrations."
+   },
+   {
+    "kind": "word",
+    "term": "Festivity",
+    "meaning": "The celebration of something in a lively and enjoyable way."
+   },
+   {
+    "kind": "word",
+    "term": "Toast",
+    "meaning": "A ritual in which a drink is taken as an expression of honor or goodwill."
+   },
+   {
+    "kind": "word",
+    "term": "Rejoice",
+    "meaning": "Feel or show great joy or delight."
+   },
+   {
+    "kind": "word",
+    "term": "Accolade",
+    "meaning": "An award or privilege granted as a special honor."
+   },
+   {
+    "kind": "word",
+    "term": "Distinguished",
+    "meaning": "Successful, authoritative, and commanding great respect."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Dress up",
+    "meaning": "To wear formal or special clothes."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Turn up",
+    "meaning": "To arrive at a place, especially an event."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Carry on",
+    "meaning": "To continue with an activity or event."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Look forward to",
+    "meaning": "To eagerly anticipate or await something, like an upcoming event."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Put on",
+    "meaning": "To host or organize an event or celebration."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Set up",
+    "meaning": "To arrange or prepare something for an event."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Go off",
+    "meaning": "To happen or take place (often used when describing an event or celebration)."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Show up",
+    "meaning": "To appear or attend an event."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Speak up",
+    "meaning": "To express oneself clearly, especially when making a speech."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Break out",
+    "meaning": "To begin suddenly, like a celebration or party."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Settle down",
+    "meaning": "To calm down, especially after the excitement of an event."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Throw a party",
+    "meaning": "To host or organize a social event."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Chime in",
+    "meaning": "To join a conversation or discussion, often at a formal event."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Warm up",
+    "meaning": "To prepare for an event, performance, or speech."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Come together",
+    "meaning": "To gather in one place for a common purpose, often in celebrations."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Bring up",
+    "meaning": "To introduce a topic or subject during a formal discussion or speech."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Cheer up",
+    "meaning": "To make someone feel better or happier, especially in celebratory settings."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Call off",
+    "meaning": "To cancel an event or celebration."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Back up",
+    "meaning": "To support or assist someone during a formal event, like during a speech."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Bring about",
+    "meaning": "To cause something to happen, especially an outcome or change during an event."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Go on",
+    "meaning": "To continue with an event or celebration."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Look back on",
+    "meaning": "To reflect or reminisce about an event or experience."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Hype up",
+    "meaning": "To make something more exciting or to encourage others to get excited for an event."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Cut off",
+    "meaning": "To interrupt or stop someone during a speech or event."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Stand out",
+    "meaning": "To be noticeable or prominent, often used for someone who performs well at an event."
+   },
+   {
+    "kind": "idiom",
+    "term": "Raise a toast",
+    "meaning": "To honor or celebrate someone or something."
+   },
+   {
+    "kind": "idiom",
+    "term": "Put on airs",
+    "meaning": "To behave in a way that shows you think you are more important than others."
+   },
+   {
+    "kind": "idiom",
+    "term": "In the spotlight",
+    "meaning": "To be the center of attention."
+   },
+   {
+    "kind": "idiom",
+    "term": "With flying colors",
+    "meaning": "To succeed or do something exceptionally well."
+   },
+   {
+    "kind": "idiom",
+    "term": "Steal the show",
+    "meaning": "To attract the most attention or praise in a situation."
+   },
+   {
+    "kind": "idiom",
+    "term": "A red carpet event",
+    "meaning": "An occasion where important guests are given special treatment."
+   },
+   {
+    "kind": "idiom",
+    "term": "Break the ice",
+    "meaning": "To initiate conversation in a social setting, easing tension."
+   },
+   {
+    "kind": "idiom",
+    "term": "Make a scene",
+    "meaning": "To cause an attention-grabbing disturbance or outburst."
+   },
+   {
+    "kind": "idiom",
+    "term": "Bask in the glory",
+    "meaning": "To enjoy the admiration or attention from others after a success."
+   },
+   {
+    "kind": "idiom",
+    "term": "Throw a party",
+    "meaning": "To host a celebration or social event."
+   },
+   {
+    "kind": "idiom",
+    "term": "Cut a rug",
+    "meaning": "To dance, especially energetically, at a celebration or party."
+   },
+   {
+    "kind": "idiom",
+    "term": "Go the extra mile",
+    "meaning": "To put in extra effort to make an event successful or memorable."
+   },
+   {
+    "kind": "idiom",
+    "term": "Paint the town red",
+    "meaning": "To go out and celebrate in a lively and energetic way."
+   },
+   {
+    "kind": "idiom",
+    "term": "Get the ball rolling",
+    "meaning": "To begin an event or celebration."
+   },
+   {
+    "kind": "idiom",
+    "term": "All eyes on (someone)",
+    "meaning": "To have everyone’s attention focused on a particular person."
+   },
+   {
+    "kind": "idiom",
+    "term": "Take center stage",
+    "meaning": "To attract the most attention or to play the most important role."
+   },
+   {
+    "kind": "idiom",
+    "term": "A feather in one's cap",
+    "meaning": "An achievement or honor that one is proud of."
+   },
+   {
+    "kind": "idiom",
+    "term": "By the book",
+    "meaning": "To follow rules or customs strictly, often used for formal events."
+   },
+   {
+    "kind": "idiom",
+    "term": "In high spirits",
+    "meaning": "Feeling very happy and enthusiastic."
+   },
+   {
+    "kind": "idiom",
+    "term": "Come to the fore",
+    "meaning": "To emerge or become noticeable, often in a positive way."
+   },
+   {
+    "kind": "idiom",
+    "term": "Have a blast",
+    "meaning": "To have an extremely fun or enjoyable time."
+   },
+   {
+    "kind": "idiom",
+    "term": "A close-knit group",
+    "meaning": "A small, tightly connected group of people, often in a celebration or formal event."
+   },
+   {
+    "kind": "idiom",
+    "term": "The icing on the cake",
+    "meaning": "Something that makes a good situation even better."
+   },
+   {
+    "kind": "idiom",
+    "term": "Live it up",
+    "meaning": "To enjoy life to the fullest, especially at celebrations."
+   },
+   {
+    "kind": "idiom",
+    "term": "Mingle with the crowd",
+    "meaning": "To move around and interact with various people at a social event."
+   }
+  ]
+ },
+ {
+  "id": "life",
+  "title": "Life changes",
+  "subtitle": "Moving, new jobs and big steps",
+  "entries": [
+   {
+    "kind": "word",
+    "term": "Adaptation",
+    "meaning": "The process of adjusting to new conditions or environments."
+   },
+   {
+    "kind": "word",
+    "term": "Resilience",
+    "meaning": "The ability to recover quickly from difficulties or setbacks."
+   },
+   {
+    "kind": "word",
+    "term": "Reinvention",
+    "meaning": "The process of changing oneself or something significantly."
+   },
+   {
+    "kind": "word",
+    "term": "Transformation",
+    "meaning": "A thorough or dramatic change in form or appearance."
+   },
+   {
+    "kind": "word",
+    "term": "Stagnation",
+    "meaning": "The state of being inactive or not developing."
+   },
+   {
+    "kind": "word",
+    "term": "Pivot",
+    "meaning": "To change direction or strategy, especially in response to new circumstances."
+   },
+   {
+    "kind": "word",
+    "term": "Metamorphosis",
+    "meaning": "A significant change in form, structure, or character."
+   },
+   {
+    "kind": "word",
+    "term": "Transcendence",
+    "meaning": "The act of going beyond ordinary limits or experiences."
+   },
+   {
+    "kind": "word",
+    "term": "Reconciliation",
+    "meaning": "The process of restoring harmony or resolving conflicts after a disagreement."
+   },
+   {
+    "kind": "word",
+    "term": "Rebirth",
+    "meaning": "A new beginning or starting over after a period of change or difficulty."
+   },
+   {
+    "kind": "word",
+    "term": "Emergence",
+    "meaning": "The process of coming into view or becoming prominent."
+   },
+   {
+    "kind": "word",
+    "term": "Divergence",
+    "meaning": "The act of moving or developing in different directions."
+   },
+   {
+    "kind": "word",
+    "term": "Evolution",
+    "meaning": "The gradual development or change over time."
+   },
+   {
+    "kind": "word",
+    "term": "Renewal",
+    "meaning": "The process of making something new or restoring it to its original state."
+   },
+   {
+    "kind": "word",
+    "term": "Endurance",
+    "meaning": "The ability to continue through difficult or challenging situations."
+   },
+   {
+    "kind": "word",
+    "term": "Resolution",
+    "meaning": "A firm decision to do or not do something; the process of solving a problem."
+   },
+   {
+    "kind": "word",
+    "term": "Reformation",
+    "meaning": "The act of improving or changing something, often for the better."
+   },
+   {
+    "kind": "word",
+    "term": "Reorientation",
+    "meaning": "The process of changing one's direction or focus."
+   },
+   {
+    "kind": "word",
+    "term": "Transition",
+    "meaning": "The process or period of changing from one state or condition to another."
+   },
+   {
+    "kind": "word",
+    "term": "Upsurge",
+    "meaning": "A sudden increase or rise, especially after a period of decline."
+   },
+   {
+    "kind": "word",
+    "term": "Empowerment",
+    "meaning": "The process of gaining the confidence and control over one's own life."
+   },
+   {
+    "kind": "word",
+    "term": "Adjustment",
+    "meaning": "A small change or modification made to adapt to new conditions."
+   },
+   {
+    "kind": "word",
+    "term": "Reappraisal",
+    "meaning": "The act of reevaluating or reconsidering a situation or decision."
+   },
+   {
+    "kind": "word",
+    "term": "Convergence",
+    "meaning": "The process of coming together or uniting at a common point."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Move on",
+    "meaning": "To start focusing on the next phase after a significant event or change."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Take over",
+    "meaning": "To assume control or responsibility for something."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Settle down",
+    "meaning": "To become stable or establish a permanent home or routine."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Come to terms with",
+    "meaning": "To accept or learn to deal with something difficult or unpleasant."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Break away",
+    "meaning": "To separate from or free oneself from a situation or group."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Give up",
+    "meaning": "To stop trying or to quit something, often after failure or difficulty."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Fall apart",
+    "meaning": "To lose emotional control or to fail completely."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Let go of",
+    "meaning": "To release or stop holding onto something, either physically or emotionally."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Catch up with",
+    "meaning": "To reach the same level or progress as others after a delay."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Look forward to",
+    "meaning": "To anticipate something with excitement or positive expectation."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Work through",
+    "meaning": "To deal with or process something, usually a problem or emotion."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Build up",
+    "meaning": "To increase or strengthen gradually, often in reference to skills or relationships."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Come up with",
+    "meaning": "To think of or create an idea, solution, or plan."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Turn around",
+    "meaning": "To change something for the better or to reverse a situation."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Drop out",
+    "meaning": "To leave or withdraw from an activity or program, often unexpectedly."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Start over",
+    "meaning": "To begin something again from the beginning, especially after a setback."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Push through",
+    "meaning": "To continue doing something despite obstacles or difficulties."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Break through",
+    "meaning": "To make an important discovery or overcome a barrier."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Look back on",
+    "meaning": "To reflect on or remember past events."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Set out",
+    "meaning": "To begin an activity or journey with a clear goal in mind."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Change over",
+    "meaning": "To switch from one system or state to another."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Grow into",
+    "meaning": "To gradually become more comfortable or capable in a particular role or situation."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Phase out",
+    "meaning": "To gradually stop or discontinue something."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Get through",
+    "meaning": "To successfully deal with or complete a challenging situation."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Tear down",
+    "meaning": "To demolish or destroy something, often referring to eliminating obstacles or barriers."
+   },
+   {
+    "kind": "idiom",
+    "term": "Turn over a new leaf",
+    "meaning": "To start fresh or make a positive change in life."
+   },
+   {
+    "kind": "idiom",
+    "term": "A fresh start",
+    "meaning": "A new beginning or opportunity to change things."
+   },
+   {
+    "kind": "idiom",
+    "term": "Hit the reset button",
+    "meaning": "To start something again, often after making mistakes."
+   },
+   {
+    "kind": "idiom",
+    "term": "Bite the bullet",
+    "meaning": "To face something difficult or unpleasant, but necessary."
+   },
+   {
+    "kind": "idiom",
+    "term": "Change of heart",
+    "meaning": "A change in one's opinion or feelings about something."
+   },
+   {
+    "kind": "idiom",
+    "term": "Break new ground",
+    "meaning": "To do something innovative or to start a new phase."
+   },
+   {
+    "kind": "idiom",
+    "term": "The ball is in your court",
+    "meaning": "It’s now your responsibility to make a decision or take action."
+   },
+   {
+    "kind": "idiom",
+    "term": "Take the plunge",
+    "meaning": "To make a big change or decision, usually one that is risky."
+   },
+   {
+    "kind": "idiom",
+    "term": "Jump on the bandwagon",
+    "meaning": "To start doing something that is popular or successful."
+   },
+   {
+    "kind": "idiom",
+    "term": "New lease on life",
+    "meaning": "A significant improvement in one's situation or health."
+   },
+   {
+    "kind": "idiom",
+    "term": "In the driver's seat",
+    "meaning": "To be in control of a situation or decision."
+   },
+   {
+    "kind": "idiom",
+    "term": "Turn the page",
+    "meaning": "To move on from a past chapter or situation in life."
+   },
+   {
+    "kind": "idiom",
+    "term": "A change of scenery",
+    "meaning": "Moving to a new environment for a fresh perspective."
+   },
+   {
+    "kind": "idiom",
+    "term": "Make waves",
+    "meaning": "To cause a significant change or disturbance."
+   },
+   {
+    "kind": "idiom",
+    "term": "Out with the old, in with the new",
+    "meaning": "To get rid of outdated things and embrace change."
+   },
+   {
+    "kind": "idiom",
+    "term": "The tide is turning",
+    "meaning": "A situation is changing, often for the better."
+   },
+   {
+    "kind": "idiom",
+    "term": "Light at the end of the tunnel",
+    "meaning": "A sign that a difficult or challenging situation is almost over."
+   },
+   {
+    "kind": "idiom",
+    "term": "Ruffle some feathers",
+    "meaning": "To upset or cause disturbance, often when initiating change."
+   },
+   {
+    "kind": "idiom",
+    "term": "Burn bridges",
+    "meaning": "To destroy one’s opportunity to return to a previous position."
+   },
+   {
+    "kind": "idiom",
+    "term": "On the horizon",
+    "meaning": "Something is about to happen or is coming soon."
+   },
+   {
+    "kind": "idiom",
+    "term": "A whole new ballgame",
+    "meaning": "A completely different or new situation."
+   },
+   {
+    "kind": "idiom",
+    "term": "The winds of change",
+    "meaning": "The process or feeling of change coming."
+   },
+   {
+    "kind": "idiom",
+    "term": "Cross that bridge when you come to it",
+    "meaning": "To deal with a problem when it arises, not before."
+   },
+   {
+    "kind": "idiom",
+    "term": "Throw in the towel",
+    "meaning": "To give up or admit defeat, often after facing many challenges."
+   },
+   {
+    "kind": "idiom",
+    "term": "Roll with the punches",
+    "meaning": "To adapt to difficult situations and keep going."
+   }
+  ]
+ },
+ {
+  "id": "emergency",
+  "title": "Emergencies",
+  "subtitle": "When something goes wrong",
+  "entries": [
+   {
+    "kind": "word",
+    "term": "Adverse",
+    "meaning": "Harmful or unfavorable."
+   },
+   {
+    "kind": "word",
+    "term": "Alleviate",
+    "meaning": "To reduce or relieve (pain, suffering)."
+   },
+   {
+    "kind": "word",
+    "term": "Crisis",
+    "meaning": "A time of intense difficulty or danger."
+   },
+   {
+    "kind": "word",
+    "term": "Catastrophe",
+    "meaning": "A sudden and widespread disaster."
+   },
+   {
+    "kind": "word",
+    "term": "Debris",
+    "meaning": "Scattered pieces of waste or remains."
+   },
+   {
+    "kind": "word",
+    "term": "Evacuate",
+    "meaning": "To remove people from a dangerous place."
+   },
+   {
+    "kind": "word",
+    "term": "Frantic",
+    "meaning": "Wild with fear or anxiety."
+   },
+   {
+    "kind": "word",
+    "term": "Hazardous",
+    "meaning": "Dangerous or risky."
+   },
+   {
+    "kind": "word",
+    "term": "Imminent",
+    "meaning": "About to happen or likely to occur soon."
+   },
+   {
+    "kind": "word",
+    "term": "Incapacitated",
+    "meaning": "Unable to function or perform normal activities."
+   },
+   {
+    "kind": "word",
+    "term": "Incident",
+    "meaning": "An event or occurrence, typically one of importance or impact."
+   },
+   {
+    "kind": "word",
+    "term": "Inundated",
+    "meaning": "Overwhelmed with a large amount of something, such as requests or floodwaters."
+   },
+   {
+    "kind": "word",
+    "term": "Jarring",
+    "meaning": "Shocking or causing discomfort, often through a sudden or unexpected change."
+   },
+   {
+    "kind": "word",
+    "term": "Mayhem",
+    "meaning": "Violent or extreme chaos or destruction."
+   },
+   {
+    "kind": "word",
+    "term": "Mediate",
+    "meaning": "To intervene or resolve an issue, often in a conflict or emergency situation."
+   },
+   {
+    "kind": "word",
+    "term": "Morbid",
+    "meaning": "Relating to disturbing or unpleasant subjects, such as death or injury."
+   },
+   {
+    "kind": "word",
+    "term": "Perilous",
+    "meaning": "Full of danger or risk."
+   },
+   {
+    "kind": "word",
+    "term": "Panic",
+    "meaning": "Sudden, uncontrollable fear or anxiety that can lead to irrational behavior."
+   },
+   {
+    "kind": "word",
+    "term": "Precaution",
+    "meaning": "A measure taken in advance to prevent harm or danger."
+   },
+   {
+    "kind": "word",
+    "term": "Rescue",
+    "meaning": "To save someone from a dangerous or life-threatening situation."
+   },
+   {
+    "kind": "word",
+    "term": "Triage",
+    "meaning": "The process of determining the priority of treatment for patients based on the severity of their condition."
+   },
+   {
+    "kind": "word",
+    "term": "Unscathed",
+    "meaning": "Not harmed or injured."
+   },
+   {
+    "kind": "word",
+    "term": "Urgent",
+    "meaning": "Requiring immediate action or attention."
+   },
+   {
+    "kind": "word",
+    "term": "Vulnerable",
+    "meaning": "Susceptible to harm or attack."
+   },
+   {
+    "kind": "word",
+    "term": "Wreckage",
+    "meaning": "The remains of something that has been destroyed or severely damaged."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Break down",
+    "meaning": "To stop functioning or fail (e.g., a vehicle or equipment)."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Bring about",
+    "meaning": "To cause or result in something, especially an emergency or crisis."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Call for",
+    "meaning": "To require or demand immediate attention."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Call off",
+    "meaning": "To cancel or abort a planned action, event, or operation."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Come through",
+    "meaning": "To survive or recover from a difficult or dangerous situation."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Come up",
+    "meaning": "To arise unexpectedly, usually referring to a problem or emergency."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Cut off",
+    "meaning": "To isolate or stop communication with someone."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Evacuate from",
+    "meaning": "To remove people from a dangerous area or place."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Fall through",
+    "meaning": "To fail or not happen as planned."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Give out",
+    "meaning": "To stop working or break down, especially regarding equipment."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Hold up",
+    "meaning": "To delay or slow down the progress of something."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Hold off",
+    "meaning": "To delay taking action or making a decision, often due to safety concerns."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Look after",
+    "meaning": "To take care of someone or something, often in the context of an emergency."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Look into",
+    "meaning": "To investigate or examine something, such as an incident or situation."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Look out",
+    "meaning": "To be vigilant or watchful for danger or problems."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Put out",
+    "meaning": "To extinguish a fire or stop something from spreading."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Pull through",
+    "meaning": "To recover from a serious illness or life-threatening situation."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Run into",
+    "meaning": "To encounter or come across something unexpectedly, especially a problem."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Set off",
+    "meaning": "To trigger or cause an event, such as an alarm or disaster."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Set up",
+    "meaning": "To arrange or prepare something, such as an emergency response plan."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Shut down",
+    "meaning": "To stop or close operations or systems, often for safety reasons."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Step in",
+    "meaning": "To intervene or take action in a crisis or emergency."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Take over",
+    "meaning": "To assume control of a situation, often in a time of emergency."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Turn around",
+    "meaning": "To change a situation for the better or resolve an emergency."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Wrap up",
+    "meaning": "To complete or finish something, such as an emergency response or task."
+   },
+   {
+    "kind": "idiom",
+    "term": "In the blink of an eye",
+    "meaning": "Very quickly; suddenly."
+   },
+   {
+    "kind": "idiom",
+    "term": "A close call",
+    "meaning": "A situation where something bad almost happened but didn’t."
+   },
+   {
+    "kind": "idiom",
+    "term": "Get out of harm’s way",
+    "meaning": "To move to a safer position."
+   },
+   {
+    "kind": "idiom",
+    "term": "Add fuel to the fire",
+    "meaning": "To make a bad situation worse."
+   },
+   {
+    "kind": "idiom",
+    "term": "In hot water",
+    "meaning": "In trouble or facing a difficult situation."
+   },
+   {
+    "kind": "idiom",
+    "term": "A ticking time bomb",
+    "meaning": "A situation or problem that is likely to cause trouble soon."
+   },
+   {
+    "kind": "idiom",
+    "term": "Cry wolf",
+    "meaning": "To raise a false alarm or exaggerate a danger."
+   },
+   {
+    "kind": "idiom",
+    "term": "Jumping from the frying pan into the fire",
+    "meaning": "Going from one bad situation to an even worse one."
+   },
+   {
+    "kind": "idiom",
+    "term": "Bite the bullet",
+    "meaning": "To do something difficult or unpleasant that must be done."
+   },
+   {
+    "kind": "idiom",
+    "term": "On the edge of your seat",
+    "meaning": "Extremely anxious or excited, often in a situation of suspense."
+   },
+   {
+    "kind": "idiom",
+    "term": "A narrow escape",
+    "meaning": "A situation where someone just avoids danger or harm."
+   },
+   {
+    "kind": "idiom",
+    "term": "Play with fire",
+    "meaning": "To take risks or do something dangerous."
+   },
+   {
+    "kind": "idiom",
+    "term": "Caught between a rock and a hard place",
+    "meaning": "Faced with two difficult choices."
+   },
+   {
+    "kind": "idiom",
+    "term": "The calm before the storm",
+    "meaning": "A quiet period before something chaotic happens."
+   },
+   {
+    "kind": "idiom",
+    "term": "A shot in the dark",
+    "meaning": "A guess or attempt with little chance of success."
+   },
+   {
+    "kind": "idiom",
+    "term": "A wake-up call",
+    "meaning": "A situation that alerts you to a danger or problem you weren’t aware of."
+   },
+   {
+    "kind": "idiom",
+    "term": "Get out of dodge",
+    "meaning": "To leave a dangerous or unpleasant situation quickly."
+   },
+   {
+    "kind": "idiom",
+    "term": "Panic stations",
+    "meaning": "A situation where everyone is acting in a disorganized and frantic manner."
+   },
+   {
+    "kind": "idiom",
+    "term": "In the nick of time",
+    "meaning": "Just in time to prevent something bad from happening."
+   },
+   {
+    "kind": "idiom",
+    "term": "Throw in the towel",
+    "meaning": "To give up or surrender in a difficult situation."
+   },
+   {
+    "kind": "idiom",
+    "term": "Put out the fire",
+    "meaning": "To solve or calm down an urgent problem."
+   },
+   {
+    "kind": "idiom",
+    "term": "Take the bull by the horns",
+    "meaning": "To deal with a difficult situation directly and confidently."
+   },
+   {
+    "kind": "idiom",
+    "term": "On thin ice",
+    "meaning": "In a risky or dangerous situation."
+   },
+   {
+    "kind": "idiom",
+    "term": "A blessing in disguise",
+    "meaning": "A good thing that initially seemed bad or unfortunate."
+   },
+   {
+    "kind": "idiom",
+    "term": "Hit the ground running",
+    "meaning": "To start something with a lot of energy and enthusiasm, especially in a crisis or emergency."
+   }
+  ]
+ },
+ {
+  "id": "hobbies",
+  "title": "Hobbies",
+  "subtitle": "Free time and fun",
+  "entries": [
+   {
+    "kind": "word",
+    "term": "Aficionado",
+    "meaning": "A person who is very knowledgeable and enthusiastic about an activity, subject, or pastime."
+   },
+   {
+    "kind": "word",
+    "term": "Diversion",
+    "meaning": "An activity that distracts or entertains someone temporarily."
+   },
+   {
+    "kind": "word",
+    "term": "Exhilarating",
+    "meaning": "Making one feel very happy, animated, or elated."
+   },
+   {
+    "kind": "word",
+    "term": "Hobbyist",
+    "meaning": "A person who engages in an activity for pleasure rather than as a profession."
+   },
+   {
+    "kind": "word",
+    "term": "Recreational",
+    "meaning": "Relating to activities done for enjoyment or relaxation."
+   },
+   {
+    "kind": "word",
+    "term": "Indulge",
+    "meaning": "To allow oneself to enjoy something that is not necessary, but pleasurable."
+   },
+   {
+    "kind": "word",
+    "term": "Finesse",
+    "meaning": "Skill and subtlety in doing something."
+   },
+   {
+    "kind": "word",
+    "term": "Obsessive",
+    "meaning": "Engaged in something to an excessive or compulsive degree."
+   },
+   {
+    "kind": "word",
+    "term": "Zenith",
+    "meaning": "The highest point or peak, often used in reference to success or achievement in a hobby."
+   },
+   {
+    "kind": "word",
+    "term": "Fanatic",
+    "meaning": "A person who is extremely passionate or obsessed with something."
+   },
+   {
+    "kind": "word",
+    "term": "Craftsmanship",
+    "meaning": "The skill involved in making things by hand ."
+   },
+   {
+    "kind": "word",
+    "term": "Enthralled",
+    "meaning": "To captivate or hold someone's complete attention in a very enjoyable way."
+   },
+   {
+    "kind": "word",
+    "term": "Pursuit",
+    "meaning": "The action of following or engaging in an activity as a hobby or interest."
+   },
+   {
+    "kind": "word",
+    "term": "Serenity",
+    "meaning": "The state of being calm, peaceful, or untroubled, often experienced in leisure activities."
+   },
+   {
+    "kind": "word",
+    "term": "Vibrant",
+    "meaning": "Full of energy and life, often used to describe a lively atmosphere or activity."
+   },
+   {
+    "kind": "word",
+    "term": "Curate",
+    "meaning": "To select, organize, and present content or activities, often related to art or collections."
+   },
+   {
+    "kind": "word",
+    "term": "Ambidextrous",
+    "meaning": "Able to use both hands equally well, often applied to various skills in hobbies (e.g., playing musical instruments)."
+   },
+   {
+    "kind": "word",
+    "term": "Euphoria",
+    "meaning": "A state of intense happiness or pleasure, often experienced during exciting leisure activities."
+   },
+   {
+    "kind": "word",
+    "term": "Zen",
+    "meaning": "A state of calm attentiveness and mindfulness, often related to relaxation activities like meditation."
+   },
+   {
+    "kind": "word",
+    "term": "Venture",
+    "meaning": "A risky or daring activity or project undertaken for enjoyment or exploration."
+   },
+   {
+    "kind": "word",
+    "term": "Pioneer",
+    "meaning": "A person who is among the first to explore or engage in a new activity or field."
+   },
+   {
+    "kind": "word",
+    "term": "Improvise",
+    "meaning": "To create or perform something spontaneously or without preparation, often in artistic hobbies."
+   },
+   {
+    "kind": "word",
+    "term": "Savant",
+    "meaning": "A person of profound or extensive learning, especially in a specific hobby or field of interest."
+   },
+   {
+    "kind": "word",
+    "term": "Ensemble",
+    "meaning": "A group of people or things, often used to describe groups in music, dance, or performance hobbies."
+   },
+   {
+    "kind": "word",
+    "term": "Maverick",
+    "meaning": "A person who takes an independent, unconventional approach to a hobby or activity."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Take up",
+    "meaning": "To start doing a new hobby or activity."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Hang out",
+    "meaning": "To spend time relaxing or socializing with friends."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Catch up",
+    "meaning": "To meet and talk with someone to update each other on life."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Wind down",
+    "meaning": "To relax and reduce stress, especially after an activity or event."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Get into",
+    "meaning": "To develop an interest in or start participating in something."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Break into",
+    "meaning": "To start something new, often used in the context of a career or activity."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Pick up",
+    "meaning": "To learn or acquire a new skill or hobby."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Keep up with",
+    "meaning": "To stay informed or continue participating in a hobby or activity regularly."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Chill out",
+    "meaning": "To relax and enjoy some time off, often used in informal settings."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Look into",
+    "meaning": "To investigate or explore a new hobby or interest."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Sign up for",
+    "meaning": "To register or enroll in an activity, class, or event."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Join in",
+    "meaning": "To participate in a group activity or event."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Throw yourself into",
+    "meaning": "To fully engage or immerse oneself in an activity."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Set up",
+    "meaning": "To arrange or organize an event or activity."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Go for",
+    "meaning": "To choose or decide to try something, often related to a hobby or activity."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Come across",
+    "meaning": "To find something by chance, such as a new hobby or interest."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Get together",
+    "meaning": "To meet with friends or people for a social activity or event."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Take on",
+    "meaning": "To accept or begin a new challenge or hobby."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Show up",
+    "meaning": "To arrive at an event or activity, especially a social gathering."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Step up",
+    "meaning": "To take on more responsibility or a bigger role in an activity or group."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Drop in",
+    "meaning": "To visit a place or person casually, often without prior arrangement."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Build up",
+    "meaning": "To gradually increase your skill or interest in a hobby over time."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Kick back",
+    "meaning": "To relax and enjoy your free time after doing something active."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Tune in",
+    "meaning": "To pay attention or join in on an activity or event, often used in media or group activities."
+   },
+   {
+    "kind": "phrasal",
+    "term": "Go all out",
+    "meaning": "To put in maximum effort or enthusiasm into a hobby or activity."
+   },
+   {
+    "kind": "idiom",
+    "term": "All in a day's work",
+    "meaning": "Something that is part of the usual routine, not surprising."
+   },
+   {
+    "kind": "idiom",
+    "term": "Blow off steam",
+    "meaning": "To release pent-up emotions, especially through physical activity or hobbies."
+   },
+   {
+    "kind": "idiom",
+    "term": "Catch (someone's) eye",
+    "meaning": "To attract attention, often through something visually engaging like a hobby."
+   },
+   {
+    "kind": "idiom",
+    "term": "Change of pace",
+    "meaning": "A shift in activity or routine, often for relaxation or fun."
+   },
+   {
+    "kind": "idiom",
+    "term": "In the swing of things",
+    "meaning": "Getting comfortable or accustomed to a hobby or activity."
+   },
+   {
+    "kind": "idiom",
+    "term": "Burn the candle at both ends",
+    "meaning": "To work too hard by staying up late or working beyond normal hours, often affecting leisure time."
+   },
+   {
+    "kind": "idiom",
+    "term": "A breath of fresh air",
+    "meaning": "A pleasant or refreshing change, often from a usual routine or hobby."
+   },
+   {
+    "kind": "idiom",
+    "term": "Take the plunge",
+    "meaning": "To finally decide to do something after hesitation, like starting a new hobby."
+   },
+   {
+    "kind": "idiom",
+    "term": "Kill two birds with one stone",
+    "meaning": "To accomplish two tasks with a single effort, such as combining exercise with socializing."
+   },
+   {
+    "kind": "idiom",
+    "term": "Jump on the bandwagon",
+    "meaning": "To start participating in an activity that has become popular."
+   },
+   {
+    "kind": "idiom",
+    "term": "In the zone",
+    "meaning": "To be fully focused or absorbed in a task, often while engaging in a hobby."
+   },
+   {
+    "kind": "idiom",
+    "term": "Have a blast",
+    "meaning": "To have a great time or enjoy an activity to the fullest."
+   },
+   {
+    "kind": "idiom",
+    "term": "Let one's hair down",
+    "meaning": "To relax and enjoy oneself, often in a carefree way."
+   },
+   {
+    "kind": "idiom",
+    "term": "Go the extra mile",
+    "meaning": "To put in more effort than expected, often in hobbies or leisure activities."
+   },
+   {
+    "kind": "idiom",
+    "term": "Take a break",
+    "meaning": "To pause an activity or hobby to rest or refresh oneself."
+   },
+   {
+    "kind": "idiom",
+    "term": "Have a knack for",
+    "meaning": "To have a natural talent or ability for a particular hobby or activity."
+   },
+   {
+    "kind": "idiom",
+    "term": "Under one’s belt",
+    "meaning": "To have gained experience or achievement in a hobby or activity."
+   },
+   {
+    "kind": "idiom",
+    "term": "By the book",
+    "meaning": "To do something exactly as it’s supposed to be done, often in structured hobbies."
+   },
+   {
+    "kind": "idiom",
+    "term": "Hit the nail on the head",
+    "meaning": "To do or say something exactly right, especially in creative or technical hobbies."
+   },
+   {
+    "kind": "idiom",
+    "term": "On the go",
+    "meaning": "To be actively engaged in activities or hobbies."
+   },
+   {
+    "kind": "idiom",
+    "term": "On cloud nine",
+    "meaning": "To feel extremely happy or excited, often due to a hobby or activity."
+   },
+   {
+    "kind": "idiom",
+    "term": "Pass with flying colors",
+    "meaning": "To do something with great success, such as mastering a hobby."
+   },
+   {
+    "kind": "idiom",
+    "term": "A piece of the action",
+    "meaning": "To be involved in something, often an exciting hobby or event."
+   },
+   {
+    "kind": "idiom",
+    "term": "The sky's the limit",
+    "meaning": "There are no boundaries to how far one can go, used in motivation."
+   }
+  ]
+ }
+]
