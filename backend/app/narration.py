@@ -149,6 +149,10 @@ whispering unless the text says so, and even then keep it gentle. If unsure: "na
 
 SCRIPT_SYSTEM = SCRIPT_DRAMATIC if STYLE == "dramatic" else SCRIPT_SUBTLE
 
+# Fish sampling for every line (unset = the model's defaults). Lower temperature / top_p = steadier delivery.
+SAMPLING = {k: float(os.environ[e]) for k, e in (("temperature", "NARRATE_TEMPERATURE"), ("top_p", "NARRATE_TOP_P"))
+            if os.environ.get(e)}
+
 _LOUD = re.compile(r"\b(shout\w*|scream\w*|yell\w*|sob\w*|crying|wail\w*|bellow\w*|roar\w*|boom\w*|"
                    r"furious\w*|enraged|rage|hysteric\w*|frantic\w*|panick?\w*|terrified|desperate\w*|"
                    r"trembl\w*|shaking|quivering|breathless\w*|choked?|choking|ecstatic\w*|manic\w*|explosive\w*|"
@@ -486,16 +490,30 @@ async def release_pod(force: bool = False) -> None:
         if queued:
             if _IDLE_AT is None:
                 log.info("pod %s kept warm for the next queued book", _POD["id"])
+            await _mark_warm(time.time() + 120)
             return
         if _IDLE_AT is None:
             _IDLE_AT = time.time()
             log.info("pod %s idle — kept warm %ds in case another book arrives", _POD["id"], POD_GRACE)
+            await _mark_warm(_IDLE_AT + POD_GRACE)
             return
         if time.time() - _IDLE_AT < POD_GRACE:
             return
     async with httpx.AsyncClient(timeout=60) as http:
         await delete_pod(http, _POD["id"])
+    await _mark_warm(None)
     _POD, _IDLE_AT = None, None
+
+
+async def _mark_warm(until: float | None) -> None:
+    """Tell other workers this one holds a warm GPU until `until` (None: not any more) — see run_once."""
+    if _POD is None or not _POD.get("job"):
+        return
+    when = dt.datetime.fromtimestamp(until, dt.timezone.utc).isoformat() if until else None
+    try:
+        await Supabase().update("narration_jobs", {"id": f"eq.{_POD['job']}"}, {"pod_warm_until": when})
+    except Exception:                                               # noqa: BLE001 — advisory only
+        log.warning("couldn't mark pod %s warm", _POD["id"])
 
 
 async def _pod(http: httpx.AsyncClient, db: Supabase, job: dict) -> tuple[dict, bool]:
@@ -505,6 +523,8 @@ async def _pod(http: httpx.AsyncClient, db: Supabase, job: dict) -> tuple[dict, 
     if _POD is not None:
         try:
             if (await http.get(f"{_POD['base']}/health", timeout=15)).status_code == 200:
+                await _mark_warm(None)                              # the previous book's hand-over is done
+                _POD["job"] = job["id"]
                 await db.update("narration_jobs", {"id": f"eq.{job['id']}"}, {"pod_id": _POD["id"]})
                 return _POD, False
         except httpx.HTTPError:
@@ -513,7 +533,7 @@ async def _pod(http: httpx.AsyncClient, db: Supabase, job: dict) -> tuple[dict, 
         await delete_pod(http, _POD["id"])
         _POD = None
     pod, price = await start_pod(http, POD_MAX_MINUTES)
-    _POD = {"id": pod, "base": f"https://{pod}-8000.proxy.runpod.net", "price": price}
+    _POD = {"id": pod, "base": f"https://{pod}-8000.proxy.runpod.net", "price": price, "job": job["id"]}
     await db.update("narration_jobs", {"id": f"eq.{job['id']}"}, {"pod_id": pod})
     t0 = time.time()
     while True:
@@ -606,7 +626,8 @@ async def process(db: Supabase, job: dict) -> None:
                     return
                 who = "narrator" if p["speaker"] == "narrator" else norm(p["speaker"])
                 url, txt = refs.get(who, refs["narrator"])
-                body = {"input": line_for(p), "response_format": "wav", "references": [{"audio_path": url, "text": txt}]}
+                body = {"input": line_for(p), "response_format": "wav", "references": [{"audio_path": url, "text": txt}],
+                        **SAMPLING}
                 async with sem:
                     for attempt in range(4):
                         try:
@@ -700,11 +721,10 @@ async def run_once(db: Supabase, worker: str) -> bool:
     if not enabled():
         return False
     if _POD is None:
-        # another worker may hold a warm GPU (handing over, or in its idle grace) → let it take the next book.
-        # Its jobs heartbeat locked_at; if that worker is gone, this one claims once the window has passed.
-        recent = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(seconds=POD_GRACE + 120)).isoformat()
-        warm = await db.select("narration_jobs", {"status": "in.(running,done)", "pod_id": "not.is.null",
-                                                  "locked_by": f"neq.{worker}", "locked_at": f"gte.{recent}",
+        # another worker holds a warm GPU (handing over, or in its idle grace) → leave the next book to it.
+        # pod_warm_until expires on its own if that worker dies.
+        now = dt.datetime.now(dt.timezone.utc).isoformat()
+        warm = await db.select("narration_jobs", {"pod_warm_until": f"gt.{now}", "locked_by": f"neq.{worker}",
                                                   "select": "id", "limit": "1"})
         if warm:
             return False

@@ -62,3 +62,24 @@ def test_subtle_style_softens(monkeypatch):
     assert narration.soften("very angry but controlled", "Kafuku", "[pauses]", "x") == ("angry, controlled, understated", "[pauses]")
     monkeypatch.setattr(narration, "STYLE", "dramatic")
     assert narration.soften("shouting", "Kafuku", "[gasps]", "x") == ("shouting", "[gasps]")
+
+
+class FakeQueue:
+    def __init__(self, warm):
+        self.warm, self.rpcs = warm, []
+
+    async def select(self, table, params):
+        return [{"id": "w"}] if self.warm and "pod_warm_until" in params else []
+
+    async def rpc(self, name, args):
+        self.rpcs.append(name)
+        return []
+
+
+def test_cold_worker_leaves_next_book_to_warm_gpu(monkeypatch):
+    monkeypatch.setattr(narration, "enabled", lambda: True)
+    narration._POD = None
+    db = FakeQueue(warm=True)
+    assert run(narration.run_once(db, "w2")) is False and db.rpcs == []      # another worker's GPU is warm
+    db = FakeQueue(warm=False)
+    assert run(narration.run_once(db, "w2")) is False and db.rpcs == ["claim_narration_job_v2"]
