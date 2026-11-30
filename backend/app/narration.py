@@ -341,10 +341,13 @@ def build_paragraph(text: str, clips: list[tuple[bytes, float]], tmp: Path, n: i
     """Join a paragraph's pieces with their pauses → (m4a bytes, seconds, word timings, share of words heard)."""
     sr = None
     pcm = bytearray()
+    spans = []                                                     # (byte offset, byte length) of each piece
     for i, (wav_bytes, gap) in enumerate(clips):
         frames, rate, width = read_wav(wav_bytes)
         sr = sr or rate
-        pcm += trim_silence(frames, rate)
+        piece = trim_silence(frames, rate)
+        spans.append((len(pcm), len(piece)))
+        pcm += piece
         pcm += b"\x00\x00" * int((gap if i < len(clips) - 1 else 0.6) * rate)
     wav = tmp / f"{n}.wav"
     with wave.open(str(wav), "wb") as w:
@@ -355,10 +358,29 @@ def build_paragraph(text: str, clips: list[tuple[bytes, float]], tmp: Path, n: i
     dur = len(pcm) / 2 / sr
     segs, _ = asr().transcribe(str(wav), word_timestamps=True, language="en", beam_size=1, vad_filter=False)
     heard = [w for s in segs for w in (s.words or [])]
-    words = align(text, heard, dur)
     bw = [norm(m.group()) for m in WORD.finditer(text)]
-    hw = [norm(w.word) for w in heard if norm(w.word)]
-    ratio = sum(b.size for b in difflib.SequenceMatcher(a=bw, b=hw, autojunk=False).get_matching_blocks()) / max(1, len(bw))
+
+    def heard_ratio(ws):
+        hw = [norm(w.word) for w in ws if norm(w.word)]
+        return sum(b.size for b in difflib.SequenceMatcher(a=bw, b=hw, autojunk=False).get_matching_blocks()) / max(1, len(bw))
+    ratio = heard_ratio(heard)
+    if ratio < 0.75 and len(spans) > 1:
+        # whisper sometimes stops after a short first sentence: transcribe each piece on its own instead
+        from types import SimpleNamespace as NS
+        heard = []
+        for off, ln in spans:
+            pw = tmp / f"{n}-piece.wav"
+            with wave.open(str(pw), "wb") as w:
+                w.setnchannels(1)
+                w.setsampwidth(2)
+                w.setframerate(sr)
+                w.writeframes(bytes(pcm[off:off + ln]))
+            ss, _ = asr().transcribe(str(pw), word_timestamps=True, language="en", beam_size=1, vad_filter=False)
+            t0 = off / 2 / sr
+            heard += [NS(start=x.start + t0, end=x.end + t0, word=x.word) for s2 in ss for x in (s2.words or [])]
+            pw.unlink(missing_ok=True)
+        ratio = heard_ratio(heard)
+    words = align(text, heard, dur)
     m4a = tmp / f"{n}.m4a"
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-c:a", "aac", "-b:a", "96k", str(m4a)], check=True)
     data = m4a.read_bytes()

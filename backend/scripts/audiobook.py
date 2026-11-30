@@ -480,7 +480,7 @@ def assemble(book: dict, script: dict, scenes: list[dict], work: Path, folder: s
             if not all(f.exists() for f in files):
                 log(f"  ¶{n}: missing pieces — skipped (old narration stays)")
                 continue
-            parts, sr = [], 24000
+            parts, sr, starts = [], 24000, []
             for p, f in zip(ps, files):
                 a, sr0 = sf.read(str(f))
                 if a.ndim > 1:
@@ -490,6 +490,7 @@ def assemble(book: dict, script: dict, scenes: list[dict], work: Path, folder: s
                 idx = np.where(np.abs(a) > 0.008)[0]                 # trim silence the model left around the line
                 if len(idx):
                     a = a[max(0, idx[0] - int(0.02 * sr0)): idx[-1] + int(0.06 * sr0)]
+                starts.append((sum(len(x) for x in parts), len(a)))
                 parts.append(a)
                 gap = p["pause_after"] if not p["last_in_para"] else 0.6
                 parts.append(np.zeros(int(gap * sr0)))
@@ -500,13 +501,25 @@ def assemble(book: dict, script: dict, scenes: list[dict], work: Path, folder: s
             dur = len(audio) / sr
             segs, _ = asr.transcribe(str(wav), word_timestamps=True, language="en", beam_size=1, vad_filter=False)
             heard_w = [w for s in segs for w in (s.words or [])]
-            words = narrate.align(text_by_n[n], heard_w, dur)
-            # check: the recognizer must hear (most of) the book's own words, else keep the old clip and flag it
             import difflib
+            from types import SimpleNamespace as NS
             bw = [narrate.norm(m.group()) for m in narrate.WORD.finditer(text_by_n[n])]
-            hw = [narrate.norm(w.word) for w in heard_w if narrate.norm(w.word)]
-            match = sum(b.size for b in difflib.SequenceMatcher(a=bw, b=hw, autojunk=False).get_matching_blocks())
-            ratio = match / max(1, len(bw))
+
+            def heard_ratio(ws):
+                hw = [narrate.norm(w.word) for w in ws if narrate.norm(w.word)]
+                return sum(b.size for b in difflib.SequenceMatcher(a=bw, b=hw, autojunk=False).get_matching_blocks()) / max(1, len(bw))
+            ratio = heard_ratio(heard_w)
+            if ratio < 0.75 and len(ps) > 1:
+                # whisper sometimes stops after a short first sentence: transcribe each piece on its own instead
+                heard_w = []
+                for off, ln in starts:
+                    seg_wav = out / f"{n}-piece.wav"
+                    sf.write(str(seg_wav), audio[off:off + ln], sr)
+                    ss, _ = asr.transcribe(str(seg_wav), word_timestamps=True, language="en", beam_size=1, vad_filter=False)
+                    heard_w += [NS(start=w.start + off / sr, end=w.end + off / sr, word=w.word) for s2 in ss for w in (s2.words or [])]
+                    seg_wav.unlink()
+                ratio = heard_ratio(heard_w)
+            words = narrate.align(text_by_n[n], heard_w, dur)
             if len(bw) >= 8 and ratio < 0.75:
                 with (work / "flagged.txt").open("a") as fh:
                     fh.write(f"{ch} {n} {ratio:.2f}\n")
