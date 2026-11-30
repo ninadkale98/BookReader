@@ -30,6 +30,48 @@ export HF_HUB_ENABLE_HF_TRANSFER=1
 python3 -m pip install -q -U "huggingface_hub[hf_transfer]" uv || pip install -q -U "huggingface_hub[hf_transfer]" uv
 (python3 -c "from huggingface_hub import snapshot_download; print(snapshot_download('fishaudio/drama-3'))" > /root/logs/download.log 2>&1; echo DL_DONE >> /root/logs/download.log) &
 DL=$!
+# Word timings on this GPU (docs/AUDIOBOOK.md): faster-whisper in its own venv, installed while the model downloads,
+# started on :8002 once the voice server is up (so it never competes with SGLang for memory at start-up).
+mkdir -p /root/asr && cat > /root/asr/server.py <<'PY'
+import io, os
+from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
+from faster_whisper import WhisperModel
+NAME, DEV = os.environ.get("ASR_MODEL", "small.en"), os.environ.get("ASR_DEV", "cuda")
+model = (WhisperModel(NAME, device="cuda", compute_type="float16", num_workers=4) if DEV == "cuda"
+         else WhisperModel(NAME, device="cpu", compute_type="int8", cpu_threads=16, num_workers=4))
+app = FastAPI()
+@app.get("/health")
+def health():
+    return {"ok": True, "device": DEV, "model": NAME}
+@app.post("/transcribe")
+async def transcribe(req: Request):
+    data = await req.body()
+    def run():
+        segs, _ = model.transcribe(io.BytesIO(data), word_timestamps=True, language="en", beam_size=1, vad_filter=False)
+        return [[w.start, w.end, w.word] for s in segs for w in (s.words or [])]
+    return {"words": await run_in_threadpool(run)}
+PY
+( uv venv /root/asr/venv -p 3.12 -q && uv pip install -q --python /root/asr/venv/bin/python \
+    "faster-whisper>=1.1" fastapi "uvicorn[standard]" nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*" \
+    && echo ASR_INSTALLED || echo ASR_INSTALL_FAILED ) > /root/logs/asr.log 2>&1 &
+( until curl -s -o /dev/null -w '%{http_code}' localhost:8000/health | grep -q 200; do sleep 15; done
+  until grep -qE "ASR_INSTALL(ED|_FAILED)" /root/logs/asr.log; do sleep 5; done
+  grep -q ASR_INSTALLED /root/logs/asr.log || exit 0
+  NV=$(/root/asr/venv/bin/python -c "import nvidia, os; print(os.path.dirname(nvidia.__path__[0]))")/nvidia
+  export LD_LIBRARY_PATH="$NV/cublas/lib:$NV/cudnn/lib:${LD_LIBRARY_PATH}"
+  cd /root/asr
+  # a quick check in a child process: a missing CUDA library aborts the process rather than raising
+  if venv/bin/python -c "
+import numpy as np; from faster_whisper import WhisperModel
+m = WhisperModel('${ASR_MODEL:-small.en}', device='cuda', compute_type='float16')
+list(m.transcribe(np.zeros(16000, dtype=np.float32), language='en')[0]); print('cuda ok')" >> /root/logs/asr.log 2>&1
+  then DEV=cuda; else DEV=cpu; fi
+  echo "ASR_START $DEV" >> /root/logs/asr.log
+  ASR_DEV=$DEV venv/bin/python -m uvicorn server:app --host 0.0.0.0 --port 8002 --app-dir /root/asr \
+      --log-level warning --no-access-log >> /root/logs/asr.log 2>&1
+  echo ASR_EXITED >> /root/logs/asr.log
+) &
 if [ -x /opt/omni/bin/sgl-omni ]; then          # our pre-built image (backend/gpu/Dockerfile): nothing to install
   . /opt/omni/bin/activate
 else

@@ -25,6 +25,7 @@ import os
 import re
 import subprocess
 import tempfile
+import threading
 import time
 import wave
 from pathlib import Path
@@ -320,7 +321,7 @@ def rp_headers() -> dict:
 async def start_pod(http: httpx.AsyncClient, max_minutes: int) -> tuple[str, float]:
     for gpu, price in GPUS:
         body = {"name": "hellobook-narrate", "image": IMAGE, "cloud": "SECURE", "gpu": {"id": gpu, "count": 1},
-                "disk": 120, "ports": ["8000/http", "8001/http"], "env": {"POD_MAX_MINUTES": str(max_minutes)},
+                "disk": 120, "ports": ["8000/http", "8001/http", "8002/http"], "env": {"POD_MAX_MINUTES": str(max_minutes)},
                 "entrypoint": ["bash", "-c", BOOT.read_text()]}
         r = await http.post(f"{RP}/pods", json=body, headers=rp_headers())
         if r.status_code < 300:
@@ -405,7 +406,37 @@ def align(text: str, words: list, duration: float) -> list[list[int]]:
     return [[int(s * 1000), int(e * 1000), off, ln] for (off, ln, _), (s, e) in zip(book, times)]
 
 
-def build_paragraph(text: str, clips: list[tuple[bytes, float]], tmp: Path, n: int) -> tuple[bytes, float, list, float]:
+class Transcriber:
+    """Word timings: the speech-recognition service on the warm GPU (`{pod}-8002`, drama3_boot.sh) — about 50× faster
+    than this machine's CPU — with the local model as the fallback (service not up yet, or the pod is gone).
+    Called from worker threads."""
+    def __init__(self, url: str | None):
+        self.url = url
+        self.down_until = 0.0
+        self.remote = self.local = 0
+        self._tl = threading.local()
+
+    def __call__(self, wav: Path, compact: Path | None = None) -> list:
+        from types import SimpleNamespace as NS
+        if self.url and time.time() > self.down_until:
+            try:
+                c = getattr(self._tl, "c", None) or httpx.Client(timeout=httpx.Timeout(120, connect=15))
+                self._tl.c = c
+                r = c.post(f"{self.url}/transcribe", content=(compact or wav).read_bytes(),
+                           headers={"content-type": "application/octet-stream"})
+                if r.status_code == 200:
+                    self.remote += 1
+                    return [NS(start=a, end=b, word=w) for a, b, w in r.json()["words"]]
+            except (httpx.HTTPError, ValueError, KeyError):
+                pass
+            self.down_until = time.time() + 30                     # try the GPU again in a bit
+        self.local += 1
+        segs, _ = asr().transcribe(str(wav), word_timestamps=True, language="en", beam_size=1, vad_filter=False)
+        return [w for s in segs for w in (s.words or [])]
+
+
+def build_paragraph(text: str, clips: list[tuple[bytes, float]], tmp: Path, n: int,
+                    transcribe: Transcriber | None = None) -> tuple[bytes, float, list, float]:
     """Join a paragraph's pieces with their pauses → (m4a bytes, seconds, word timings, share of words heard)."""
     sr = None
     pcm = bytearray()
@@ -424,8 +455,10 @@ def build_paragraph(text: str, clips: list[tuple[bytes, float]], tmp: Path, n: i
         w.setframerate(sr)
         w.writeframes(bytes(pcm))
     dur = len(pcm) / 2 / sr
-    segs, _ = asr().transcribe(str(wav), word_timestamps=True, language="en", beam_size=1, vad_filter=False)
-    heard = [w for s in segs for w in (s.words or [])]
+    transcribe = transcribe or Transcriber(None)
+    m4a = tmp / f"{n}.m4a"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-c:a", "aac", "-b:a", "96k", str(m4a)], check=True)
+    heard = transcribe(wav, m4a)                                   # the small m4a goes to the GPU, not the wav
     bw = [norm(m.group()) for m in WORD.finditer(text)]
 
     def heard_ratio(ws):
@@ -443,14 +476,11 @@ def build_paragraph(text: str, clips: list[tuple[bytes, float]], tmp: Path, n: i
                 w.setsampwidth(2)
                 w.setframerate(sr)
                 w.writeframes(bytes(pcm[off:off + ln]))
-            ss, _ = asr().transcribe(str(pw), word_timestamps=True, language="en", beam_size=1, vad_filter=False)
             t0 = off / 2 / sr
-            heard += [NS(start=x.start + t0, end=x.end + t0, word=x.word) for s2 in ss for x in (s2.words or [])]
+            heard += [NS(start=x.start + t0, end=x.end + t0, word=x.word) for x in transcribe(pw)]
             pw.unlink(missing_ok=True)
         ratio = heard_ratio(heard)
     words = align(text, heard, dur)
-    m4a = tmp / f"{n}.m4a"
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", str(wav), "-c:a", "aac", "-b:a", "96k", str(m4a)], check=True)
     data = m4a.read_bytes()
     wav.unlink(missing_ok=True)
     m4a.unlink(missing_ok=True)
@@ -469,10 +499,12 @@ async def spent_today(db: Supabase) -> float:
 # is empty for POD_GRACE_SECONDS (so a book uploaded just after doesn't pay for a fresh boot) — and deletes itself
 # (10 idle min / POD_MAX_MINUTES) if this worker dies.
 _POD: dict | None = None                     # {"id", "base", "price"}
-_IDLE_AT: float | None = None                # when the warm GPU ran out of queued books
+_IDLE_AT: float | None = None                # when the warm GPU ran out of queued books (and timings)
+_MARKED_AT = 0.0                             # last pod_warm_until write
 _BACKGROUND: set[asyncio.Task] = set()
 POD_MAX_MINUTES = int(os.environ.get("POD_MAX_MINUTES", "240"))
 POD_GRACE = int(os.environ.get("POD_GRACE_SECONDS", "300"))
+FINISH_PARALLEL = int(os.environ.get("FINISH_PARALLEL", "8"))   # paragraphs in flight during word timings
 
 
 def busy() -> bool:
@@ -487,10 +519,12 @@ async def release_pod(force: bool = False) -> None:
         return
     if not force:
         queued = await Supabase().select("narration_jobs", {"status": "eq.queued", "select": "id", "limit": "1"})
-        if queued:
-            if _IDLE_AT is None:
-                log.info("pod %s kept warm for the next queued book", _POD["id"])
-            await _mark_warm(time.time() + 120)
+        if queued or _BACKGROUND:                                  # a queued book, or timings using its recognizer
+            _IDLE_AT = None
+            if time.time() - _MARKED_AT > 60:
+                if queued:
+                    log.info("pod %s kept warm for the next queued book", _POD["id"])
+                await _mark_warm(time.time() + 120)
             return
         if _IDLE_AT is None:
             _IDLE_AT = time.time()
@@ -507,8 +541,10 @@ async def release_pod(force: bool = False) -> None:
 
 async def _mark_warm(until: float | None) -> None:
     """Tell other workers this one holds a warm GPU until `until` (None: not any more) — see run_once."""
+    global _MARKED_AT
     if _POD is None or not _POD.get("job"):
         return
+    _MARKED_AT = time.time() if until else 0.0
     when = dt.datetime.fromtimestamp(until, dt.timezone.utc).isoformat() if until else None
     try:
         await Supabase().update("narration_jobs", {"id": f"eq.{_POD['job']}"}, {"pod_warm_until": when})
@@ -679,38 +715,50 @@ async def process(db: Supabase, job: dict) -> None:
             await db.update("narration_jobs", {"id": f"eq.{job['id']}"},
                             {"cost_usd": round(gpu_s / 3600 * price + ai_cost, 4)})
     log.info("book %s: voice work done in %.1f GPU-min (≈$%.2f)", book["id"], gpu_s / 60, gpu_s / 3600 * price)
-    await release_pod()                                            # kept warm only if another book is queued
 
     # 4: the CPU half in the background — the GPU moves on to the next queued book meanwhile
-    task = asyncio.create_task(_finish(db, job, book, pieces, text_by_n, clips, tmp, progress))
+    asr_url = f"https://{_POD['id']}-8002.proxy.runpod.net" if _POD else None
+    task = asyncio.create_task(_finish(db, job, book, pieces, text_by_n, clips, tmp, progress, asr_url))
     _BACKGROUND.add(task)
     task.add_done_callback(_BACKGROUND.discard)
+    await release_pod()                     # kept warm for a queued book, for these timings, then a grace period
 
 
-async def _finish(db, job, book, pieces, text_by_n, clips, tmp, progress) -> None:
-    """Paragraphs → word timings → storage → narrations; marks the job done / failed."""
+async def _finish(db, job, book, pieces, text_by_n, clips, tmp, progress, asr_url: str | None = None) -> None:
+    """Paragraphs → word timings → storage → narrations; marks the job done / failed. Paragraphs run in parallel;
+    timings come from the GPU's speech recognizer while it's there (Transcriber)."""
     try:
         made = skipped = 0
         by_para: dict[int, list] = {}
         for ch, p in pieces:
             by_para.setdefault(p["n"], []).append((ch, p))
-        for i, (n, ps) in enumerate(sorted(by_para.items())):
+        tx = Transcriber(asr_url)
+        sem = asyncio.Semaphore(FINISH_PARALLEL)
+        t0 = time.time()
+
+        async def one(n: int, ps: list) -> None:
+            nonlocal made, skipped
             if not all((ch, p["id"]) in clips for ch, p in ps):
                 skipped += 1
-                continue
-            parts = [(await asyncio.to_thread(_pcm, clips[(ch, p["id"])][0]), p["pause_after"]) for ch, p in ps]
-            data, dur, words, ratio = await asyncio.to_thread(build_paragraph, text_by_n[n], parts, tmp, n)
-            if ratio < 0.75:
-                log.warning("¶%d: %.0f%% of the words heard — skipped", n, ratio * 100)
-                skipped += 1
-                continue
-            path = f"{book['user_id']}/{book['id']}/audio/{FOLDER}/{n}.m4a"
-            await db.upload("book-assets", path, data, "audio/mp4")
-            await db.upsert("narrations", {"book_id": book["id"], "voice": VOICE, "n": n, "path": path,
-                                           "duration": round(dur, 3), "words": words})
-            made += 1
-            if i % 50 == 0:
-                await progress(stage="timings", paragraphs=len(by_para), done=made, skipped=skipped)
+                return
+            async with sem:
+                parts = [(await asyncio.to_thread(_pcm, clips[(ch, p["id"])][0]), p["pause_after"]) for ch, p in ps]
+                data, dur, words, ratio = await asyncio.to_thread(build_paragraph, text_by_n[n], parts, tmp, n, tx)
+                if ratio < 0.75:
+                    log.warning("¶%d: %.0f%% of the words heard — skipped", n, ratio * 100)
+                    skipped += 1
+                    return
+                path = f"{book['user_id']}/{book['id']}/audio/{FOLDER}/{n}.m4a"
+                await db.upload("book-assets", path, data, "audio/mp4")
+                await db.upsert("narrations", {"book_id": book["id"], "voice": VOICE, "n": n, "path": path,
+                                               "duration": round(dur, 3), "words": words})
+                made += 1
+                if made % 50 == 0:
+                    await progress(stage="timings", paragraphs=len(by_para), done=made, skipped=skipped)
+
+        await asyncio.gather(*(one(n, ps) for n, ps in sorted(by_para.items())))
+        log.info("book %s timings: %d paragraphs in %.1f min (%d on the GPU, %d on this CPU)",
+                 book["id"], made, (time.time() - t0) / 60, tx.remote, tx.local)
         await progress(stage="done", paragraphs=len(by_para), done=made, skipped=skipped)
         log.info("book %s narrated: %d paragraphs, %d skipped", book["id"], made, skipped)
         if made == 0:

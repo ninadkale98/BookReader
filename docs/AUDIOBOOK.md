@@ -165,6 +165,13 @@ are. A/B/C sample: Desktop `HelloBook-Men-Without-Women-full-cast/expression-A-B
 `claim_narration_job_v2` (migration …14); the old function claims nothing, so a worker on older code never starts a
 new book.
 
+**Word timings on the GPU** (from 2026-11-30): the pod also runs a speech recognizer (faster-whisper small.en,
+float16) on :8002 — installed in its own venv while the voice model downloads, started once the voice server is up
+(drama3_boot.sh; CPU fallback on the pod if CUDA libraries fail). `_finish` sends each paragraph's m4a there, 8
+paragraphs at a time (`Transcriber`, FINISH_PARALLEL); if the service isn't reachable it uses the worker's CPU model
+as before. The pod stays up while a book's timings use it, then the grace period. A book is ready a few minutes after
+its voice work instead of hours.
+
 **One warm GPU for the queue** (migration `…13_narration_one_gpu.sql`): only one job is in its GPU half at a time.
 When a book's voice work ends, the pod goes straight to the next queued book while the finished book's word timings
 run in the background. With nothing queued, the pod stays warm for POD_GRACE_SECONDS (300) so a book uploaded just
