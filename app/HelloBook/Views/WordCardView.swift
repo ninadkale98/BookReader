@@ -8,6 +8,7 @@ struct WordCardView: View {
     @Environment(\.dismiss) private var dismiss
     let request: WordCardRequest?
     let saved: SavedWord?
+    var entry: BundleEntry? = nil                   // a bundle word: the book's meaning is shown as the meaning
     var askAI: ((WordCard) -> Void)?
 
     @State private var card: WordCard?
@@ -22,6 +23,9 @@ struct WordCardView: View {
     init(request: WordCardRequest, askAI: @escaping (WordCard) -> Void) {
         self.request = request; self.saved = nil; self.askAI = askAI
     }
+    init(entry: BundleEntry) {
+        self.request = nil; self.saved = nil; self.entry = entry; self.askAI = nil
+    }
     init(saved: SavedWord) {
         self.request = nil; self.saved = saved; self.askAI = nil
         _card = State(initialValue: saved.card)
@@ -29,7 +33,7 @@ struct WordCardView: View {
         _caption = State(initialValue: saved.card.imageCaption)
     }
 
-    private var word: String { card?.word ?? saved?.word ?? request?.word ?? "" }
+    private var word: String { entry?.term ?? card?.word ?? saved?.word ?? request?.word ?? "" }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -113,7 +117,7 @@ struct WordCardView: View {
     }
 
     @ViewBuilder private func details(_ c: WordCard) -> some View {
-        if let m = c.meaning { section("Meaning") { Text(m) } }
+        if let m = entry?.meaning ?? c.meaning { section("Meaning") { Text(m) } }
         if let h = c.inContext, !h.isEmpty {
             section("Here") { Text(h) }
         }
@@ -126,24 +130,27 @@ struct WordCardView: View {
             }
             .buttonStyle(.plain)
         }
-        if let ex = c.examples, !ex.isEmpty {
-            section("How to use it") {
+        usage(c)
+        if let e = c.etymology, !e.isEmpty { section("Where it comes from") { Text(e) } }
+    }
+
+    /// Everyday sentences, plus the sentence from the book where the reader found the word.
+    @ViewBuilder private func usage(_ c: WordCard) -> some View {
+        let ex = c.examples ?? []
+        let mine = saved?.sentence ?? request?.sentence
+        if !ex.isEmpty || mine != nil {
+            section("How you’d use it") {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(ex, id: \.self) { e in
                         HStack(alignment: .top, spacing: 8) { Text("•").foregroundStyle(Theme.accent); Text(e) }
                     }
+                    if let mine {
+                        Text("From your book: “\(mine.trimmingCharacters(in: .whitespacesAndNewlines))”")
+                            .font(Theme.ui(15)).italic().foregroundStyle(Theme.secondary)
+                    }
                 }
             }
         }
-        if let sim = c.similar, !sim.isEmpty {
-            section("Similar words") {
-                FlowRow(sim) { w in
-                    Text(w).font(Theme.ui(14)).foregroundStyle(Theme.text)
-                        .padding(.horizontal, 12).padding(.vertical, 6).background(Theme.input, in: Capsule())
-                }
-            }
-        }
-        if let e = c.etymology, !e.isEmpty { section("Where it comes from") { Text(e) } }
     }
 
     private func section<C: View>(_ title: String, @ViewBuilder _ body: () -> C) -> some View {
@@ -155,7 +162,11 @@ struct WordCardView: View {
 
     private var isSaved: Bool { model.isSaved(word) }
 
-    private var buttons: some View {
+    @ViewBuilder private var buttons: some View {
+        if entry == nil { saveButtons }
+    }
+
+    private var saveButtons: some View {
         HStack(spacing: 12) {
             if let saved {
                 Button("Remove from my words") { Task { await model.removeWord(saved); dismiss() } }
@@ -190,6 +201,15 @@ struct WordCardView: View {
 
     private func load() async {
         error = nil
+        if card == nil, let entry {
+            do {
+                card = try await model.api.wordCard(entry.term, sentence: nil, bookId: nil, language: model.myLanguage)
+                imagePath = card?.imagePath
+            } catch {
+                self.error = AppModel.friendly(error)
+                return
+            }
+        }
         if card == nil, let request {
             do {
                 card = try await model.api.wordCard(request.word, sentence: request.sentence, bookId: request.bookId,
@@ -202,7 +222,7 @@ struct WordCardView: View {
         }
         if imagePath == nil || (caption == nil && saved == nil) {
             // the picture is cached under the word the reader selected (the card may show its base form)
-            if let img = try? await model.api.wordImage(request?.word ?? word, sentence: request?.sentence) {
+            if let img = try? await model.api.wordImage(request?.word ?? entry?.term ?? word, sentence: request?.sentence) {
                 imagePath = img.path
                 caption = img.caption
             }

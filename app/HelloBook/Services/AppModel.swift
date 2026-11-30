@@ -42,6 +42,8 @@ final class AppModel: ObservableObject {
 
     let supabase = SupabaseClient(supabaseURL: Config.supabaseURL, supabaseKey: Config.supabasePublishableKey)
     lazy var api = API(model: self)
+    /// Words v2: bundles + learning progress for every list (docs/WORDS.md).
+    lazy var words = WordsStore(client: { [unowned self] in self.supabase })
     private var userId: UUID?
 
     // MARK: account
@@ -53,6 +55,7 @@ final class AppModel: ObservableObject {
             await loadSettings()
             await loadWords()
             phase = .ready
+            Task { await words.loadBundles(); await words.loadProgress() }
         } catch {
             phase = .failed(Self.friendly(error))
         }

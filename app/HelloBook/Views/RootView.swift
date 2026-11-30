@@ -7,7 +7,7 @@ enum Tab: Hashable { case books, words }
 struct RootView: View {
     @EnvironmentObject var model: AppModel
     @State private var path: [Route] = []
-    @State private var tab: Tab = ProcessInfo.processInfo.arguments.contains("-hbPractice") ? .words : .books
+    @State private var tab: Tab = ProcessInfo.processInfo.arguments.contains("-hbPractice") || ProcessInfo.processInfo.arguments.contains("-hbBundle") ? .words : .books
     @State private var picking = false
     @State private var importing: (data: Data, name: String)?
     @State private var pickError: String?
