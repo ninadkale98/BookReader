@@ -602,7 +602,11 @@ async def _pod(http: httpx.AsyncClient, db: Supabase, job: dict) -> tuple[dict, 
         except httpx.HTTPError:
             pass
         if time.time() - t0 > 25 * 60:
-            raise RuntimeError("GPU not ready after 25 min")
+            try:                                                   # keep the reason: the pod (and its log) is deleted next
+                tail = (await http.get(f"https://{pod}-8001.proxy.runpod.net/boot.log", timeout=10)).text[-1200:]
+            except httpx.HTTPError:
+                tail = "(boot log unreachable — the container never started: image pull or host problem)"
+            raise RuntimeError("GPU not ready after 25 min. Boot log tail:\n" + tail)
         await asyncio.sleep(20)
     log.info("pod %s healthy after %.1f min", pod, (time.time() - t0) / 60)
     return _POD, True
