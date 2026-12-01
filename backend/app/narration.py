@@ -742,16 +742,29 @@ async def _finish(db, job, book, pieces, text_by_n, clips, tmp, progress, asr_ur
                 skipped += 1
                 return
             async with sem:
-                parts = [(await asyncio.to_thread(_pcm, clips[(ch, p["id"])][0]), p["pause_after"]) for ch, p in ps]
-                data, dur, words, ratio = await asyncio.to_thread(build_paragraph, text_by_n[n], parts, tmp, n, tx)
-                if ratio < 0.75:
-                    log.warning("¶%d: %.0f%% of the words heard — skipped", n, ratio * 100)
+                try:
+                    parts = [(await asyncio.to_thread(_pcm, clips[(ch, p["id"])][0]), p["pause_after"]) for ch, p in ps]
+                    data, dur, words, ratio = await asyncio.to_thread(build_paragraph, text_by_n[n], parts, tmp, n, tx)
+                    if ratio < 0.75:
+                        log.warning("¶%d: %.0f%% of the words heard — skipped", n, ratio * 100)
+                        skipped += 1
+                        return
+                    path = f"{book['user_id']}/{book['id']}/audio/{FOLDER}/{n}.m4a"
+                    row = {"book_id": book["id"], "voice": VOICE, "n": n, "path": path,
+                           "duration": round(dur, 3), "words": words}
+                    for attempt in range(4):                       # Supabase / Cloudflare hiccups (520, timeouts)
+                        try:
+                            await db.upload("book-assets", path, data, "audio/mp4")
+                            await db.upsert("narrations", row)
+                            break
+                        except Exception:                          # noqa: BLE001
+                            if attempt == 3:
+                                raise
+                            await asyncio.sleep(3 * (attempt + 1))
+                except Exception:                                  # noqa: BLE001 — one paragraph never fails the book
+                    log.exception("¶%d failed — skipped", n)
                     skipped += 1
                     return
-                path = f"{book['user_id']}/{book['id']}/audio/{FOLDER}/{n}.m4a"
-                await db.upload("book-assets", path, data, "audio/mp4")
-                await db.upsert("narrations", {"book_id": book["id"], "voice": VOICE, "n": n, "path": path,
-                                               "duration": round(dur, 3), "words": words})
                 made += 1
                 if made % 50 == 0:
                     await progress(stage="timings", paragraphs=len(by_para), done=made, skipped=skipped)
