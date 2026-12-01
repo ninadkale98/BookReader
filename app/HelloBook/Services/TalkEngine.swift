@@ -75,9 +75,10 @@ final class TalkEngine: ObservableObject {
             talkLog("voice processing failed: \(error)")
             #endif
         }
-        engine.attach(player)
-        engine.connect(player, to: engine.mainMixerNode, format: playFormat)
         let inFormat = input.outputFormat(forBus: 0)
+        guard inFormat.sampleRate > 0, inFormat.channelCount > 0 else {   // no usable microphone (AVAudioEngine would raise)
+            throw NSError(domain: "HelloBook.Talk", code: 1, userInfo: [NSLocalizedDescriptionKey: "No microphone available."])
+        }
         sink.configure(from: inFormat, to: recFormat)
         sink.onLevel = { [weak self] l in
             DispatchQueue.main.async {
@@ -87,9 +88,17 @@ final class TalkEngine: ObservableObject {
             }
         }
         let sink = self.sink
-        input.installTap(onBus: 0, bufferSize: 2048, format: inFormat) { buf, _ in sink.handle(buf) }   // audio thread
-        engine.prepare()
-        try engine.start()
+        // AVAudioEngine raises Objective-C exceptions on misuse; catch them here (see ObjCCatch.m)
+        var startError: Error?
+        try ObjC.attempt { [engine, player, playFormat] in
+            if player.engine == nil { engine.attach(player) }
+            engine.connect(player, to: engine.mainMixerNode, format: playFormat)
+            input.removeTap(onBus: 0)                        // a tap left over from a stop while the engine was down
+            input.installTap(onBus: 0, bufferSize: 2048, format: inFormat) { buf, _ in sink.handle(buf) }   // audio thread
+            engine.prepare()
+            do { try engine.start() } catch { startError = error }
+        }
+        if let startError { throw startError }
         // enabling echo cancellation (or AirPods connecting) can reconfigure the hardware and stop the engine:
         // restart it whenever that happens while Talk mode is on
         configObserver = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange,
@@ -114,10 +123,10 @@ final class TalkEngine: ObservableObject {
         task?.cancel(); task = nil
         request?.endAudio(); request = nil
         sink.setRequest(nil)
-        if engine.isRunning {
+        try? ObjC.attempt { [engine, player] in             // the tap goes even if the engine stopped by itself
             player.stop()
             engine.inputNode.removeTap(onBus: 0)
-            engine.stop()
+            if engine.isRunning { engine.stop() }
         }
         state = .off
         level = 0
@@ -130,8 +139,14 @@ final class TalkEngine: ObservableObject {
     /// (Re)start the engine if the hardware stopped it.
     private func ensureRunning() {
         guard !engine.isRunning else { return }
-        engine.prepare()
-        do { try engine.start() } catch {
+        do {
+            var startError: Error?
+            try ObjC.attempt { [engine] in
+                engine.prepare()
+                do { try engine.start() } catch { startError = error }
+            }
+            if let startError { throw startError }
+        } catch {
             #if DEBUG
             talkLog("restart failed: \(error)")
             #endif
@@ -334,15 +349,22 @@ final class TalkEngine: ObservableObject {
         #if DEBUG
         talkLog("audio +\(Double(frames) / 44_100)s queued \(pendingBuffers)")
         #endif
-        player.scheduleBuffer(buf) { [weak self] in
-            Task { @MainActor in
-                guard let self, gen == self.generation else { return }
-                self.pendingBuffers -= 1
-                if self.pendingBuffers == 0, self.speakTask == nil, self.state == .speaking { self.listen() }
-            }
-        }
         ensureRunning()
-        if !player.isPlaying { player.play() }
+        guard engine.isRunning else {                        // e.g. the Mac slept: don't start a player on a stopped engine
+            pendingBuffers -= 1
+            return
+        }
+        let scheduled = (try? ObjC.attempt { [player] in
+            player.scheduleBuffer(buf) { [weak self] in
+                Task { @MainActor in
+                    guard let self, gen == self.generation else { return }
+                    self.pendingBuffers -= 1
+                    if self.pendingBuffers == 0, self.speakTask == nil, self.state == .speaking { self.listen() }
+                }
+            }
+            if !player.isPlaying { player.play() }
+        }) != nil
+        if !scheduled { pendingBuffers -= 1 }
     }
 
     func stopSpeaking() {
@@ -351,7 +373,7 @@ final class TalkEngine: ObservableObject {
         speakTask = nil
         sentences = []
         pendingBuffers = 0
-        player.stop()
+        try? ObjC.attempt { [player] in player.stop() }
     }
 
     // MARK: WAV

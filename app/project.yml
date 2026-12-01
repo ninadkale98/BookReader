@@ -55,6 +55,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.ninadkale.hellobook
         PRODUCT_NAME: HelloBook
+        SWIFT_OBJC_BRIDGING_HEADER: HelloBook/App/HelloBook-Bridging-Header.h   # ObjCCatch (AVAudioEngine exceptions)
         TARGETED_DEVICE_FAMILY: "1,2"
         ENABLE_PREVIEWS: true
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
