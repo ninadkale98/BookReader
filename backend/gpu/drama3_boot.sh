@@ -55,7 +55,7 @@ async def transcribe(req: Request):
     return {"words": await run_in_threadpool(run)}
 PY
 ( uv venv /root/asr/venv -p 3.12 -q && uv pip install -q --python /root/asr/venv/bin/python \
-    "faster-whisper>=1.1" fastapi "uvicorn[standard]" nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*" \
+    "faster-whisper>=1.1" "av>=12,<16" fastapi "uvicorn[standard]" nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*" \
     && echo ASR_INSTALLED || echo ASR_INSTALL_FAILED ) > /root/logs/asr.log 2>&1 &
 ( until curl -s -o /dev/null -w '%{http_code}' localhost:8000/health | grep -q 200; do sleep 15; done
   until grep -qE "ASR_INSTALL(ED|_FAILED)" /root/logs/asr.log; do sleep 5; done
@@ -63,12 +63,19 @@ PY
   NV=$(/root/asr/venv/bin/python -c "import nvidia, os; print(os.path.dirname(nvidia.__path__[0]))")/nvidia
   export LD_LIBRARY_PATH="$NV/cublas/lib:$NV/cudnn/lib:${LD_LIBRARY_PATH}"
   cd /root/asr
-  # a quick check in a child process: a missing CUDA library aborts the process rather than raising
-  if venv/bin/python -c "
-import numpy as np; from faster_whisper import WhisperModel
-m = WhisperModel('${ASR_MODEL:-small.en}', device='cuda', compute_type='float16')
-list(m.transcribe(np.zeros(16000, dtype=np.float32), language='en')[0]); print('cuda ok')" >> /root/logs/asr.log 2>&1
-  then DEV=cuda; else DEV=cpu; fi
+  # check in a child process (a missing CUDA library aborts the process rather than raising), decoding a real audio
+  # file through av like the requests will (av 19 broke faster-whisper's decoder: av is pinned above)
+  venv/bin/python -c "
+import wave; w = wave.open('/root/asr/check.wav', 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(16000)
+w.writeframes(bytes(32000)); w.close()"
+  CHECK="list(m.transcribe('/root/asr/check.wav', language='en', word_timestamps=True)[0])"
+  if venv/bin/python -c "from faster_whisper import WhisperModel
+m = WhisperModel('${ASR_MODEL:-small.en}', device='cuda', compute_type='float16'); $CHECK; print('cuda ok')" >> /root/logs/asr.log 2>&1
+  then DEV=cuda
+  elif venv/bin/python -c "from faster_whisper import WhisperModel
+m = WhisperModel('${ASR_MODEL:-small.en}', device='cpu', compute_type='int8'); $CHECK; print('cpu ok')" >> /root/logs/asr.log 2>&1
+  then DEV=cpu
+  else echo ASR_BROKEN >> /root/logs/asr.log; exit 0; fi
   echo "ASR_START $DEV" >> /root/logs/asr.log
   ASR_DEV=$DEV venv/bin/python -m uvicorn server:app --host 0.0.0.0 --port 8002 --app-dir /root/asr \
       --log-level warning --no-access-log >> /root/logs/asr.log 2>&1
