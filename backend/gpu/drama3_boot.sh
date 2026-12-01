@@ -19,7 +19,8 @@ selfdestruct() {
   until curl -s -o /dev/null -w '%{http_code}' localhost:8000/health | grep -q 200; do sleep 20; done
   while true; do
     u=$(nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits | head -1 | tr -d ' ')
-    if [ "${u:-0}" -lt 3 ]; then idle=$((idle+30)); else idle=0; fi
+    asr_recent=$(find /root/logs/asr.last -newermt '90 seconds ago' 2>/dev/null)   # word timings in progress
+    if [ "${u:-0}" -lt 3 ] && [ -z "$asr_recent" ]; then idle=$((idle+30)); else idle=0; fi
     if [ $idle -ge ${POD_IDLE_SECONDS:-600} ]; then echo "idle ${idle}s: deleting pod"; selfdestruct; fi
     sleep 30
   done ) &
@@ -46,6 +47,7 @@ def health():
     return {"ok": True, "device": DEV, "model": NAME}
 @app.post("/transcribe")
 async def transcribe(req: Request):
+    open("/root/logs/asr.last", "w").close()        # activity for the idle watchdog (GPU % barely moves for ASR)
     data = await req.body()
     def run():
         segs, _ = model.transcribe(io.BytesIO(data), word_timestamps=True, language="en", beam_size=1, vad_filter=False)

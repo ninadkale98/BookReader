@@ -427,8 +427,10 @@ class Transcriber:
                 if r.status_code == 200:
                     self.remote += 1
                     return [NS(start=a, end=b, word=w) for a, b, w in r.json()["words"]]
-            except (httpx.HTTPError, ValueError, KeyError):
-                pass
+                why = f"HTTP {r.status_code} {r.text[:120]!r}"
+            except (httpx.HTTPError, ValueError, KeyError) as e:
+                why = repr(e)[:160]
+            log.warning("GPU recognizer unavailable (%s) — this CPU for 30 s", why)
             self.down_until = time.time() + 30                     # try the GPU again in a bit
         self.local += 1
         segs, _ = asr().transcribe(str(wav), word_timestamps=True, language="en", beam_size=1, vad_filter=False)
