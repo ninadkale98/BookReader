@@ -25,6 +25,8 @@ def test_grace_then_delete(monkeypatch):
 
     state = FakeSupa(queued=False)
     monkeypatch.setattr(narration, "Supabase", lambda: state)
+    monkeypatch.setattr(narration, "_DB", None)
+    monkeypatch.setattr(narration, "_CHECKED", (0.0, False))
     monkeypatch.setattr(narration, "delete_pod", fake_delete)
     monkeypatch.setattr(narration, "POD_GRACE", 300)
     narration._POD, narration._IDLE_AT = {"id": "p1", "base": "x", "price": 4.39}, None
@@ -35,6 +37,7 @@ def test_grace_then_delete(monkeypatch):
     assert narration._POD and not deleted
 
     narration._IDLE_AT = time.time() - 301             # grace over
+    narration._CHECKED = (0.0, False)
     run(narration.release_pod())
     assert deleted == ["p1"] and narration._POD is None and narration._IDLE_AT is None
 
@@ -46,6 +49,8 @@ def test_queued_book_keeps_pod_and_force_deletes(monkeypatch):
         deleted.append(pod)
 
     monkeypatch.setattr(narration, "Supabase", lambda: FakeSupa(queued=True))
+    monkeypatch.setattr(narration, "_DB", None)
+    monkeypatch.setattr(narration, "_CHECKED", (0.0, False))
     monkeypatch.setattr(narration, "delete_pod", fake_delete)
     narration._POD, narration._IDLE_AT = {"id": "p2", "base": "x", "price": 4.39}, time.time() - 9999
     run(narration.release_pod())                       # a queued book wins over an expired grace

@@ -501,6 +501,16 @@ async def spent_today(db: Supabase) -> float:
 _POD: dict | None = None                     # {"id", "base", "price"}
 _IDLE_AT: float | None = None                # when the warm GPU ran out of queued books (and timings)
 _MARKED_AT = 0.0                             # last pod_warm_until write
+_CHECKED: tuple[float, bool] = (0.0, False)  # last "is a book queued?" check (the worker asks every few seconds)
+_DB: Supabase | None = None
+
+
+def _db() -> Supabase:
+    """One shared client for the pod bookkeeping (a new client per call leaked connections)."""
+    global _DB
+    if _DB is None:
+        _DB = Supabase()
+    return _DB
 _BACKGROUND: set[asyncio.Task] = set()
 POD_MAX_MINUTES = int(os.environ.get("POD_MAX_MINUTES", "240"))
 POD_GRACE = int(os.environ.get("POD_GRACE_SECONDS", "300"))
@@ -513,12 +523,16 @@ def busy() -> bool:
 
 
 async def release_pod(force: bool = False) -> None:
-    """Delete the warm GPU — unless a book is queued, or it went idle less than POD_GRACE seconds ago."""
-    global _POD, _IDLE_AT
+    """Delete the warm GPU — unless a book is queued, timings still use it, or it went idle less than POD_GRACE
+    seconds ago. The worker loop calls this every few seconds, so the queue check is cached for 15 s."""
+    global _POD, _IDLE_AT, _CHECKED
     if _POD is None:
         return
     if not force:
-        queued = await Supabase().select("narration_jobs", {"status": "eq.queued", "select": "id", "limit": "1"})
+        if time.time() - _CHECKED[0] > 15:
+            _CHECKED = (time.time(), bool(await _db().select("narration_jobs",
+                                                              {"status": "eq.queued", "select": "id", "limit": "1"})))
+        queued = _CHECKED[1]
         if queued or _BACKGROUND:                                  # a queued book, or timings using its recognizer
             _IDLE_AT = None
             if time.time() - _MARKED_AT > 60:
@@ -532,6 +546,9 @@ async def release_pod(force: bool = False) -> None:
             await _mark_warm(_IDLE_AT + POD_GRACE)
             return
         if time.time() - _IDLE_AT < POD_GRACE:
+            return
+        if await _db().select("narration_jobs", {"status": "eq.queued", "select": "id", "limit": "1"}):
+            _CHECKED = (time.time(), True)                         # a book arrived just now: keep it
             return
     async with httpx.AsyncClient(timeout=60) as http:
         await delete_pod(http, _POD["id"])
@@ -547,7 +564,7 @@ async def _mark_warm(until: float | None) -> None:
     _MARKED_AT = time.time() if until else 0.0
     when = dt.datetime.fromtimestamp(until, dt.timezone.utc).isoformat() if until else None
     try:
-        await Supabase().update("narration_jobs", {"id": f"eq.{_POD['job']}"}, {"pod_warm_until": when})
+        await _db().update("narration_jobs", {"id": f"eq.{_POD['job']}"}, {"pod_warm_until": when})
     except Exception:                                               # noqa: BLE001 — advisory only
         log.warning("couldn't mark pod %s warm", _POD["id"])
 
@@ -718,13 +735,15 @@ async def process(db: Supabase, job: dict) -> None:
 
     # 4: the CPU half in the background — the GPU moves on to the next queued book meanwhile
     asr_url = f"https://{_POD['id']}-8002.proxy.runpod.net" if _POD else None
-    task = asyncio.create_task(_finish(db, job, book, pieces, text_by_n, clips, tmp, progress, asr_url))
+    task = asyncio.create_task(_finish(db, job, book, pieces, text_by_n, clips, tmp, progress, asr_url,
+                                       price, round(gpu_s / 3600 * price + ai_cost, 4)))
     _BACKGROUND.add(task)
     task.add_done_callback(_BACKGROUND.discard)
     await release_pod()                     # kept warm for a queued book, for these timings, then a grace period
 
 
-async def _finish(db, job, book, pieces, text_by_n, clips, tmp, progress, asr_url: str | None = None) -> None:
+async def _finish(db, job, book, pieces, text_by_n, clips, tmp, progress, asr_url: str | None = None,
+                  gpu_price: float = 0.0, voice_cost: float = 0.0) -> None:
     """Paragraphs → word timings → storage → narrations; marks the job done / failed. Paragraphs run in parallel;
     timings come from the GPU's speech recognizer while it's there (Transcriber)."""
     try:
@@ -772,6 +791,9 @@ async def _finish(db, job, book, pieces, text_by_n, clips, tmp, progress, asr_ur
         await asyncio.gather(*(one(n, ps) for n, ps in sorted(by_para.items())))
         log.info("book %s timings: %d paragraphs in %.1f min (%d on the GPU, %d on this CPU)",
                  book["id"], made, (time.time() - t0) / 60, tx.remote, tx.local)
+        if tx.remote:                                              # the GPU minutes the timings kept the pod for
+            await db.update("narration_jobs", {"id": f"eq.{job['id']}"},
+                            {"cost_usd": round(voice_cost + (time.time() - t0) / 3600 * gpu_price, 4)})
         await progress(stage="done", paragraphs=len(by_para), done=made, skipped=skipped)
         log.info("book %s narrated: %d paragraphs, %d skipped", book["id"], made, skipped)
         if made == 0:

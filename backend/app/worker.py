@@ -147,7 +147,10 @@ async def loop(stop: threading.Event | None = None, idle_exit: float = 0) -> Non
             elif _n.busy():                                        # timings in the background / warm GPU
                 last_busy = time.time()
                 if _n._POD is not None:
-                    await _n.release_pod()                         # queue empty past the grace → let it go
+                    try:
+                        await _n.release_pod()                     # queue empty past the grace → let it go
+                    except Exception:                              # noqa: BLE001 — never crash the worker (clips!)
+                        log.exception("release_pod failed — will retry")
                 await asyncio.sleep(POLL_SECONDS)
             else:
                 if idle_exit and time.time() - last_busy > idle_exit:
