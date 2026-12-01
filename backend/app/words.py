@@ -5,6 +5,8 @@ POST /words/card   {word, sentence?, book_id?, language?} → {card}
     The generic card is made once per (word, language) by deepseek-flash and shared by everyone (table word_cards);
     "in_context" (what it means in THIS sentence) is per request and never cached.
 POST /words/image  {word, sentence?} → {path}   picture for the word, shared: book-assets/words/<word>.jpg
+POST /words/card/vote {word, language?, vote: like|dislike} → {kept, remade}
+    like: the shared card is kept for good. dislike: a card nobody liked is cleared and made again next time.
 """
 from __future__ import annotations
 
@@ -79,21 +81,29 @@ async def word_card(body: CardIn, user: User = Depends(current_user)):
     if lang.lower() == "english":
         lang = ""
     db, cost = supa(), 0.0
-    rows = await db.select("word_cards", {"word": f"eq.{word}", "language": f"eq.{lang}", "select": "card,image_path"})
-    if rows:
-        card = dict(rows[0]["card"]); card["image_path"] = rows[0].get("image_path")
+    rows = await db.select("word_cards", {"word": f"eq.{word}", "language": f"eq.{lang}", "select": "card,image_path,liked,disliked_card"})
+    if rows and rows[0]["card"]:                                   # an empty card = disliked: make it again
+        card = dict(rows[0]["card"]); card["image_path"] = rows[0].get("image_path"); card["liked"] = rows[0]["liked"]
     else:
         await _budget_ok(user)
+        prev = rows[0].get("disliked_card") if rows else None
         card, c = await _ask(CARD_SYSTEM.replace("TARGET_LANGUAGE", lang or "none (return null)"),
-                             f"Word: {body.word.strip()}" + (f"\nSeen in: {body.sentence}" if body.sentence else ""), 500)
+                             f"Word: {body.word.strip()}" + (f"\nSeen in: {body.sentence}" if body.sentence else "")
+                             + (f"\nA reader found this earlier card unhelpful — make a clearly better, different one "
+                                f"(simpler meaning, fresher examples): {json.dumps(prev)[:1500]}" if prev else ""), 500)
         cost += c
         card = {k: card.get(k) for k in ("word", "part_of_speech", "meaning", "etymology", "similar", "examples",
                                           "translation")}
         card["word"] = card.get("word") or word
         if not lang:
             card["translation"] = None
-        await db.insert("word_cards", {"word": word, "language": lang, "card": card}, returning=False)
-        card["image_path"] = None
+        if rows:                                                   # keep the row (and its picture), new text
+            await db.update("word_cards", {"word": f"eq.{word}", "language": f"eq.{lang}"}, {"card": card})
+            card["image_path"] = rows[0].get("image_path")
+        else:
+            await db.insert("word_cards", {"word": word, "language": lang, "card": card}, returning=False)
+            card["image_path"] = None
+        card["liked"] = False
     if body.sentence:
         await _budget_ok(user)
         ctx, c = await _ask(CONTEXT_SYSTEM, f"Word: {body.word.strip()}\nSentence: {body.sentence}", 120)
@@ -103,6 +113,38 @@ async def word_card(body: CardIn, user: User = Depends(current_user)):
         await db.insert("usage_events", {"user_id": user.id, "book_id": body.book_id, "kind": "word_card",
                                          "model": CHAT_MODEL, "units": 1, "cost_usd": round(cost, 6)}, returning=False)
     return {"card": card}
+
+
+class VoteIn(BaseModel):
+    word: str = Field(min_length=1, max_length=60)
+    language: str | None = Field(default=None, max_length=40)
+    vote: str = Field(pattern="^(like|dislike)$")
+
+
+@router.post("/words/card/vote")
+async def word_card_vote(body: VoteIn, user: User = Depends(current_user)):
+    """Like: the shared card is kept for good. Dislike: a card nobody has liked is cleared, so the next request makes
+    a new one (the picture stays). A liked card is never cleared — the dislike is only counted."""
+    word = norm(body.word)
+    lang = (body.language or "").strip()
+    if lang.lower() == "english":
+        lang = ""
+    db = supa()
+    rows = await db.select("word_cards", {"word": f"eq.{word}", "language": f"eq.{lang}",
+                                          "select": "card,liked,likes,dislikes,remade"})
+    if not rows:
+        raise HTTPException(404, "no card for this word yet")
+    r = rows[0]
+    key = {"word": f"eq.{word}", "language": f"eq.{lang}"}
+    if body.vote == "like":
+        await db.update("word_cards", key, {"liked": True, "likes": r["likes"] + 1})
+        return {"kept": True, "remade": False}
+    if r["liked"]:
+        await db.update("word_cards", key, {"dislikes": r["dislikes"] + 1})
+        return {"kept": True, "remade": False}
+    await db.update("word_cards", key, {"card": {}, "disliked_card": r["card"], "dislikes": r["dislikes"] + 1,
+                                        "remade": r["remade"] + 1})
+    return {"kept": False, "remade": True}
 
 
 CAPTION_SYSTEM = """A reading app shows a picture to explain a word. Write ONE short, warm sentence (max 30 words,

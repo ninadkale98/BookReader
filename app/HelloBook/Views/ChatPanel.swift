@@ -253,6 +253,7 @@ struct ChatPanel: View {
     @State private var draft = ""
     @State private var drag: CGFloat = 0
     @FocusState private var typing: Bool
+    @State private var keyboard: CGFloat = 0           // iPhone/iPad: how much of the panel the keyboard covers
 
     var body: some View {
         GeometryReader { g in
@@ -268,6 +269,7 @@ struct ChatPanel: View {
                     }
                     inputBar
                 }
+                .padding(.bottom, keyboard)                    // the reader screen ignores the keyboard: lift the bar ourselves
                 .frame(maxWidth: 760)
                 .frame(height: g.size.height * 0.86 + g.safeAreaInsets.bottom)
                 .background(Theme.sheet, in: UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24))
@@ -280,11 +282,26 @@ struct ChatPanel: View {
             .ignoresSafeArea(edges: .bottom)
         }
         .transition(.move(edge: .bottom))
+        #if os(iOS)
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { n in
+            guard let end = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
+                  let screen = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.screen }).first
+            else { return }
+            withAnimation(.easeOut(duration: 0.25)) { keyboard = max(0, screen.bounds.height - end.minY) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+            withAnimation(.easeOut(duration: 0.25)) { keyboard = 0 }
+        }
+        #endif
     }
 
     private var header: some View {
         ZStack(alignment: .trailing) {
-            headerText.frame(maxWidth: .infinity)
+            headerText.frame(maxWidth: .infinity).padding(.horizontal, 64)
+            HStack {
+                CloseButton { chat.close() }.padding(.leading, 16)
+                Spacer()
+            }
             if !chat.talkMode {
                 Button { Task { await chat.startTalk() } } label: {
                     Label("Talk", systemImage: "headphones").font(Theme.ui(13, .medium)).foregroundStyle(Theme.accent)
@@ -421,6 +438,7 @@ struct ChatPanel: View {
         HStack(spacing: 10) {
             TextField("Ask a question", text: $draft, axis: .vertical)
                 .font(Theme.ui(16)).lineLimit(1...4).focused($typing)
+                .accessibilityIdentifier("askField")
                 .padding(.horizontal, 14).padding(.vertical, 10)
                 .background(Theme.input, in: RoundedRectangle(cornerRadius: 20))
                 .onSubmit(sendDraft)
@@ -440,7 +458,7 @@ struct ChatPanel: View {
                     .accessibilityLabel("Hold to talk")
             }
         }
-        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 28)
+        .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, typing ? 10 : 28)
         .disabled(chat.phase == .answering || chat.phase == .hearing)
     }
 

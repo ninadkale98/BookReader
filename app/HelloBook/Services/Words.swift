@@ -12,8 +12,9 @@ struct WordCard: Codable, Hashable {
     var translation: String?
     var imagePath: String?
     var imageCaption: String?       // "In the picture, … — that's what X means"
+    var liked: Bool?                // a reader liked this shared card: it's kept for everyone
     enum CodingKeys: String, CodingKey {
-        case word, meaning, etymology, similar, examples, translation
+        case word, meaning, etymology, similar, examples, translation, liked
         case partOfSpeech = "part_of_speech", inContext = "in_context", imagePath = "image_path"
         case imageCaption = "image_caption"
     }
@@ -45,6 +46,14 @@ extension API {
         let data = try await post("words/card", Body(word: word, sentence: sentence.map { String($0.prefix(1000)) },
                                                      book_id: bookId?.uuidString.lowercased(), language: language))
         return try JSONDecoder().decode(R.self, from: data).card
+    }
+
+    /// 👍 keeps the shared card for everyone; 👎 (on a card nobody liked) has a new one made → true if remade.
+    func wordCardVote(_ word: String, language: String?, like: Bool) async throws -> Bool {
+        struct Body: Encodable { let word: String; let language: String?; let vote: String }
+        struct R: Decodable { let remade: Bool }
+        let data = try await post("words/card/vote", Body(word: word, language: language, vote: like ? "like" : "dislike"))
+        return try JSONDecoder().decode(R.self, from: data).remade
     }
 
     /// The word spoken by Vincent (made once, shared) → storage path of a WAV.

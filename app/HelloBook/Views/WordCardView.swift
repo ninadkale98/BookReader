@@ -23,6 +23,8 @@ struct WordCardView: View {
     @State private var pickLanguage = false
     @State private var wordPlayer: AVAudioPlayer?
     @State private var talking = false
+    @State private var vote: Vote?
+    private enum Vote { case liked, disliked, remaking, remade }
 
     init(request: WordCardRequest, askAI: @escaping (WordCard) -> Void) {
         self.request = request; self.saved = nil; self.askAI = askAI
@@ -63,7 +65,7 @@ struct WordCardView: View {
                 card = nil
                 Task { await load() }
             }
-            .presentationBackground(Theme.sheet)
+            .hbSheet([.medium, .large])
         }
     }
 
@@ -99,7 +101,7 @@ struct WordCardView: View {
                     if let caption {
                         section("In the picture") { Text(caption.replacingOccurrences(of: "In the picture, ", with: "").capitalizedFirst) }
                     }
-                    if let card { details(card) }
+                    if let card { details(card); feedback(card) }
                     else if let error {
                         Text(error).font(Theme.ui(15)).foregroundStyle(Color(hex: 0xE08A7B))
                         Button("Try again") { Task { await load() } }.buttonStyle(PillButton(filled: false))
@@ -107,6 +109,53 @@ struct WordCardView: View {
                         HStack(spacing: 10) { ProgressView().tint(Theme.secondary); Text("Making the card…") }
                             .font(Theme.ui(15)).foregroundStyle(Theme.secondary)
                     }
+    }
+
+    /// 👍 / 👎 — cards are shared by everyone: a like keeps this one for good, a dislike has a better one made.
+    @ViewBuilder private func feedback(_ card: WordCard) -> some View {
+        HStack(spacing: 12) {
+            switch vote {
+            case .liked?:
+                Label("Thanks! Everyone will see this card.", systemImage: "hand.thumbsup.fill").foregroundStyle(Theme.accent)
+            case .disliked?:
+                Label("Thanks — noted.", systemImage: "hand.thumbsdown.fill").foregroundStyle(Theme.secondary)
+            case .remaking?:
+                ProgressView().tint(Theme.secondary)
+                Text("Making a better card…").foregroundStyle(Theme.secondary)
+            case .remade?:
+                Label("Here’s a new card.", systemImage: "sparkles").foregroundStyle(Theme.accent)
+            case nil:
+                Text("Was this card helpful?").foregroundStyle(Theme.secondary)
+                Spacer()
+                voteButton("hand.thumbsup", "Helpful") { await send(like: true) }
+                voteButton("hand.thumbsdown", "Not helpful") { await send(like: false) }
+            }
+        }
+        .font(Theme.ui(15))
+        .padding(.top, 4)
+    }
+
+    private func voteButton(_ icon: String, _ label: String, _ action: @escaping () async -> Void) -> some View {
+        Button { Task { await action() } } label: {
+            Image(systemName: icon).font(.system(size: 17)).foregroundStyle(Theme.text)
+                .frame(width: 44, height: 44).glass(Circle())
+        }
+        .buttonStyle(.plain).accessibilityLabel(label)
+    }
+
+    private func send(like: Bool) async {
+        let w = request?.word ?? entry?.term ?? saved?.word ?? word
+        vote = like ? .liked : .disliked
+        guard let remade = try? await model.api.wordCardVote(w, language: model.myLanguage, like: like), remade else { return }
+        vote = .remaking
+        if let saved {                                   // a saved word shows its own copy: fetch the new shared card
+            if let fresh = try? await model.api.wordCard(saved.word, sentence: saved.sentence, bookId: nil,
+                                                         language: model.myLanguage) { card = fresh }
+        } else {
+            card = nil
+            await load()
+        }
+        vote = .remade
     }
 
     private var header: some View {
@@ -216,7 +265,7 @@ struct WordCardView: View {
                 model.words.usedWell(list: entry?.bundleId ?? "mine", word: w)
             }
             .environmentObject(model)
-            .presentationBackground(Theme.sheet)
+            .hbSheet(close: false)                                   // Talk has its own end button
         }
     }
 

@@ -90,13 +90,13 @@ struct RootView: View {
                 if let e = w.entry { WordCardView(entry: e) } else if let s = w.saved { WordCardView(saved: s) }
             }
             .environmentObject(model)
-            .presentationBackground(Theme.sheet)
+            .hbSheet()
         }
         #if os(iOS)
         .fullScreenCover(isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } })) { importSheet }
         #else
         .sheet(isPresented: Binding(get: { importing != nil }, set: { if !$0 { importing = nil } })) {
-            importSheet.frame(minWidth: 480, minHeight: 560)
+            importSheet.hbSheet(close: false, width: 480)          // fits inside the window
         }
         #endif
         .nightReading()

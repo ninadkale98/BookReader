@@ -30,7 +30,7 @@ OmniVoice weights are CC-BY-NC → personal use only.
 
 ## Talk mode + word pronunciation (built 2026-11-29, not pushed yet)
 - Voice: **HeyGen Voice 1.0 Turbo, "Vincent"** via **OpenRouter** (`OPENROUTER_API_KEY`; $4 / 1M characters ≈ $0.0014
-  per spoken answer; measured ≈0.7–0.9 s to first sound). No device voice anywhere (user decision).
+  per spoken answer; measured ≈0.7–0.9 s to first sound). No device voice for AI answers (user decision). Book narration: a paragraph without narration is read by the device's own voice (Narrator `synthesize`, user 2026-12-01).
 - Backend: `POST /speech {text}` streams PCM 44.1 kHz mono; `GET /words/say?word=` saves `words/audio/<word>.wav`
   once (shared). `/chat` takes `talk: true` → spoken-style answers (2–4 sentences, may ask back, no pictures).
 - App: AI panel → **Talk** (headphones) or AirPods double press. `TalkEngine`: AVAudioEngine with voice processing

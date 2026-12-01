@@ -178,6 +178,10 @@ run in the background. With nothing queued, the pod stays warm for POD_GRACE_SEC
 after doesn't pay for a fresh boot (~6 min, ~$0.45), then it is deleted. A worker without the warm pod doesn't claim
 while another worker's job heartbeated in the last grace + 2 min. Each job records the pod it used (`pod_id`).
 
+**Gaps:** a paragraph without narration (skipped by the timing check, or a failed job) is read in the app by the
+device's own voice: AVSpeechSynthesizer writes it to a temporary file, and each word's start is how much audio was
+written when the voice reported the word, so it plays in the same queue with the word highlight (user, 2026-12-01).
+
 **Known limits / next:**
 - The voice library and character voices are OmniVoice designs (CC-BY-NC): regenerate with a commercial designer
   (Qwen3-TTS VoiceDesign, Apache, same SGLang-Omni) before a public launch.

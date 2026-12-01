@@ -1,8 +1,9 @@
 import AVFoundation
 import Foundation
 
-/// Listen / Read aloud — ONLY the book's narrator (VoiceStudio clips, backend/scripts/narrate.py) with exact word
-/// timings. No built-in device voice anywhere (user, 2026-11-29): a part that isn't narrated yet says so on screen.
+/// Listen / Read aloud — the book's narrator (full-cast clips, backend/app/narration.py) with exact word timings.
+/// A paragraph without narration is read by the device's own voice instead (user, 2026-12-01): Apple's voice writes it
+/// to a temporary audio file with word timings, so it plays in the same queue (highlight, speed, sleep timer).
 /// `word` is the word being spoken, as a range in the book's text, so the reader can highlight and follow it.
 ///
 /// Listen plays through a queue: the next paragraph is always loaded while the current one plays (no loading gap),
@@ -75,6 +76,7 @@ final class Narrator: NSObject, ObservableObject {
     }
 
     private func url(for path: String) async -> URL? {
+        if path.hasPrefix("file://") { return URL(string: path) }          // the device voice's own file
         if let u = urls[path] { return u }
         let u = await sign?(path)
         if let u { urls[path] = u }
@@ -89,12 +91,15 @@ final class Narrator: NSObject, ObservableObject {
     func say(_ text: String, range: NSRange, slow: Bool = false, paragraph: Paragraph? = nil) {
         stop()
         activateAudio()
-        guard let p = paragraph, let clip = clips[p.n] else { tell("This part isn’t narrated yet."); return }
+        guard let p = paragraph else { tell("Select some text in the book to hear it."); return }
         let local = NSRange(location: range.location - p.range.location - p.prefix, length: range.length)
-        let inside = clip.words.filter { NSIntersectionRange(NSRange(location: $0[2], length: $0[3]), local).length > 0 }
-        guard let first = inside.first, let last = inside.last else { tell("This part isn’t narrated yet."); return }
         let s = session
         Task {
+            var found = clip(p.n)
+            if found == nil { found = await synthesize(p) }
+            guard s == session, let clip = found else { return }
+            let inside = clip.words.filter { NSIntersectionRange(NSRange(location: $0[2], length: $0[3]), local).length > 0 }
+            guard let first = inside.first, let last = inside.last else { return }
             guard let url = await url(for: clip.path), s == session else { return }
             let item = AVPlayerItem(url: url)
             item.audioTimePitchAlgorithm = .spectral
@@ -126,6 +131,45 @@ final class Narrator: NSObject, ObservableObject {
         once?.pause()
         once = nil
         word = nil
+    }
+
+    // MARK: - The device's voice, for paragraphs without narration
+    private let synth = AVSpeechSynthesizer()
+    private var localClips: [Int: NarrationClip] = [:]
+    private var toldDeviceVoice = false
+
+    private func clip(_ n: Int) -> NarrationClip? { clips[n] ?? localClips[n] }
+
+    private static func speakable(_ text: String) -> Bool { text.contains { $0.isLetter || $0.isNumber } }
+
+    /// The best English voice on the device (premium / enhanced if downloaded).
+    private static let deviceVoice: AVSpeechSynthesisVoice? = {
+        let en = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") }
+        return en.first { $0.quality == .premium && $0.language == "en-US" } ?? en.first { $0.quality == .premium }
+            ?? en.first { $0.quality == .enhanced && $0.language == "en-US" } ?? en.first { $0.quality == .enhanced }
+            ?? AVSpeechSynthesisVoice(language: "en-US")
+    }()
+
+    /// Paragraph → a temporary audio file + word timings (word starts = how much audio was written when Apple's
+    /// voice reported the word). Nil when there's nothing to say or the voice fails.
+    private func synthesize(_ p: Paragraph) async -> NarrationClip? {
+        if let c = localClips[p.n] { return c }
+        guard Self.speakable(p.text) else { return nil }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("hb-voice-\(p.n)-\(UUID().uuidString.prefix(8)).caf")
+        let job = DeviceVoiceJob(url: url)
+        synth.delegate = job
+        let u = AVSpeechUtterance(string: p.text)
+        u.voice = Self.deviceVoice
+        let ok: Bool = await withCheckedContinuation { cont in
+            job.done = { cont.resume(returning: $0) }
+            synth.write(u, toBufferCallback: { job.add($0) }, toMarkerCallback: { _ in })
+            Task { try? await Task.sleep(for: .seconds(60)); job.finish(false) }      // never hang Listen
+        }
+        synth.delegate = nil
+        guard ok, let made = job.result() else { return nil }
+        let clip = NarrationClip(n: p.n, path: url.absoluteString, duration: made.duration, words: made.words)
+        localClips[p.n] = clip
+        return clip
     }
 
     // MARK: - Listen
@@ -235,7 +279,7 @@ final class Narrator: NSObject, ObservableObject {
         while true {
             let p = buffer.isEmpty ? next?() : buffer.removeFirst()
             guard let p else { return nil }
-            if clips[p.n] != nil { misses = 0; return p }
+            if clips[p.n] != nil || Self.speakable(p.text) { misses = 0; return p }
             misses += 1
             if misses > 3 { notNarrated = true; return nil }
         }
@@ -244,7 +288,7 @@ final class Narrator: NSObject, ObservableObject {
     /// Leading silence (s) of the paragraph that will follow, without consuming it.
     private func nextLead() -> Double {
         if buffer.isEmpty, let p = next?() { buffer.append(p) }
-        guard let p = buffer.first, let c = clips[p.n], let w = c.words.first else { return 0.25 }
+        guard let p = buffer.first, let c = clip(p.n), let w = c.words.first else { return 0.25 }
         return Double(w[0]) / 1000
     }
 
@@ -262,7 +306,14 @@ final class Narrator: NSObject, ObservableObject {
         let first = enqueuedCount == 0
         enqueuedCount += 1
         Task {
-            let url = await url(for: clips[p.n]!.path)
+            var c = clip(p.n)
+            if c == nil {                                  // not narrated: the device's voice reads this paragraph
+                c = await synthesize(p)
+                if c != nil, !toldDeviceVoice { toldDeviceVoice = true; tell("No narration here yet — your device’s voice reads it.") }
+            }
+            guard s == session, isPlaying else { return }
+            guard let c else { filling = false; enqueuedCount -= 1; fill(); return }    // nothing to say: next one
+            let url = await url(for: c.path)
             guard s == session, isPlaying else { return }
             filling = false
             guard let url else { stop(); tell("Couldn’t load the narration. Check your connection."); return }
@@ -272,7 +323,7 @@ final class Narrator: NSObject, ObservableObject {
     }
 
     private func enqueue(_ p: Paragraph, url: URL, first: Bool) {
-        guard let clip = clips[p.n] else { return }
+        guard let clip = clip(p.n) else { return }
         let startMs = first && p.startAt > 0 ? (clip.words.first { $0[2] >= p.startAt - p.prefix }?[0] ?? 0) : 0
         let item = AVPlayerItem(url: url)
         item.audioTimePitchAlgorithm = .spectral          // faster/slower without a chipmunk voice
@@ -364,6 +415,68 @@ final class Narrator: NSObject, ObservableObject {
                 queue.volume = max(0, 1 - Float(step) / 40)
                 if step >= 40 { t.invalidate(); self.stop(); self.sleep = .off }
             }
+        }
+    }
+}
+
+
+/// One paragraph being written by Apple's voice: audio → file, and each word's start (frames written when the voice
+/// reports the word — the callbacks arrive in order with the audio).
+private final class DeviceVoiceJob: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
+    let url: URL
+    var done: ((Bool) -> Void)?
+    private let lock = NSLock()
+    private var file: AVAudioFile?
+    private var frames: AVAudioFramePosition = 0
+    private var rate: Double = 22_050
+    private var starts: [(AVAudioFramePosition, NSRange)] = []
+    private var finished = false
+
+    init(url: URL) { self.url = url }
+
+    func add(_ buffer: AVAudioBuffer) {
+        guard let pcm = buffer as? AVAudioPCMBuffer else { return }
+        if pcm.frameLength == 0 { finish(true); return }               // the end
+        let ok: Bool = lock.withLock {
+            guard !finished else { return true }
+            do {
+                if file == nil {
+                    rate = pcm.format.sampleRate
+                    file = try AVAudioFile(forWriting: url, settings: pcm.format.settings,
+                                           commonFormat: pcm.format.commonFormat, interleaved: pcm.format.isInterleaved)
+                }
+                try file?.write(from: pcm)
+                frames += AVAudioFramePosition(pcm.frameLength)
+                return true
+            } catch { return false }
+        }
+        if !ok { finish(false) }
+    }
+
+    func speechSynthesizer(_ s: AVSpeechSynthesizer, willSpeakRangeOfSpeechString r: NSRange, utterance: AVSpeechUtterance) {
+        lock.withLock { starts.append((frames, r)) }
+    }
+
+    func finish(_ ok: Bool) {
+        let call: ((Bool) -> Void)? = lock.withLock {
+            guard !finished else { return nil }
+            finished = true
+            file = nil                                                   // closes the file
+            return done
+        }
+        call?(ok && frames > 0)
+    }
+
+    /// (duration s, words [start_ms, end_ms, char_offset, char_len]) — a word ends where the next one starts.
+    func result() -> (duration: Double, words: [[Int]])? {
+        lock.withLock {
+            guard frames > 0 else { return nil }
+            let total = Int(Double(frames) / rate * 1000)
+            let ms = starts.map { Int(Double($0.0) / rate * 1000) }
+            let words = starts.indices.map { i in
+                [ms[i], i + 1 < ms.count ? ms[i + 1] : total, starts[i].1.location, starts[i].1.length]
+            }
+            return (Double(total) / 1000, words)
         }
     }
 }

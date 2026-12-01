@@ -175,15 +175,13 @@ struct ReaderScreen: View {
             }
         }
         .environmentObject(model)
-        .presentationDetents([.large])
-        .presentationBackground(Theme.sheet)
+        .hbSheet()
     }
 
     private var settingsSheet: some View {
         SettingsSheet(book: book, content: content, position: lastPos ?? model.positions[book.id])
             .environmentObject(model)
-            .presentationDetents([.medium, .large])
-            .presentationBackground(Theme.sheet)
+            .hbSheet([.medium, .large])
     }
 
     @ViewBuilder private var contentsSheet: some View {
@@ -193,8 +191,7 @@ struct ReaderScreen: View {
                 showContents = false
             }
             .environmentObject(model)
-            .presentationDetents([.large])
-            .presentationBackground(Theme.sheet)
+            .hbSheet()
         }
     }
 
@@ -206,8 +203,7 @@ struct ReaderScreen: View {
             }
         })
         .environmentObject(model)
-        .presentationDetents([.large])
-        .presentationBackground(Theme.sheet)
+        .hbSheet()
     }
 
     private func personSheet(_ pc: PersonAsk) -> some View {
@@ -218,8 +214,7 @@ struct ReaderScreen: View {
             }
         }
         .environmentObject(model)
-        .presentationDetents([.medium, .large])
-        .presentationBackground(Theme.sheet)
+        .hbSheet([.medium, .large])
     }
 
     /// People met so far (cached on the server; cheap). Only for stories.
@@ -239,8 +234,7 @@ struct ReaderScreen: View {
             askLanguage = nil
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { translate(ask.sel) }
         }
-        .presentationDetents([.medium, .large])
-        .presentationBackground(Theme.sheet)
+        .hbSheet([.medium, .large])
     }
 
     /// Night reading: the chosen screen brightness while this book is open; the reader's own brightness comes back

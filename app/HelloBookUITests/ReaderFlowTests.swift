@@ -388,4 +388,77 @@ final class ReaderFlowTests: XCTestCase {
         sleep(12)
         shot("ask-ai")
     }
+
+    /// iPhone: the chat's text box stays above the keyboard; ✕ closes the panel.
+    func testChatTypingAndClose() {
+        app.terminate()
+        app.launchArguments = ["-hbOnboarded", "YES", "-hbOpen", "Pride and Prejudice", "-hbJump", "5"]
+        app.launch()
+        XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 25))
+        sleep(5)
+        let text = app.textViews.firstMatch
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.40))
+            .press(forDuration: 1.0, thenDragTo: text.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.47)))
+        let ask = app.menuItems["Ask AI"].exists ? app.menuItems["Ask AI"] : app.buttons["Ask AI"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 5))
+        ask.tap()
+        sleep(10)
+        shot("chat-open")
+        try? app.debugDescription.write(toFile: "/tmp/hb-ui/chat-tree.txt", atomically: true, encoding: .utf8)
+        let field = app.descendants(matching: .any)["askField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 30), "chat input")
+        sleep(8)                                              // let the first answer finish (the bar is disabled meanwhile)
+        field.tap()
+        sleep(1)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "keyboard up")
+        field.typeText("hello")
+        sleep(1)
+        shot("chat-typing")
+        let kb = app.keyboards.firstMatch.frame
+        XCTAssertLessThanOrEqual(field.frame.maxY, kb.minY + 1, "text box above the keyboard")
+        XCTAssertTrue(field.isHittable, "text box can be tapped")
+        app.buttons["close"].firstMatch.tap()
+        sleep(1)
+        XCTAssertFalse(field.exists, "✕ closes the chat")
+    }
+
+    /// Word card: ✕ in the corner, and "Was this card helpful?" 👍 / 👎 (not pressed: the cards are shared).
+    func testWordCardCloseAndVote() {
+        app.terminate()
+        app.launchArguments = ["-hbOnboarded", "YES", "-hbOpen", "Pride and Prejudice", "-hbJump", "5"]   // a long paragraph
+        app.launch()
+        XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 25))
+        sleep(5)
+        let text = app.textViews.firstMatch
+        text.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.42)).press(forDuration: 1.0)
+        let meaning = app.menuItems["Meaning"].exists ? app.menuItems["Meaning"] : app.buttons["Meaning"]
+        XCTAssertTrue(meaning.waitForExistence(timeout: 5))
+        meaning.tap()
+        XCTAssertTrue(app.staticTexts["Was this card helpful?"].waitForExistence(timeout: 30), "helpful row")
+        sleep(2)
+        shot("word-card-chrome")
+        try? app.debugDescription.write(toFile: "/tmp/hb-ui/card-tree.txt", atomically: true, encoding: .utf8)
+        XCTAssertTrue(app.buttons["Helpful"].exists && app.buttons["Not helpful"].exists, "vote buttons")
+        sleep(2)
+        shot("word-card-chrome")
+        XCTAssertTrue(app.buttons["close"].firstMatch.exists, "✕ on the card")
+        app.buttons["close"].firstMatch.tap()
+        sleep(1)
+        XCTAssertFalse(app.staticTexts["Was this card helpful?"].exists, "✕ closes the card")
+    }
+
+    /// A paragraph without narration is read by the device's voice (The Trial ¶7 has none).
+    func testDeviceVoiceFallback() {
+        app.terminate()
+        app.launchArguments = ["-hbOnboarded", "YES", "-hbOpen", "The Trial", "-hbJump", "7"]
+        app.launch()
+        XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 30))
+        sleep(5)
+        app.buttons["Listen"].tap()                          // the ▶ on the side (not in the More menu)
+        let notice = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "No narration here yet")).firstMatch
+        XCTAssertTrue(notice.waitForExistence(timeout: 30), "device voice notice (shown for 3.5 s)")
+        sleep(3)
+        shot("device-voice")
+        XCTAssertTrue(app.buttons["Stop reading"].exists || app.buttons["More"].exists, "still playing")
+    }
 }

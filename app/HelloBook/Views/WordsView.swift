@@ -10,7 +10,7 @@ struct WordsView: View {
             #if os(iOS)
             .fullScreenCover(item: $open) { list in WordFeedView(list: list).environmentObject(model) }
             #else
-            .sheet(item: $open) { list in WordFeedView(list: list).environmentObject(model).frame(minWidth: 520, minHeight: 760) }
+            .sheet(item: $open) { list in WordFeedView(list: list).environmentObject(model).hbSheet(close: false) }   // has its own ✕
             #endif
             #if DEBUG
             .task {

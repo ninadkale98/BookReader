@@ -68,6 +68,10 @@ One scrolling page, in this order:
 ## 6. Data & cost
 - `saved_words` gains: `stage` (new/learning/known), `due_at`, `right_days` (dates answered right), `last_seen`.
   (Replaces today's `known` / `learning` counters.)
+- Word card votes (user, 2026-12-01): every card is shared (one per word + language). Under the card: "Was this card
+  helpful?" 👍 / 👎 (`POST /words/card/vote`). 👍 keeps the card for good (`liked`, counted); 👎 on a card nobody
+  liked clears its text (the picture stays, the old text is kept in `disliked_card`) and a new one is made at once —
+  the AI is told the reader found the old one unhelpful. A 👎 on a liked card is only counted.
 - `word_cards` (shared, made once per word by DeepSeek): `usage` (everyday sentences) and `etymology` for the word
   page.
 - **Feed cards are generated live:** `POST /words/feed` returns the next ~10 cards (fill-the-gap and word-around)

@@ -31,7 +31,7 @@ struct ShelfView: View {
             .padding(24).frame(maxWidth: 760, alignment: .leading).frame(maxWidth: .infinity)
         }
         .background(Theme.background)
-        .sheet(isPresented: $account) { AccountSheet().environmentObject(model) }
+        .sheet(isPresented: $account) { AccountSheet().environmentObject(model).hbSheet([.medium, .large], close: false, width: 480) }
         .refreshable { try? await model.refresh() }
         .task { try? await model.refresh() }
     }

@@ -63,12 +63,12 @@ struct WordFeedView: View {
                 store.usedWell(list: list.key, word: w)
             }
             .environmentObject(model)
-            .presentationBackground(Theme.sheet)
+            .hbSheet(close: false)                                   // Talk has its own end button
         }
         .sheet(isPresented: $browsing) {
             WordBrowseView(list: list, items: items) { open = $0 }
                 .environmentObject(model)
-                .presentationBackground(Theme.sheet)
+                .hbSheet()
         }
     }
 
@@ -245,8 +245,7 @@ struct WordFeedView: View {
             else if let s = item.saved { WordCardView(saved: s) }
         }
         .environmentObject(model)
-        .presentationDetents([.large])
-        .presentationBackground(Theme.sheet)
+        .hbSheet()
     }
 }
 
