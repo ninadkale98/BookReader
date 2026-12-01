@@ -74,7 +74,11 @@ final class ReaderFlowTests: XCTestCase {
     }
 
     func testWordMeaning() {
-        openBook()
+        app.terminate()                                       // a fixed paragraph: a saved position can put a name there
+        app.launchArguments = ["-hbOnboarded", "YES", "-hbOpen", "Pride and Prejudice", "-hbJump", "5"]
+        app.launch()
+        XCTAssertTrue(app.textViews.firstMatch.waitForExistence(timeout: 25))
+        sleep(5)
         let text = app.textViews.firstMatch
         text.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.42)).press(forDuration: 1.0)
         let meaning = app.menuItems["Meaning"].exists ? app.menuItems["Meaning"] : app.buttons["Meaning"]
@@ -82,15 +86,12 @@ final class ReaderFlowTests: XCTestCase {
         shot("word-menu")
         meaning.tap()
         let add = app.buttons["Add to my words"], saved = app.buttons["Saved"]
-        let card = NSPredicate(format: "exists == true")
-        let ready = XCTWaiter.wait(for: [expectation(for: card, evaluatedWith: add), expectation(for: card, evaluatedWith: saved)],
-                                   timeout: 30, enforceOrder: false)
-        XCTAssertTrue(ready == .completed || add.exists || saved.exists, "word card")
+        XCTAssertTrue(add.waitForExistence(timeout: 30) || saved.exists, "word card")
         sleep(6)
         shot("word-card")
         if add.exists { add.tap() }
         XCTAssertTrue(saved.waitForExistence(timeout: 10), "saved")
-        app.swipeDown(velocity: .fast)
+        app.buttons["close"].firstMatch.tap()                 // ✕ closes the card
         sleep(1)
         app.buttons["Back to books"].tap()
         sleep(1)
