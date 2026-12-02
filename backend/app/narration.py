@@ -591,6 +591,7 @@ async def _pod(http: httpx.AsyncClient, db: Supabase, job: dict) -> tuple[dict, 
     _POD = {"id": pod, "base": f"https://{pod}-8000.proxy.runpod.net", "price": price, "job": job["id"]}
     await db.update("narration_jobs", {"id": f"eq.{job['id']}"}, {"pod_id": pod})
     t0 = time.time()
+    bl = ""
     while True:
         try:
             if (await http.get(f"{_POD['base']}/health", timeout=10)).status_code == 200:
@@ -603,12 +604,14 @@ async def _pod(http: httpx.AsyncClient, db: Supabase, job: dict) -> tuple[dict, 
                 raise RuntimeError("GPU boot failed: " + bl[-600:])
         except httpx.HTTPError:
             pass
-        if time.time() - t0 > 25 * 60:
+        # 25 min; 35 when the voice server is already starting (a slow host: the last step was minutes from ready)
+        limit = 35 * 60 if re.search(r"^SERVE_START", bl, re.M) else 25 * 60
+        if time.time() - t0 > limit:
             try:                                                   # keep the reason: the pod (and its log) is deleted next
                 tail = (await http.get(f"https://{pod}-8001.proxy.runpod.net/boot.log", timeout=10)).text[-1200:]
             except httpx.HTTPError:
                 tail = "(boot log unreachable — the container never started: image pull or host problem)"
-            raise RuntimeError("GPU not ready after 25 min. Boot log tail:\n" + tail)
+            raise RuntimeError(f"GPU not ready after {limit // 60} min. Boot log tail:\n" + tail)
         await asyncio.sleep(20)
     log.info("pod %s healthy after %.1f min", pod, (time.time() - t0) / 60)
     return _POD, True
