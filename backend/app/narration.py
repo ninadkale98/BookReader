@@ -318,15 +318,31 @@ def rp_headers() -> dict:
     return {"Authorization": f"Bearer {os.environ['RUNPOD_API_KEY']}"}
 
 
+# Runpod network volume with the voice model, Whisper and the Python packages already on it (drama3_boot.sh caches
+# them under /workspace): a GPU starts in ~2–3 min instead of downloading everything (7–14 min). It lives in one data
+# center, so the GPU is asked for there first; if that data center has no free GPU, one starts anywhere without it.
+VOLUME_ID = os.environ.get("NARRATE_VOLUME_ID", "")
+VOLUME_DC = os.environ.get("NARRATE_DATACENTER", "")
+
+
 async def start_pod(http: httpx.AsyncClient, max_minutes: int) -> tuple[str, float]:
+    tries = []
     for gpu, price in GPUS:
+        if VOLUME_ID and VOLUME_DC:
+            tries.append((gpu, price, True))
+    tries += [(gpu, price, False) for gpu, price in GPUS]
+    for gpu, price, with_volume in tries:
         body = {"name": "hellobook-narrate", "image": IMAGE, "cloud": "SECURE", "gpu": {"id": gpu, "count": 1},
                 "disk": 120, "ports": ["8000/http", "8001/http", "8002/http"], "env": {"POD_MAX_MINUTES": str(max_minutes)},
                 "entrypoint": ["bash", "-c", BOOT.read_text()]}
+        if with_volume:
+            body["dataCenterIds"] = [VOLUME_DC]
+            body["mounts"] = {"network": [{"volumeId": VOLUME_ID, "path": "/workspace"}]}
         r = await http.post(f"{RP}/pods", json=body, headers=rp_headers())
         if r.status_code < 300:
+            log.info("pod %s (%s)%s", r.json()["id"], gpu, f" with the cache volume in {VOLUME_DC}" if with_volume else "")
             return r.json()["id"], price
-        log.warning("pod %s: %s %s", gpu, r.status_code, r.text[:160])
+        log.warning("pod %s%s: %s %s", gpu, " (volume)" if with_volume else "", r.status_code, r.text[:160])
     raise RuntimeError("no secure GPU available")
 
 
