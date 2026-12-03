@@ -6,3 +6,10 @@ testdata/
 backend/.env
 .git
 supabase/.temp
+# only ingest/ and backend/ go into the server image (backend/Dockerfile) — never local working files
+backend/.work
+backend/.pytest_cache
+app/
+listening-examples/
+voice-samples/
+docs/
