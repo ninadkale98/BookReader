@@ -51,7 +51,31 @@ struct ReaderScreen: View {
     }
 
     // Split into small pieces: one big expression makes Xcode Cloud's compiler give up.
+    /// The book, and the AI: over it (iPhone, iPad, a narrow Mac window) or docked beside it (Mac, VS Code style).
     private var screen: some View {
+        GeometryReader { outer in
+            HStack(spacing: 0) {
+                main
+                if dockChat(outer.size.width), let chat = chatHolder.chat, chat.isOpen, let content {
+                    ChatPanel(chat: chat, recorder: chat.recorder, content: content, docked: true)
+                        .frame(width: min(440, max(360, outer.size.width * 0.38)))
+                        .transition(.move(edge: .trailing))
+                }
+            }
+            .animation(.easeOut(duration: 0.2), value: chatHolder.chat?.isOpen ?? false)
+            .overlay { if !dockChat(outer.size.width) { chatOverlay } }
+        }
+    }
+
+    private func dockChat(_ width: CGFloat) -> Bool {
+        #if os(macOS)
+        return width >= 860
+        #else
+        return false
+        #endif
+    }
+
+    private var main: some View {
         VStack(spacing: 0) {
             if let content {
                 topBar(content)
@@ -70,7 +94,6 @@ struct ReaderScreen: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(bg)
-        .overlay { chatOverlay }
     }
 
     @ViewBuilder private var chatOverlay: some View {
@@ -122,6 +145,8 @@ struct ReaderScreen: View {
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
+        #else
+        .modifier(MacReaderTitleBar())                            // no "‹ Hello Book" bar over the book (Mac)
         #endif
         .onAppear { applyBrightness(true) }
         .onChange(of: model.nightActive) { applyBrightness(true) }
@@ -390,22 +415,22 @@ struct ReaderScreen: View {
         .accessibilityLabel(label)
     }
 
-    /// ✦ — tap: type a question · hold: talk (release sends; slide up to lock).
+    /// ✦ — tap: the AI window opens and listens (it sends when you pause; 🔒 keeps listening; ✕ then type instead).
     private func aiButton(_ chat: ChatController) -> some View {
-        Image(systemName: "sparkles")
-            .foregroundStyle(Theme.aiGradient)
-            .font(.system(size: 18, weight: .semibold))
-            .frame(width: 50, height: 50)
-            .contentShape(Circle())
-            .glass(Circle())
-            .holdToTalk(chat: chat, onTap: { openAI() }, begin: { beginVoice() })
-            .accessibilityLabel("Ask AI")
-            .accessibilityHint("Tap to type, or hold to talk")
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction { openAI() }
+        Button { beginVoice() } label: {
+            Image(systemName: "sparkles")
+                .foregroundStyle(Theme.aiGradient)
+                .font(.system(size: 18, weight: .semibold))
+                .frame(width: 50, height: 50)
+                .contentShape(Circle())
+                .glass(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Ask AI")
+        .accessibilityHint("Opens the AI and listens — pause to send")
     }
 
-    /// Hold ✦: listen straight away, about the selection or the line on the reading dot.
+    /// ✦: open the AI listening, about the selection or the line on the reading dot.
     private func beginVoice() {
         narrator.stop()
         guard let chat = chatHolder.chat else { return }
@@ -532,6 +557,9 @@ struct ReaderScreen: View {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 8) { RemoteControls.shared.next?() }
             }
             if args.contains("-hbListen") { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { toggleListen() } }
+            if args.contains("-hbChatOpen") {                  // the AI window by typing (no microphone prompt)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { openAI() }
+            }
             if let i = args.firstIndex(of: "-hbJump"), i + 1 < args.count, let n = Int(args[i + 1]) {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { jumpTo = n }
             }
@@ -953,3 +981,18 @@ struct RecallAsk: Identifiable {
     let saved: SavedWord?
     let entry: BundleEntry?
 }
+
+#if os(macOS)
+/// Mac, reading: the window keeps its close / minimise / full-screen buttons, but no "‹ Hello Book" title or back
+/// button, and no bar background — the book's own top bar is the only bar.
+private struct MacReaderTitleBar: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(macOS 15.0, *) {
+            content.toolbar(removing: .title).toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+                .navigationBarBackButtonHidden(true)
+        } else {
+            content.toolbarBackground(.hidden, for: .windowToolbar).navigationBarBackButtonHidden(true)
+        }
+    }
+}
+#endif

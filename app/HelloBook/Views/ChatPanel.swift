@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Screens 9–10 logic: listen while held → transcribe → stream the answer (+ pictures) → keep the chat.
+/// Screens 9–10 logic: tap the mic → listen (sends itself after ~1 s of quiet; 🔒 keeps listening) → transcribe →
+/// stream the answer (+ pictures) → keep the chat.
 @MainActor
 final class ChatController: ObservableObject {
     enum Phase: Equatable { case idle, listening, hearing, answering }
@@ -10,7 +11,7 @@ final class ChatController: ObservableObject {
     @Published var tool: String?
     @Published var error: String?
     @Published var isOpen = false
-    /// Hold → slide up: recording continues hands-off until the reader taps the lock (send) or ✕ (cancel).
+    /// 🔒 while listening: no auto-send on a pause — keeps listening (long thoughts) until the reader taps send.
     @Published var locked = false
     @Published private(set) var listeningSince: Date?
     let recorder = Recorder()
@@ -74,14 +75,60 @@ final class ChatController: ObservableObject {
         isOpen = true
     }
 
-    /// Hold ✦ on the page: open straight into listening; release (or the lock) sends; nothing said → closes quietly.
+    /// ✦ on the page: open the chat straight into listening (same as the mic in the panel).
     func beginVoice(from: Int, to: Int, quote: String?) async {
-        openedByHold = true
         await open(from: from, to: to, quote: quote)
+        await startVoice()
+    }
+
+    /// Tap a mic (✦ on the page, the mic in the panel — every device): listen, and send by itself after ~1 s of quiet
+    /// once something was said. 🔒 (`locked`) keeps listening through pauses until send is tapped. Nothing said in
+    /// 8 s → back to idle; the window stays open (the reader may want to read or type).
+    func startVoice() async {
+        openedByHold = false
+        locked = false
         await startListening()
+        guard phase == .listening else { return }
+        listenForPause()
+    }
+
+    /// Nothing said for this long → stop listening (UI tests may lengthen it: `-hbQuietSeconds 25`).
+    static var nothingSaid: TimeInterval {
+        #if DEBUG
+        let t = UserDefaults.standard.double(forKey: "hbQuietSeconds")
+        if t > 0 { return t }
+        #endif
+        return 8
+    }
+
+    /// The pause detector: the room's noise floor is learned as it goes (a fixed level tuned on one iPhone fails on
+    /// another mic), "speaking" = clearly above it, "quiet" = back near it.
+    private func listenForPause() {
+        silence?.invalidate()
+        let start = Date()
+        var heard = false
+        var quietSince: Date?
+        var floor: Float = -1
+        silence = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] t in
+            MainActor.assumeIsolated {
+                guard let self, self.phase == .listening else { t.invalidate(); return }
+                let lv = self.recorder.level
+                floor = floor < 0 ? lv : (lv < floor + 0.06 ? floor * 0.9 + lv * 0.1 : floor)
+                let talking = max(0.42, floor + 0.18), quiet = max(0.30, floor + 0.08)
+                let now = Date()
+                if lv > talking { heard = true; quietSince = nil }
+                else if heard && lv < quiet { quietSince = quietSince ?? now }
+                else if lv >= quiet { quietSince = nil }
+                if now.timeIntervalSince(start) > 110 { t.invalidate(); self.stopListening(); return }  // recorder cap 115 s
+                guard !self.locked else { return }
+                if heard, let q = quietSince, now.timeIntervalSince(q) > 1.0 { t.invalidate(); self.stopListening() }
+                else if !heard && now.timeIntervalSince(start) > Self.nothingSaid { t.invalidate(); self.cancelRecording() }
+            }
+        }
     }
 
     func cancelRecording() {
+        silence?.invalidate()
         if phase == .listening { _ = recorder.stop() }
         phase = .idle
         locked = false
@@ -97,6 +144,7 @@ final class ChatController: ObservableObject {
 
     func stopListening() {
         guard phase == .listening else { return }
+        silence?.invalidate()
         locked = false
         listeningSince = nil
         guard let audio = recorder.stop() else {          // nothing said → close quietly (if the hold opened us)
@@ -249,6 +297,8 @@ struct ChatPanel: View {
     @ObservedObject var chat: ChatController
     @ObservedObject var recorder: Recorder
     let content: BookContent
+    /// Mac (wide window): the chat sits beside the text like a side panel (VS Code style), not over it.
+    var docked = false
     @EnvironmentObject var model: AppModel
     @State private var draft = ""
     @State private var drag: CGFloat = 0
@@ -257,19 +307,36 @@ struct ChatPanel: View {
     @State private var panelBottom: CGFloat = 0        // the panel's bottom edge, in screen points
 
     var body: some View {
+        if docked { dockedBody } else { sheetBody }
+    }
+
+    /// The panel's own content (header · messages · input) — the same docked or as a sheet.
+    private var panelContent: some View {
+        VStack(spacing: 0) {
+            if !docked { Capsule().fill(Theme.dim).frame(width: 40, height: 5).padding(.top, 8) }
+            header.padding(.top, docked ? 10 : 0)
+            messagesList
+            if let e = chat.error {
+                Text(e).font(Theme.ui(14)).foregroundStyle(Color(hex: 0xE08A7B)).padding(.horizontal, 20).padding(.bottom, 6)
+            }
+            inputBar
+        }
+    }
+
+    private var dockedBody: some View {
+        panelContent
+            .frame(maxHeight: .infinity)
+            .background(Theme.sheet)
+            .overlay(alignment: .leading) { Rectangle().fill(Color.white.opacity(0.07)).frame(width: 1) }
+            .accessibilityIdentifier("chatDocked")
+    }
+
+    private var sheetBody: some View {
         GeometryReader { g in
             ZStack(alignment: .bottom) {
                 Color.black.opacity(0.45).ignoresSafeArea()
                     .onTapGesture { if chat.phase != .listening { chat.close() } }
-                VStack(spacing: 0) {
-                    Capsule().fill(Theme.dim).frame(width: 40, height: 5).padding(.top, 8)
-                    header
-                    messagesList
-                    if let e = chat.error {
-                        Text(e).font(Theme.ui(14)).foregroundStyle(Color(hex: 0xE08A7B)).padding(.horizontal, 20).padding(.bottom, 6)
-                    }
-                    inputBar
-                }
+                panelContent
                 .padding(.bottom, keyboard)                    // the reader screen ignores the keyboard: lift the bar ourselves
                 .frame(maxWidth: 760)
                 .frame(height: g.size.height * 0.86 + g.safeAreaInsets.bottom)
@@ -300,32 +367,32 @@ struct ChatPanel: View {
     }
 
     private var header: some View {
-        ZStack(alignment: .trailing) {
-            headerText.frame(maxWidth: .infinity).padding(.horizontal, 64)
-            HStack {
-                CloseButton { chat.close() }.padding(.leading, 16)
-                Spacer()
-            }
+        HStack(spacing: 10) {
+            CloseButton { chat.close() }
+            headerText.frame(maxWidth: .infinity)
             if !chat.talkMode {
                 Button { Task { await chat.startTalk() } } label: {
                     Label("Talk", systemImage: "headphones").font(Theme.ui(13, .medium)).foregroundStyle(Theme.accent)
                         .padding(.horizontal, 12).frame(height: 32).glass(Capsule())
                 }
                 .buttonStyle(.plain)
-                .padding(.trailing, 16)
                 .accessibilityHint("Talk with the AI by voice; it answers out loud")
+            } else {
+                Color.clear.frame(width: 34, height: 32)          // keeps the title centred
             }
         }
+        .padding(.horizontal, 16)
     }
 
     private var headerText: some View {
         VStack(spacing: 2) {
             Text(chat.talkMode ? "Talk" : "Ask about this book").font(Theme.ui(18, .medium)).foregroundStyle(Theme.text)
             Text(chat.talkMode ? "Pause when you finish · talk any time to interrupt"
-             : chat.phase == .listening ? (chat.locked ? "Listening… tap the lock to send" : "Listening… let go to send")
+             : chat.phase == .listening ? (chat.locked ? "Locked — keep talking, tap ↑ when you’re done" : "Listening… pause to send")
              : "Knows this book and your past chats")
                 .font(Theme.ui(13)).foregroundStyle(chat.phase == .listening ? Theme.accent : Theme.dim)
         }
+        .multilineTextAlignment(.center)
         .padding(.vertical, 10)
     }
 
@@ -394,7 +461,7 @@ struct ChatPanel: View {
                 if chat.phase == .hearing { ProgressView().controlSize(.small); Text("…").foregroundStyle(Theme.secondary) }
                 else {
                     Wave(level: CGFloat(recorder.level))
-                    Text(chat.locked ? "Listening… tap the lock to send" : "Listening… let go to send").foregroundStyle(Theme.secondary)
+                    Text(chat.locked ? "Locked — keep talking, tap ↑ when done" : "Listening… pause to send").foregroundStyle(Theme.secondary)
                 }
             }.font(Theme.ui(15))
         }
@@ -408,12 +475,12 @@ struct ChatPanel: View {
 
     @ViewBuilder private var inputBar: some View {
         if chat.talkMode { TalkBar(chat: chat, talk: chat.talk) }
-        else if chat.locked { lockedBar } else { typingBar }
+        else if chat.phase == .listening { listeningBar } else { typingBar }
     }
 
-    /// Locked recording: ✕ cancel · timer · 🔒 tap to send.
-    private var lockedBar: some View {
-        HStack(spacing: 14) {
+    /// Listening: ✕ cancel · timer + wave · 🔒 keep listening (no auto-send) · ↑ send now.
+    private var listeningBar: some View {
+        HStack(spacing: 12) {
             Button { chat.cancelRecording() } label: {
                 Image(systemName: "xmark").font(.system(size: 16, weight: .semibold)).foregroundStyle(Theme.secondary)
                     .frame(width: 44, height: 44).glass(Circle())
@@ -429,8 +496,16 @@ struct ChatPanel: View {
             }
             .font(Theme.ui(15, .medium)).foregroundStyle(Theme.text)
             .frame(maxWidth: .infinity)
+            Button { Haptics.tick(); chat.locked.toggle() } label: {
+                Image(systemName: chat.locked ? "lock.fill" : "lock.open").font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(chat.locked ? Theme.onAccent : Theme.text)
+                    .frame(width: 44, height: 44).glass(Circle(), tint: chat.locked ? Theme.accent : nil)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(chat.locked ? "Unlock" : "Lock")
+            .accessibilityHint("Keep listening through pauses — for something long")
             Button { Haptics.tick(); chat.stopListening() } label: {
-                Image(systemName: "lock.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.onAccent)
+                Image(systemName: "arrow.up").font(.system(size: 17, weight: .semibold)).foregroundStyle(Theme.onAccent)
                     .frame(width: 48, height: 48).glass(Circle(), tint: Theme.accent)
             }
             .buttonStyle(.plain).accessibilityLabel("Send")
@@ -452,14 +527,14 @@ struct ChatPanel: View {
                         .frame(width: 46, height: 46).glass(Circle(), tint: Theme.accent)
                 }.buttonStyle(.plain).accessibilityLabel("Send")
             } else {
-                // hold to talk · slide up to lock (same gesture as ✦ on the page)
-                Image(systemName: chat.phase == .listening ? "waveform" : "mic.fill")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(chat.phase == .listening ? Theme.onAccent : Theme.text)
-                    .frame(width: 48, height: 48)
-                    .glass(Circle(), tint: chat.phase == .listening ? Theme.accent : nil)
-                    .holdToTalk(chat: chat, delay: 0) { Task { await chat.startListening() } }
-                    .accessibilityLabel("Hold to talk")
+                // tap to talk: it sends itself when you pause (🔒 to keep going)
+                Button { typing = false; Task { await chat.startVoice() } } label: {
+                    Image(systemName: "mic.fill").font(.system(size: 18, weight: .semibold)).foregroundStyle(Theme.text)
+                        .frame(width: 48, height: 48).glass(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Speak")
+                .accessibilityHint("Listens and sends when you pause")
             }
         }
         .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, typing ? 10 : 28)
@@ -520,77 +595,6 @@ struct Wave: View {
                 }
             }.frame(height: 26)
         }
-    }
-}
-
-
-// MARK: - Hold to talk (✦ on the page and the mic in the panel)
-/// Press and hold → `begin` (after `delay` s; a quick tap calls `onTap` instead). Release → send.
-/// While holding, slide up past the lock → locked: keeps recording after the finger lifts (tap the lock to send).
-struct HoldToTalk: ViewModifier {
-    @ObservedObject var chat: ChatController
-    var delay: Double
-    var onTap: (() -> Void)?
-    var begin: () -> Void
-    @State private var pressing = false
-    @State private var started = false
-    @State private var lift: CGFloat = 0
-
-    private let lockDistance: CGFloat = 70
-
-    func body(content: Content) -> some View {
-        content
-            .overlay(alignment: .top) {
-                if started && !chat.locked {
-                    VStack(spacing: 4) {
-                        Image(systemName: "lock.fill").font(.system(size: 14, weight: .semibold))
-                        Image(systemName: "chevron.up").font(.system(size: 11, weight: .bold))
-                    }
-                    .foregroundStyle(lift > lockDistance * 0.6 ? Theme.accent : Theme.text)
-                    .frame(width: 40, height: 64)
-                    .glass(Capsule())
-                    .offset(y: -78 - min(lift, lockDistance) * 0.4)
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
-                    .allowsHitTesting(false)
-                }
-            }
-            .animation(.snappy(duration: 0.2), value: started)
-            .gesture(DragGesture(minimumDistance: 0)
-                .onChanged { v in
-                    if !pressing {
-                        pressing = true
-                        if delay <= 0 { start() } else {
-                            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { if pressing && !started { start() } }
-                        }
-                    }
-                    lift = max(0, -v.translation.height)
-                    if started && !chat.locked && lift > lockDistance {
-                        Haptics.tick()
-                        chat.locked = true
-                    }
-                }
-                .onEnded { _ in
-                    let wasStarted = started
-                    pressing = false
-                    started = false
-                    lift = 0
-                    if !wasStarted { onTap?(); return }
-                    if !chat.locked { chat.stopListening() }
-                })
-    }
-
-    private func start() {
-        guard chat.phase == .idle else { return }
-        started = true
-        Haptics.tick()
-        begin()
-    }
-}
-
-extension View {
-    func holdToTalk(chat: ChatController, delay: Double = 0.25, onTap: (() -> Void)? = nil,
-                    begin: @escaping () -> Void) -> some View {
-        modifier(HoldToTalk(chat: chat, delay: delay, onTap: onTap, begin: begin))
     }
 }
 

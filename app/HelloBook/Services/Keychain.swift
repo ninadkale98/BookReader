@@ -12,7 +12,20 @@ struct Credentials: Codable, Equatable {
 enum Keychain {
     private static let account = "silent"
 
+    #if DEBUG
+    /// `-hbNoKeychain` (local Mac test builds): keep the account in a dev file and never touch the keychain — a build
+    /// signed differently would otherwise ask for the login keychain password to read the real app's items.
+    static let noKeychain = ProcessInfo.processInfo.arguments.contains("-hbNoKeychain")
+    static var devURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("HelloBook-dev/account.json")
+    }
+    #endif
+
     static func load() -> Credentials? {
+        #if DEBUG
+        if noKeychain { return (try? Data(contentsOf: devURL)).flatMap { try? JSONDecoder().decode(Credentials.self, from: $0) } }
+        #endif
         var query = base()
         query[kSecReturnData as String] = true
         query[kSecMatchLimit as String] = kSecMatchLimitOne
@@ -30,6 +43,13 @@ enum Keychain {
     @discardableResult
     static func save(_ c: Credentials) -> Bool {
         let data = (try? JSONEncoder().encode(c)) ?? Data()
+        #if DEBUG
+        if noKeychain {
+            try? FileManager.default.createDirectory(at: devURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? data.write(to: devURL, options: .atomic)
+            return true
+        }
+        #endif
         SecItemDelete(base() as CFDictionary)
         var add = base()
         add[kSecValueData as String] = data

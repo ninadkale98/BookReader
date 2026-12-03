@@ -44,7 +44,17 @@ final class AppModel: ObservableObject {
     @Published var appleName: String?
     var appleSwitch: (access: String, refresh: String)?
 
-    let supabase = SupabaseClient(supabaseURL: Config.supabaseURL, supabaseKey: Config.supabasePublishableKey)
+    let supabase: SupabaseClient = AppModel.makeSupabase()
+
+    private static func makeSupabase() -> SupabaseClient {
+        #if DEBUG
+        if Keychain.noKeychain {                              // local Mac test builds: the session in a dev file
+            return SupabaseClient(supabaseURL: Config.supabaseURL, supabaseKey: Config.supabasePublishableKey,
+                                  options: .init(auth: .init(storage: DevFileAuthStorage())))
+        }
+        #endif
+        return SupabaseClient(supabaseURL: Config.supabaseURL, supabaseKey: Config.supabasePublishableKey)
+    }
     lazy var api = API(model: self)
     /// Words v2: bundles + learning progress for every list (docs/WORDS.md).
     lazy var words = WordsStore(client: { [unowned self] in self.supabase })

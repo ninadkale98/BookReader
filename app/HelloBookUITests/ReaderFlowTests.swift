@@ -199,34 +199,38 @@ final class ReaderFlowTests: XCTestCase {
     }
 
     /// ✦: tap = type · hold = talk (release sends) · hold + slide up = locked (tap the lock to send).
-    func testAIButtonGestures() {
+    /// ✦ tap → the AI opens listening (no hold). Nothing said → back to typing, the window stays open. 🔒 keeps
+    /// listening through silence; ↑ sends.
+    func testAIButtonTapToTalk() {
+        app.terminate()
+        app.launchArguments = ["-hbOnboarded", "YES", "-hbQuietSeconds", "60"]   // one query of this screen takes seconds
+        app.launch()
         openBook()
-        let ai = app.otherElements["Ask AI"].exists ? app.otherElements["Ask AI"] : app.buttons["Ask AI"]
+        let ai = app.buttons["Ask AI"]
         XCTAssertTrue(ai.waitForExistence(timeout: 5))
         ai.tap()
-        XCTAssertTrue(app.textFields["Ask a question"].waitForExistence(timeout: 5) || app.textViews["Ask a question"].exists,
-                      "tap opens the panel to type")
-        shot("ai-tap")
-        app.swipeDown(velocity: .fast)                       // close the panel
-        sleep(2)
-        // hold → listening
-        let c = ai.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        c.press(forDuration: 1.6)
-        sleep(1)
-        shot("ai-hold-released")
-        sleep(6)
-        // hold + slide up → locked
-        let ai2 = app.otherElements["Ask AI"].exists ? app.otherElements["Ask AI"] : app.buttons["Ask AI"]
-        if ai2.waitForExistence(timeout: 10) {
-            let from = ai2.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            from.press(forDuration: 0.8, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -140)),
-                       withVelocity: .slow, thenHoldForDuration: 0.4)
-            XCTAssertTrue(app.buttons["Send"].waitForExistence(timeout: 5), "locked: lock button to send")
-            shot("ai-locked")
-            app.buttons["Send"].tap()
-            sleep(3)
-            shot("ai-sent")
-        }
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
+        if allow.waitForExistence(timeout: 1.5) { allow.tap() }          // first run only (the 8 s quiet timer is running)
+        XCTAssertTrue(app.buttons["Lock"].waitForExistence(timeout: 30), "tap opens the AI listening (lock shown)")
+        XCTAssertTrue(app.staticTexts["Listening… pause to send"].exists, "the hint")
+        XCTAssertTrue(app.buttons["Cancel"].exists && app.buttons["Send"].exists)
+        shot("ai-listening")
+        // the simulator's mic is silent: with nothing said it stops listening — and stays open to type
+        let field = app.descendants(matching: .any).matching(NSPredicate(format: "placeholderValue == %@", "Ask a question")).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 120), "nothing said → back to typing, window still open")
+        shot("ai-idle")
+        // mic → listening → lock → silence doesn't end it → send
+        app.buttons["Speak"].tap()
+        XCTAssertTrue(app.buttons["Lock"].waitForExistence(timeout: 30))
+        app.buttons["Lock"].tap()
+        XCTAssertTrue(app.buttons["Unlock"].waitForExistence(timeout: 30), "locked")
+        sleep(11)
+        XCTAssertTrue(app.buttons["Unlock"].exists, "locked: still listening through 11 s of silence")
+        shot("ai-locked")
+        app.buttons["Send"].tap()
+        sleep(4)
+        shot("ai-sent")
+        XCTAssertFalse(app.buttons["Unlock"].exists, "send ends listening")
     }
 
     /// Talk mode with an injected question (local server): answer is spoken by Vincent, then it listens again.

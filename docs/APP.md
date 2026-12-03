@@ -20,7 +20,12 @@ One SwiftUI app for **iPhone, iPad and Mac** (iOS 17+, macOS 14+), design = arti
 
 ## Milestones
 1. **Foundation:** project (XcodeGen), theme (Graphite, Lexend/Literata), silent account, shelf, upload + processing screen, reading screen with exact position save/restore, Settings, Contents. Builds for iOS + macOS from day one.
-2. **Understanding:** tap a word (Apple voice + syllables + sounds-like), hold to ask (record → /transcribe → /chat stream), chat history grouped by day/chapter, Explain simpler, typed follow-ups, pictures.
+2. **Understanding:** tap a word (Apple voice + syllables + sounds-like), tap ✦ or the mic to ask by voice (it listens and sends itself after ~1 s of quiet; 🔒 keeps listening through pauses for long thoughts; nothing said in 8 s → back to typing, the window stays open; record → /transcribe → /chat stream), chat history grouped by day/chapter, Explain simpler, typed follow-ups, pictures.
 3. **Polish:** iPad + Mac layouts, gestures screen, covers fallback, offline cache, error states.
 
 Each milestone ends with simulator/Mac screenshots in `out/app-screens/` and a checkpoint.
+
+**Mac reader (2026-12-03):** no window title bar ("‹ Hello Book") while reading — the window's buttons stay; in a wide
+window (≥ 860 pt) the AI is docked on the right (VS Code style, 360–440 pt) instead of over the text. Local Mac test
+builds: launch with `-hbNoKeychain` (account + session in ~/Library/Application Support/HelloBook-dev, never the
+keychain) and `-hbChatOpen` / `-hbOpen <title>` / `-hbDiscuss` to get to a screen without clicking.

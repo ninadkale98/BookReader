@@ -109,3 +109,18 @@ extension AppModel {
         var errorDescription: String? { "Apple didn’t send a sign-in. Please try again." }
     }
 }
+
+#if DEBUG
+/// `-hbNoKeychain`: the Supabase session in a dev file (see Keychain.noKeychain).
+final class DevFileAuthStorage: AuthLocalStorage, @unchecked Sendable {
+    private let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        .appendingPathComponent("HelloBook-dev/auth", isDirectory: true)
+    private func url(_ key: String) -> URL { dir.appendingPathComponent(key.replacingOccurrences(of: "/", with: "_")) }
+    func store(key: String, value: Data) throws {
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try value.write(to: url(key), options: .atomic)
+    }
+    func retrieve(key: String) throws -> Data? { try? Data(contentsOf: url(key)) }
+    func remove(key: String) throws { try? FileManager.default.removeItem(at: url(key)) }
+}
+#endif
