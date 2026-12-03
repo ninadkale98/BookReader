@@ -128,6 +128,11 @@ async def loop(stop: threading.Event | None = None, idle_exit: float = 0) -> Non
     """idle_exit > 0: stop after that many seconds with an empty queue (Fly then stops the machine;
     the API's autoscaler starts it again when books are queued)."""
     db = Supabase()                         # own client: this may run in its own thread / event loop
+    # word timings run FINISH_PARALLEL paragraphs at once through asyncio.to_thread; the default pool has only
+    # cpu_count + 4 threads (8 on this machine), which would cap them at 8 whatever FINISH_PARALLEL says
+    from concurrent.futures import ThreadPoolExecutor
+    from . import narration as _nar
+    asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(max_workers=_nar.FINISH_PARALLEL + 8))
     log.info("worker %s started", WORKER_ID)
     last_busy = time.time()
     try:
