@@ -434,10 +434,13 @@ struct DiscussionView: View {
         coaching.insert(m.id)
         let words = Array(model.words.readingTerms(saved: model.savedWords)).sorted()
         Task {
-            let result = try? await model.api.tutor(text: m.text, topic: topic.question, bookId: topic.bookId, practiceWords: words)
+            var result: TutorResult?
+            var why = "The coach couldn’t read this one — try again."
+            do { result = try await model.api.tutor(text: m.text, topic: topic.question, bookId: topic.bookId, practiceWords: words) }
+            catch { why = AppModel.friendly(error) }                   // e.g. today's AI limit — say so
             coaching.remove(m.id)
             if let i = messages.firstIndex(where: { $0.id == m.id }) {
-                messages[i].tutor = result ?? TutorResult(short: true, message: "The coach couldn’t read this one — try again.")
+                messages[i].tutor = result ?? TutorResult(short: true, message: why)
                 if result?.score != nil, !typing { showCard = m.id }   // show it (unless they're already writing again)
             }
             await save()

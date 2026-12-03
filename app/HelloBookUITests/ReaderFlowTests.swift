@@ -505,4 +505,33 @@ final class ReaderFlowTests: XCTestCase {
         XCTAssertFalse(field.exists, "✕ closes the discussion")
         shot("discuss-home")
     }
+
+    /// Discuss → Talk: Vincent by voice on the topic (an injected spoken turn), then the talk is added to the discussion.
+    func testDiscussTalk() {
+        app.terminate()
+        app.launchArguments = ["-hbOnboarded", "YES", "-hbAPI", "http://127.0.0.1:8931", "-hbDiscuss", "-hbDiscussOpen",
+                               "-hbTalkSay", "I think Mr Bennet teases them because he is bored with his marriage."]
+        app.launch()
+        let field = app.descendants(matching: .any)["discussField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 120), "a topic opened")
+        sleep(8)
+        app.buttons["Talk"].firstMatch.tap()
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for _ in 0..<3 {
+            let allow = springboard.buttons["Allow"]
+            if allow.waitForExistence(timeout: 8) { allow.tap() } else { break }
+        }
+        XCTAssertTrue(app.staticTexts["Talk with Vincent"].waitForExistence(timeout: 15), "voice talk open")
+        let mine = app.staticTexts["I think Mr Bennet teases them because he is bored with his marriage."]
+        XCTAssertTrue(mine.waitForExistence(timeout: 40), "the spoken turn")
+        sleep(12)
+        shot("discuss-talk")
+        app.buttons["End talk"].tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 10))
+        app.buttons["Done"].tap()
+        sleep(2)
+        XCTAssertTrue(app.staticTexts["I think Mr Bennet teases them because he is bored with his marriage."].waitForExistence(timeout: 5),
+                      "the talk is added to the discussion")
+        shot("discuss-after-talk")
+    }
 }

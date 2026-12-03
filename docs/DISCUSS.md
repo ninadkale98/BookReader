@@ -14,7 +14,9 @@ lines are added to the discussion when you finish.
 
 **Practice mode** (toggle in the composer, remembered): every message you send also goes to the **writing coach**
 (`POST /discuss/tutor`, deepseek-v4-pro, in parallel — never holds up Vincent):
-- a score out of 100 = clarity + concise + structure + words (25 each, computed on the server; stable ±3 on the same text)
+- a score out of 100 = clarity + concise + structure + words (25 each, summed on the server). Scored on the text alone
+  (your history shapes the verdict, never the score), temperature 0, against three anchor examples (90 / 63 / 32):
+  the same text scores within ~6 points run to run (measured: 63,57,57,57,57 and 94×5)
 - your own text, marked: **filler** struck through, **key** underlined, **weak** dotted (+ the fix) — marks are exact
   quotes from your text, validated on the server and found again in the app
 - a **cleaner** version (always shorter — "15 words instead of 34"), better words, one of your practice words in one of
@@ -25,7 +27,11 @@ lines are added to the discussion when you finish.
 - Under 12 words: no score. Every scored piece is kept (`writing_attempts`) → the **Your writing** card on the Discuss
   tab: recent average, trend, last scores, the habits you're working on.
 
-**The composer:** a multi-line box (↩ = new line, ⌘↩ = send), word count, Send puts the keyboard away and the view
+**The composer:** a multi-line box (iPhone/iPad: ↩ = new line, ⌘↩ = send — Mac behaviour not yet checked by hand), word count, Send puts the keyboard away and the view
 scrolls to the coach's card when it arrives. Full screen on iPhone/iPad, a window-sized sheet on the Mac.
 
 **Conversations** are saved (`discussions`, your own rows) — open a topic again to continue.
+
+**Context limits:** Vincent and the topic maker see up to 16,000 characters of a chapter (start + end; a long chapter
+is abridged and Vincent is told so — he won't deny a fact he can't see). Cost: coach ≈ $0.0013 per message, Vincent ≈
+$0.0002 per reply, topics ≈ $0.0005 per chapter (shared).

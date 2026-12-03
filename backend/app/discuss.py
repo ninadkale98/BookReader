@@ -131,9 +131,14 @@ async def topics(body: TopicsIn, user: User = Depends(current_user)):
         await _budget_ok(user)
 
         async def one(c: dict):
-            text = await _chapter_text(body.book_id, c, 14_000)
+            text = await _chapter_text(body.book_id, c, 16_000)
             if len(text) < 400:                                # a title page / a tiny chapter: nothing to discuss
                 have[c["idx"]] = []
+                try:                                           # remember that, so it isn't tried on every call
+                    await db.insert("discussion_topics", {"book_id": body.book_id, "chapter_idx": c["idx"], "items": []},
+                                    returning=False)
+                except SupabaseError:
+                    pass
                 return
             state = await story_state(book, c["first_scene"], user, generate=False)
             prompt = (f"Book: {book['title']}" + (f" by {book['author']}" if book.get("author") else "") +
@@ -178,8 +183,8 @@ VINCENT = """You are Vincent: a sharp, warm, well-read friend talking about a bo
 - Spoilers: you know the book only up to the end of this chapter (the text below). Never hint at anything later, even
   if you know the book; if they ask, say you'll get into it when they've read that far."""
 TEXT_STYLE = "Written chat: 2–5 sentences, plain words, no lists, no headings, no emojis."
-VOICE_STYLE = ("Spoken aloud: 1–3 short sentences, natural speech, no lists, no markdown, no emojis, no stage "
-               "directions.")
+VOICE_STYLE = ("Spoken aloud, so keep it SHORT: at most 3 sentences and under 50 words per turn — one point, then one "
+               "question. Natural speech, no lists, no markdown, no emojis, no stage directions.")
 
 
 class Line(BaseModel):
@@ -210,11 +215,16 @@ async def discuss_chat(body: ChatIn, user: User = Depends(current_user)):
     n = await _position(body.book_id, user)
     end_n = (ch["first_scene"] + ch["scene_count"]) if ch else n
     state = await story_state(book, min(n, end_n), user, generate=False)
-    excerpt = await _chapter_text(body.book_id, ch, 9_000) if ch else ""
+    excerpt = await _chapter_text(body.book_id, ch, 16_000) if ch else ""
     system = (VINCENT.replace("QUESTION", body.question).replace("CHAPTER", ch["title"] if ch else "the book")
               .replace("TITLE", book["title"]).replace("STYLE", VOICE_STYLE if body.voice else TEXT_STYLE))
+    abridged = "[…]" in excerpt
     context = ((f"The book so far: {state['recap']}\n\n" if state.get("recap") else "") +
-               (f"The chapter ({ch['title']}):\n{excerpt}" if excerpt else ""))
+               (f"The chapter ({ch['title']}){' — ABRIDGED: a middle part is cut (marked […])' if abridged else ''}:\n"
+                f"{excerpt}" if excerpt else ""))
+    if abridged:
+        system += ("\n- The chapter text you have is abridged. If they mention something you can't see in it, don't "
+                   "deny it — it may be in the part you don't have; ask what they mean or build on it.")
     messages = [{"role": "system", "content": system + "\n\n" + context}]
     messages += [{"role": h.role, "content": h.text} for h in body.history[-30:]]
     messages.append({"role": "user", "content": body.message or "(The reader just opened this topic. Start.)"})
@@ -300,10 +310,20 @@ patterns — the 1–3 MOST important habits in this text (not every small one),
 practice_word — if one of the words they are practising (PRACTICE) would fit naturally: "how" = one of THEIR
 sentences rewritten using that word (the full sentence, ready to use); else null. used_practice — practising words they used correctly.
 focus — the ONE thing to work on next, at most 14 words.
-subscores — be calibrated, not generous: 20+ in a part only if it is genuinely good; a rambling, filler-heavy text
-scores low on concise and structure even if the ideas are great.
-What you know about them so far: PROFILE. If a habit they have shown before appears again, say so in the verdict or
-focus (e.g. "Again: …")."""
+subscores — score THIS text on its own merits only (never lower it because of their history): be calibrated, not
+generous. Per part: 22–25 genuinely crisp; 17–21 good with small issues; 12–16 noticeable problems; 6–11 hard to
+follow / heavy filler; 0–5 broken. A rambling, filler-heavy text scores low on concise and structure even if the ideas
+are great. Anchor your scores on these three (clarity / concise / structure / words):
+  A. "Mr. Bennet teases because it's the only control he has left. His marriage is a joke he can't escape, so he makes
+     it his joke." → 23 / 23 / 22 / 22 (= 90): direct, every word works, point first.
+  B. "I think Mr. Bennet teases them because he is bored and his marriage is not very good, so teasing is kind of how
+     he has some fun in his life." → 18 / 14 / 16 / 15 (= 63): clear point, some filler and vague words.
+  C. "So basically what I am trying to say is that, like, the thing with Mr. Bennet is that he is kind of always doing
+     this teasing thing and it is, you know, maybe because of his wife or something like that." → 9 / 6 / 8 / 9 (= 32):
+     the point is buried in filler and vagueness.
+Place their text relative to these anchors.
+What you know about them so far: PROFILE. Use it ONLY in the verdict / focus (e.g. "Again: …" when a known habit
+shows up) — never in the scores."""
 
 
 class TutorIn(BaseModel):
@@ -361,7 +381,7 @@ async def tutor(body: TutorIn, user: User = Depends(current_user)):
               .replace("PRACTICE", ", ".join(body.practice_words[:40]) or "none")
               .replace("PROFILE", profile))
     out, c = await ask_json(TUTOR_MODEL, system, (f"Topic: {body.topic}\n\n" if body.topic else "") + f"Their text:\n{text}",
-                            1500, 0.2)
+                            1500, 0.0)
     await _usage(user, "tutor", TUTOR_MODEL, c, body.book_id)
 
     subs = {k: max(0, min(25, int(out.get("subscores", {}).get(k, 0) or 0))) for k in ("clarity", "concise", "structure",
