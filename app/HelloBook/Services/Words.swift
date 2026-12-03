@@ -139,7 +139,7 @@ extension API {
         return (r.path, r.caption)
     }
 
-    private func post<B: Encodable>(_ path: String, _ body: B) async throws -> Data {
+    func post<B: Encodable>(_ path: String, _ body: B) async throws -> Data {
         var req = URLRequest(url: Config.apiURL.appending(path: path))
         req.httpMethod = "POST"
         req.timeoutInterval = 60
@@ -194,7 +194,7 @@ struct Bookmark: Codable, Identifiable, Hashable {
 }
 
 extension API {
-    private func get(_ path: String, _ query: [URLQueryItem]) async throws -> Data {
+    func get(_ path: String, _ query: [URLQueryItem]) async throws -> Data {
         var c = URLComponents(url: Config.apiURL.appending(path: path), resolvingAgainstBaseURL: false)!
         c.queryItems = query
         var req = URLRequest(url: c.url!)

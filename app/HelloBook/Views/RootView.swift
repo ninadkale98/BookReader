@@ -2,12 +2,13 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Route: Hashable { case reader(Book) }
-enum Tab: Hashable { case books, words }
+enum Tab: Hashable { case books, words, discuss }
 
 struct RootView: View {
     @EnvironmentObject var model: AppModel
     @State private var path: [Route] = []
-    @State private var tab: Tab = ProcessInfo.processInfo.arguments.contains("-hbPractice") || ProcessInfo.processInfo.arguments.contains("-hbBundle") ? .words : .books
+    @State private var tab: Tab = ProcessInfo.processInfo.arguments.contains("-hbPractice") || ProcessInfo.processInfo.arguments.contains("-hbBundle") ? .words
+        : ProcessInfo.processInfo.arguments.contains("-hbDiscuss") ? .discuss : .books
     @State private var picking = false
     @State private var importing: (data: Data, name: String)?
     @State private var pickError: String?
@@ -46,6 +47,10 @@ struct RootView: View {
                         .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 76) }
                         .opacity(tab == .words ? 1 : 0)
                         .allowsHitTesting(tab == .words)
+                    if tab == .discuss {                       // loads its topics when opened
+                        DiscussHomeView()
+                            .safeAreaInset(edge: .bottom) { Color.clear.frame(height: 76) }
+                    }
                     if path.isEmpty {
                         BottomBar(tab: $tab).padding(.bottom, 8).transition(.opacity)
                     }
@@ -158,6 +163,7 @@ struct BottomBar: View {
         HStack(spacing: 4) {
             item(.books, "Books", "books.vertical")
             item(.words, "Words", "character.book.closed")
+            item(.discuss, "Discuss", "bubble.left.and.text.bubble.right")
         }
         .padding(5)
         .glass(Capsule())

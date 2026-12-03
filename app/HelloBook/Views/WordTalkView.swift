@@ -20,9 +20,15 @@ final class WordTalk: ObservableObject {
 
     private var stream: Task<Void, Never>?
     private weak var model: AppModel?
+    /// Another conversation (Discuss: Vincent on a book topic) — its own stream, no word summary at the end.
+    private var source: ((API, [API.TalkLine], String?) -> AsyncStream<ChatEvent>)?
 
     init(mode: String, words: [API.TalkWord], situation: String?) {
         self.mode = mode; self.words = words; self.situation = situation
+    }
+
+    init(source: @escaping (API, [API.TalkLine], String?) -> AsyncStream<ChatEvent>) {
+        self.mode = "custom"; self.words = []; self.situation = nil; self.source = source
     }
 
     func start(_ model: AppModel) async {
@@ -58,8 +64,9 @@ final class WordTalk: ObservableObject {
         talk.expectAnswer()
         var spoken = 0
         let req = API.WordTalkRequest(mode: mode, words: words, situation: situation, history: history, message: text)
+        let events = source.map { $0(model.api, history, text) } ?? model.api.wordTalk(req)
         stream = Task {
-            for await ev in model.api.wordTalk(req) {
+            for await ev in events {
                 guard i < lines.count else { break }
                 switch ev {
                 case .delta(let t): lines[i].text += t; spoken = speak(lines[i].text, from: spoken, final: false)
@@ -102,6 +109,7 @@ final class WordTalk: ObservableObject {
         talk.stop()
         stream?.cancel()
         let transcript = lines.filter { !$0.text.isEmpty }.map { API.TalkLine(role: $0.role, text: $0.text) }
+        guard source == nil else { phase = .done; return }          // a discussion: nothing to score
         guard let model, transcript.contains(where: { $0.role == "user" }) else { phase = .done; return }
         phase = .summing
         Task {
@@ -128,6 +136,16 @@ struct WordTalkView: View {
         _session = StateObject(wrappedValue: WordTalk(mode: mode, words: words, situation: situation))
     }
 
+    /// Talk with Vincent about a Discuss topic. `finished` gets the spoken lines when the talk ends.
+    init(title: String, source: @escaping (API, [API.TalkLine], String?) -> AsyncStream<ChatEvent>,
+         finished: @escaping ([WordTalk.Line]) -> Void) {
+        self.title = title
+        self.record = { _ in }
+        self.finished = finished
+        _session = StateObject(wrappedValue: WordTalk(source: source))
+    }
+    var finished: (([WordTalk.Line]) -> Void)?
+
     var body: some View {
         VStack(spacing: 0) {
             VStack(spacing: 3) {
@@ -140,7 +158,7 @@ struct WordTalkView: View {
                     VStack(alignment: .leading, spacing: 12) {
                         ForEach(session.lines.filter { !$0.text.isEmpty }) { l in bubble(l).id(l.id) }
                         if let e = session.error { Text(e).font(Theme.ui(14)).foregroundStyle(Color(hex: 0xE08A7B)) }
-                        if session.phase == .summing || session.phase == .done { summary }
+                        if session.phase == .summing || (session.phase == .done && (!session.used.isEmpty || session.note != nil)) { summary }
                     }
                     .padding(20)
                 }
@@ -194,7 +212,8 @@ struct WordTalkView: View {
 
     @ViewBuilder private var controls: some View {
         if session.phase == .done {
-            Button("Done") { dismiss() }.buttonStyle(PillButton()).padding(.bottom, 26).padding(.top, 10)
+            Button("Done") { finished?(session.lines.filter { !$0.text.isEmpty }); dismiss() }
+                .buttonStyle(PillButton()).padding(.bottom, 26).padding(.top, 10)
         } else {
             WordTalkBar(session: session, talk: session.talk) { session.end(record: record) }
         }

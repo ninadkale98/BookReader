@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// ☰ — Contents (with "Story so far") · People (stories only, spoiler-free) · Bookmarks. Tap → jump.
+/// ☰ — Contents (with "Story so far") · People (stories only, spoiler-free) · Bookmarks · Discuss. Tap → jump.
 struct ContentsSheet: View {
     @EnvironmentObject var model: AppModel
     let book: Book
@@ -8,7 +8,7 @@ struct ContentsSheet: View {
     let current: Int
     let jump: (Int) -> Void
 
-    enum Tab: Hashable { case contents, people, bookmarks }
+    enum Tab: Hashable { case contents, people, bookmarks, discuss }
     @State private var tab: Tab = .contents
     @State private var soFar: StorySoFar?
     @State private var soFarError = false
@@ -28,6 +28,7 @@ struct ContentsSheet: View {
                 Text("Contents").tag(Tab.contents)
                 if soFar?.isStory ?? true { Text("People").tag(Tab.people) }
                 Text("Bookmarks").tag(Tab.bookmarks)
+                Text("Discuss").tag(Tab.discuss)
             }
             .pickerStyle(.segmented)
             .padding(.vertical, 10)
@@ -35,6 +36,7 @@ struct ContentsSheet: View {
             case .contents: contentsList
             case .people: peopleList
             case .bookmarks: bookmarkList
+            case .discuss: BookTopicsList(book: book)
             }
         }
         .padding(.horizontal, 16)

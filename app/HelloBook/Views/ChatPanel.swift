@@ -254,6 +254,7 @@ struct ChatPanel: View {
     @State private var drag: CGFloat = 0
     @FocusState private var typing: Bool
     @State private var keyboard: CGFloat = 0           // iPhone/iPad: how much of the panel the keyboard covers
+    @State private var panelBottom: CGFloat = 0        // the panel's bottom edge, in screen points
 
     var body: some View {
         GeometryReader { g in
@@ -272,6 +273,7 @@ struct ChatPanel: View {
                 .padding(.bottom, keyboard)                    // the reader screen ignores the keyboard: lift the bar ourselves
                 .frame(maxWidth: 760)
                 .frame(height: g.size.height * 0.86 + g.safeAreaInsets.bottom)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { panelBottom = $0 }
                 .background(Theme.sheet, in: UnevenRoundedRectangle(topLeadingRadius: 24, topTrailingRadius: 24))
                 .offset(y: max(0, drag))
                 .gesture(DragGesture().onChanged { drag = $0.translation.height }.onEnded { v in
@@ -287,7 +289,9 @@ struct ChatPanel: View {
             guard let end = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect,
                   let screen = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.screen }).first
             else { return }
-            withAnimation(.easeOut(duration: 0.25)) { keyboard = max(0, screen.bounds.height - end.minY) }
+            // only the part of the panel the keyboard really covers (no gap above the keyboard)
+            let bottom = panelBottom > 0 ? min(panelBottom, screen.bounds.height) : screen.bounds.height
+            withAnimation(.easeOut(duration: 0.25)) { keyboard = max(0, bottom - end.minY) }
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
             withAnimation(.easeOut(duration: 0.25)) { keyboard = 0 }

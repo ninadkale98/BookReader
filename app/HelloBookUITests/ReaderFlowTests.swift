@@ -417,6 +417,7 @@ final class ReaderFlowTests: XCTestCase {
         shot("chat-typing")
         let kb = app.keyboards.firstMatch.frame
         XCTAssertLessThanOrEqual(field.frame.maxY, kb.minY + 1, "text box above the keyboard")
+        XCTAssertLessThan(kb.minY - field.frame.maxY, 90, "no big gap above the keyboard")
         XCTAssertTrue(field.isHittable, "text box can be tapped")
         app.buttons["close"].firstMatch.tap()
         sleep(1)
@@ -461,5 +462,47 @@ final class ReaderFlowTests: XCTestCase {
         sleep(3)
         shot("device-voice")
         XCTAssertTrue(app.buttons["Stop reading"].exists || app.buttons["More"].exists, "still playing")
+    }
+
+    /// Discuss: a topic from a finished chapter → Vincent opens → write with Practice on (↩ = new line) → the coach's
+    /// card (score, marks) → ✕. Needs the local API (`-hbAPI`), which has the Discuss endpoints.
+    func testDiscussPractice() {
+        app.terminate()
+        app.launchArguments = ["-hbOnboarded", "YES", "-hbAPI", "http://127.0.0.1:8931", "-hbDiscuss", "-hbDiscussOpen"]
+        app.launch()
+        let field = app.descendants(matching: .any)["discussField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 120), "a topic opened")
+        sleep(12)                                                // Vincent's opening question
+        shot("discuss-open")
+        if app.buttons["Practice off"].exists { app.buttons["practiceToggle"].tap() }
+        XCTAssertTrue(app.buttons["Practice on"].exists, "practice on")
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "keyboard up")
+        field.typeText("So basically I think the author is kind of saying that money cannot really buy the thing that people actually want.")
+        field.typeText("\n")
+        field.typeText("Like, okay, the characters want status but they are not happy at all.")
+        sleep(1)
+        let value = (field.value as? String) ?? ""
+        XCTAssertTrue(value.contains("\n"), "Return adds a new line (it doesn't send)")
+        shot("discuss-typing")
+        let kb = app.keyboards.firstMatch.frame
+        XCTAssertLessThanOrEqual(field.frame.maxY, kb.minY + 1, "text box above the keyboard")
+        XCTAssertGreaterThan(kb.minY - field.frame.maxY, -1)
+        XCTAssertLessThan(kb.minY - field.frame.maxY, 90, "no big gap above the keyboard")
+        app.buttons["sendDiscuss"].tap()
+        let card = app.descendants(matching: .any)["tutorCard"]
+        XCTAssertTrue(card.waitForExistence(timeout: 90), "the coach's card")
+        sleep(3)
+        XCTAssertFalse(app.keyboards.firstMatch.exists, "Send puts the keyboard away")
+        shot("discuss-coach")
+        app.swipeUp()
+        sleep(1)
+        shot("discuss-coach-2")
+        try? app.debugDescription.write(toFile: "/tmp/hb-ui/coach-tree.txt", atomically: true, encoding: .utf8)
+        XCTAssertTrue(app.staticTexts["WRITING COACH"].exists || app.descendants(matching: .any)["scoreBadge"].exists, "a score")
+        app.buttons["close"].firstMatch.tap()
+        sleep(1)
+        XCTAssertFalse(field.exists, "✕ closes the discussion")
+        shot("discuss-home")
     }
 }

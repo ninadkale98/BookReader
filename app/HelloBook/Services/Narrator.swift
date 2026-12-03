@@ -144,10 +144,12 @@ final class Narrator: NSObject, ObservableObject {
 
     /// The best English voice on the device (premium / enhanced if downloaded).
     private static let deviceVoice: AVSpeechSynthesisVoice? = {
-        let en = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") }
-        return en.first { $0.quality == .premium && $0.language == "en-US" } ?? en.first { $0.quality == .premium }
-            ?? en.first { $0.quality == .enhanced && $0.language == "en-US" } ?? en.first { $0.quality == .enhanced }
-            ?? AVSpeechSynthesisVoice(language: "en-US")
+        let en: [AVSpeechSynthesisVoice] = AVSpeechSynthesisVoice.speechVoices().filter { $0.language.hasPrefix("en") }
+        for q: AVSpeechSynthesisVoiceQuality in [.premium, .enhanced] {
+            if let v = en.first(where: { $0.quality == q && $0.language == "en-US" }) { return v }
+            if let v = en.first(where: { $0.quality == q }) { return v }
+        }
+        return AVSpeechSynthesisVoice(language: "en-US")
     }()
 
     /// Paragraph → a temporary audio file + word timings (word starts = how much audio was written when Apple's
