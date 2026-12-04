@@ -32,11 +32,14 @@ export HF_HUB_ENABLE_HF_TRANSFER=1
 # first GPU ever downloads them (narration.py VOLUME_ID). Without it everything goes to the pod's own disk as before.
 OMNI_VENV=/root/.venv ASR_VENV=/root/asr/venv
 if [ -d /workspace ] && touch /workspace/.hellobook-probe 2>/dev/null; then
-  mkdir -p /workspace/.hellobook /workspace/hf /workspace/uv-cache /workspace/uv-python
+  # uv's download cache only matters during an install and doubles every package: it stays on the pod's own disk
+  # (an old one on the volume filled it: "Disk quota exceeded")
+  rm -rf /workspace/uv-cache
+  mkdir -p /workspace/.hellobook /workspace/hf /workspace/uv-python
   # the venvs AND the Python they point to live on the volume (uv's own Python would vanish with the pod)
-  export HF_HOME=/workspace/hf UV_CACHE_DIR=/workspace/uv-cache UV_PYTHON_INSTALL_DIR=/workspace/uv-python UV_LINK_MODE=copy
+  export HF_HOME=/workspace/hf UV_PYTHON_INSTALL_DIR=/workspace/uv-python UV_LINK_MODE=copy
   OMNI_VENV=/workspace/omni-venv ASR_VENV=/workspace/asr-venv
-  echo "CACHE_VOLUME /workspace ($(du -sh /workspace/hf 2>/dev/null | cut -f1) model cache)"
+  echo "CACHE_VOLUME /workspace ($(du -sh /workspace/hf 2>/dev/null | cut -f1) model, $(du -sh /workspace 2>/dev/null | cut -f1) in all)"
 fi
 python3 -m pip install -q -U "huggingface_hub[hf_transfer]" uv || pip install -q -U "huggingface_hub[hf_transfer]" uv
 (python3 -c "from huggingface_hub import snapshot_download; print(snapshot_download('fishaudio/drama-3'))" > /root/logs/download.log 2>&1; echo DL_DONE >> /root/logs/download.log) &
@@ -70,6 +73,13 @@ PY
     && echo ASR_INSTALLED || echo ASR_INSTALL_FAILED; fi ) > /root/logs/asr.log 2>&1 &
 ( until curl -s -o /dev/null -w '%{http_code}' localhost:8000/health | grep -q 200; do sleep 15; done
   until grep -qE "ASR_INSTALL(ED|_FAILED)" /root/logs/asr.log; do sleep 5; done
+  if ! grep -q ASR_INSTALLED /root/logs/asr.log && [ "$ASR_VENV" != /root/asr/venv ]; then   # the volume is short: local disk
+    rm -rf "$ASR_VENV"; ASR_VENV=/root/asr/venv
+    UV_PYTHON_INSTALL_DIR=/root/.uv-python uv venv "$ASR_VENV" -p 3.12 -q --clear && \
+      UV_PYTHON_INSTALL_DIR=/root/.uv-python uv pip install -q --python "$ASR_VENV/bin/python" \
+      "faster-whisper>=1.1" "av>=12,<16" fastapi "uvicorn[standard]" nvidia-cublas-cu12 "nvidia-cudnn-cu12==9.*" \
+      >> /root/logs/asr.log 2>&1 && echo "ASR_INSTALLED (local disk)" >> /root/logs/asr.log
+  fi
   grep -q ASR_INSTALLED /root/logs/asr.log || exit 0
   NV=$("$ASR_VENV/bin/python" -c "import nvidia, os; print(os.path.dirname(nvidia.__path__[0]))")/nvidia
   export LD_LIBRARY_PATH="$NV/cublas/lib:$NV/cudnn/lib:${LD_LIBRARY_PATH}"
@@ -104,6 +114,12 @@ echo "protobuf>=4.21.12" > /root/overrides.txt
 export UV_HTTP_TIMEOUT=300 UV_HTTP_RETRIES=8
 ok=0
 for attempt in 1 2 3 4; do       # community hosts can have flaky networks: retry before giving up
+  if [ $attempt = 3 ] && [ "$OMNI_VENV" != /root/.venv ]; then
+    # two failures on the cache volume (full?): install on the pod's own disk instead
+    echo "installing on the pod's own disk"; deactivate 2>/dev/null; rm -rf "$OMNI_VENV"; OMNI_VENV=/root/.venv
+    export UV_PYTHON_INSTALL_DIR=/root/.uv-python
+    uv venv "$OMNI_VENV" -p 3.12 --clear && . "$OMNI_VENV/bin/activate"
+  fi
   uv pip install --prerelease=allow --override /root/overrides.txt "sglang-omni[fishaudio]==0.2.0" && { ok=1; break; }
   echo "install attempt $attempt failed"; sleep 10
 done
