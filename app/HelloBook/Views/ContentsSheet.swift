@@ -3,6 +3,7 @@ import SwiftUI
 /// ☰ — Contents (with "Story so far") · People (stories only, spoiler-free) · Bookmarks · Discuss. Tap → jump.
 struct ContentsSheet: View {
     @EnvironmentObject var model: AppModel
+    @Environment(\.dismiss) private var dismiss
     let book: Book
     let content: BookContent
     let current: Int
@@ -42,6 +43,9 @@ struct ContentsSheet: View {
         .padding(.horizontal, 16)
         .background(Theme.sheet)
         .nightReading()
+        #if os(macOS)
+        .onChange(of: model.discussion?.id) { _, id in if id != nil { dismiss() } }   // the discussion opens full window
+        #endif
         .task {
             do { soFar = try await model.api.storySoFar(book: book.id, n: current) } catch { soFarError = true }
         }

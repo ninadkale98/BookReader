@@ -57,6 +57,17 @@ struct RootView: View {
                 }
                 .animation(.easeOut(duration: 0.2), value: path.isEmpty)
                 .overlay {
+                    if let d = model.discussion {                 // Mac: a discussion takes the whole window
+                        DiscussionView(topic: d.topic, bookTitle: d.bookTitle) {
+                            withAnimation(.easeOut(duration: 0.2)) { model.discussion = nil }
+                        }
+                        .id(d.id)
+                        .background(Theme.sheet)
+                        .transition(.move(edge: .trailing).combined(with: .opacity))
+                    }
+                }
+                .animation(.easeOut(duration: 0.2), value: model.discussion?.id)
+                .overlay {
                     if !onboarded {
                         OnboardingView { withAnimation(.easeOut(duration: 0.3)) { onboarded = true } }
                             .transition(.opacity)

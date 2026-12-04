@@ -39,6 +39,8 @@ final class AppModel: ObservableObject {
         }
     }
     @Published var savedWords: [SavedWord] = []
+    /// Mac: the discussion being read full window (DiscussView — a long conversation deserves the whole page).
+    @Published var discussion: OpenDiscussion?
     // Sign in with Apple (Services/AppleAccount.swift)
     @Published var appleLinked = false
     @Published var appleName: String?

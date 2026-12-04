@@ -206,11 +206,22 @@ extension View {
             DiscussionView(topic: t, bookTitle: bookTitle(t)).environmentObject(model)
         }
         #else
-        self.sheet(item: item, onDismiss: onClose) { t in
-            DiscussionView(topic: t, bookTitle: bookTitle(t)).environmentObject(model).hbSheet(close: false, width: 820)
+        // Mac: a full page over the whole window (RootView shows it), not a sheet
+        self.onChange(of: item.wrappedValue) { _, t in
+            guard let t else { return }
+            model.discussion = OpenDiscussion(topic: t, bookTitle: bookTitle(t))
+            item.wrappedValue = nil
         }
+        .onChange(of: model.discussion == nil) { _, closed in if closed { onClose() } }
         #endif
     }
+}
+
+/// A discussion opened full window (Mac).
+struct OpenDiscussion: Identifiable, Equatable {
+    let topic: DiscussTopic
+    let bookTitle: String
+    var id: String { topic.id }
 }
 
 // MARK: - The conversation
@@ -218,6 +229,8 @@ extension View {
 struct DiscussionView: View {
     let topic: DiscussTopic
     let bookTitle: String
+    /// Mac full-page: how ✕ closes it (a sheet / full-screen cover uses dismiss).
+    var close: (() -> Void)? = nil
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
     @State private var messages: [DiscussMessage] = []
@@ -262,7 +275,7 @@ struct DiscussionView: View {
 
     private var topBar: some View {
         HStack(spacing: 12) {
-            CloseButton { dismiss() }
+            CloseButton { if let close { close() } else { dismiss() } }
             VStack(spacing: 1) {
                 Text(bookTitle).font(Theme.ui(14, .medium)).foregroundStyle(Theme.text).lineLimit(1)
                 Text(topic.chapterTitle).font(Theme.ui(12)).foregroundStyle(Theme.dim).lineLimit(1)
