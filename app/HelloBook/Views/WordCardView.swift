@@ -26,7 +26,7 @@ struct WordCardView: View {
     @State private var vote: Vote?
     private enum Vote { case liked, disliked, remaking, remade }
 
-    init(request: WordCardRequest, askAI: @escaping (WordCard) -> Void) {
+    init(request: WordCardRequest, askAI: ((WordCard) -> Void)? = nil) {
         self.request = request; self.saved = nil; self.askAI = askAI
     }
     init(entry: BundleEntry, recall: ((Bool) -> Void)? = nil) {

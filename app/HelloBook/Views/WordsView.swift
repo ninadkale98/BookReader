@@ -4,9 +4,11 @@ import SwiftUI
 struct WordsView: View {
     @EnvironmentObject var model: AppModel
     @State private var open: WordList?
+    @State private var adding = false
 
     var body: some View {
-        WordsHome(model: model, words: model.words, open: $open)
+        WordsHome(model: model, words: model.words, open: $open, add: { adding = true })
+            .sheet(isPresented: $adding) { AddWordSheet().environmentObject(model).hbSheet() }
             #if os(iOS)
             .fullScreenCover(item: $open) { list in WordFeedView(list: list).environmentObject(model) }
             #else
@@ -17,6 +19,7 @@ struct WordsView: View {
                 let args = ProcessInfo.processInfo.arguments
                 try? await Task.sleep(for: .seconds(2))
                 if args.contains("-hbPractice") { open = .mine }
+                if args.contains("-hbAddWord") { adding = true }
                 if let i = args.firstIndex(of: "-hbBundle"), i + 1 < args.count {
                     for _ in 0..<20 where model.words.bundles.isEmpty { try? await Task.sleep(for: .seconds(0.5)) }
                     if let b = model.words.bundles.first(where: { $0.id == args[i + 1] }) { open = .bundle(b) }
@@ -30,11 +33,22 @@ private struct WordsHome: View {
     let model: AppModel
     @ObservedObject var words: WordsStore
     @Binding var open: WordList?
+    let add: () -> Void
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Words").font(Theme.ui(28, .medium)).foregroundStyle(Theme.text).padding(.top, 12)
+                HStack(alignment: .center) {
+                    Text("Words").font(Theme.ui(28, .medium)).foregroundStyle(Theme.text)
+                    Spacer()
+                    Button(action: add) {
+                        Label("Add a word", systemImage: "plus").font(Theme.ui(14, .medium)).foregroundStyle(Theme.onAccent)
+                            .padding(.horizontal, 14).frame(height: 36).background(Theme.accent, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("addWord")
+                }
+                .padding(.top, 12)
                 myWordsCard
                 if !words.bundles.isEmpty {
                     VStack(alignment: .leading, spacing: 4) {
@@ -65,7 +79,7 @@ private struct WordsHome: View {
                     .frame(width: 48, height: 48).background(Theme.accent, in: RoundedRectangle(cornerRadius: 14))
                 VStack(alignment: .leading, spacing: 3) {
                     Text("My words").font(Theme.ui(18, .medium)).foregroundStyle(Theme.text)
-                    Text(items.isEmpty ? "While reading: select a word → Meaning → Add to my words"
+                    Text(items.isEmpty ? "Tap “Add a word”, or while reading: select a word → Meaning → Add to my words"
                                        : summary(items, .mine))
                         .font(Theme.ui(13)).foregroundStyle(Theme.secondary).lineLimit(2)
                 }
@@ -99,6 +113,69 @@ private struct WordsHome: View {
         if c.learning > 0 { parts.append("\(c.learning) learning") }
         if c.known > 0 { parts.append("\(c.known) known") }
         return parts.joined(separator: " · ")
+    }
+}
+
+/// Add your own word (or phrase): type it, optionally where you saw it → the same word card as in the reader,
+/// with "Add to my words".
+struct AddWordSheet: View {
+    @EnvironmentObject var model: AppModel
+    @State private var word = ""
+    @State private var sentence = ""
+    @State private var request: WordCardRequest?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        if let request {
+            WordCardView(request: request)
+        } else {
+            form
+        }
+    }
+
+    private var trimmed: String { word.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private var form: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Add a word").font(Theme.ui(24, .medium)).foregroundStyle(Theme.text)
+            Text("A word or phrase you want to learn.").font(Theme.ui(14)).foregroundStyle(Theme.secondary)
+            TextField("e.g. serendipity, give up on", text: $word)
+                .font(Theme.ui(18)).textFieldStyle(.plain)
+                .focused($focused)
+                .autocorrectionDisabled()
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                #endif
+                .submitLabel(.search)
+                .onSubmit(lookUp)
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .background(Theme.input, in: RoundedRectangle(cornerRadius: 14))
+                .accessibilityIdentifier("addWordField")
+            TextField("Where you saw it (optional) — helps with the meaning", text: $sentence, axis: .vertical)
+                .font(Theme.ui(15)).textFieldStyle(.plain).lineLimit(1...4)
+                .padding(.horizontal, 14).padding(.vertical, 11)
+                .background(Theme.input, in: RoundedRectangle(cornerRadius: 14))
+            Button(action: lookUp) {
+                Text("Look it up").frame(maxWidth: .infinity)
+            }
+            .buttonStyle(PillButton(filled: !trimmed.isEmpty))
+            .disabled(trimmed.isEmpty)
+            .keyboardShortcut(.defaultAction)
+            .accessibilityIdentifier("addWordLookUp")
+            if model.isSaved(trimmed), !trimmed.isEmpty {
+                Text("Already in My words.").font(Theme.ui(13)).foregroundStyle(Theme.dim)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 22).padding(.top, 6).padding(.bottom, 20)
+        .background(Theme.sheet)
+        .onAppear { focused = true }
+    }
+
+    private func lookUp() {
+        guard !trimmed.isEmpty else { return }
+        let s = sentence.trimmingCharacters(in: .whitespacesAndNewlines)
+        request = WordCardRequest(word: trimmed, sentence: s.isEmpty ? nil : s, bookId: nil, scene: 0)
     }
 }
 

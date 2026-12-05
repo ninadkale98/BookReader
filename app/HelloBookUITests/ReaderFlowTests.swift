@@ -453,6 +453,33 @@ final class ReaderFlowTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Was this card helpful?"].exists, "✕ closes the card")
     }
 
+    /// Words → Add a word: type it → its card → Add to my words.
+    func testAddOwnWord() {
+        app.terminate()
+        app.launchArguments = ["-hbOnboarded", "YES", "-hbWords"]
+        app.launch()
+        let add = app.buttons["addWord"]
+        XCTAssertTrue(add.waitForExistence(timeout: 30), "Add a word button")
+        shot("words-home")
+        add.tap()
+        let field = app.textFields["addWordField"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("petrichor")
+        shot("add-word-form")
+        app.buttons["addWordLookUp"].tap()
+        let save = app.buttons["Add to my words"]
+        let saved = app.buttons["Saved"]
+        XCTAssertTrue(save.waitForExistence(timeout: 60) || saved.exists, "the word's card")
+        sleep(2)
+        shot("add-word-card")
+        if save.exists { save.tap() }
+        XCTAssertTrue(saved.waitForExistence(timeout: 15), "saved to My words")
+        app.buttons["close"].firstMatch.tap()
+        sleep(1)
+        shot("words-after-add")
+    }
+
     /// A paragraph without narration is read by the device's voice (The Trial ¶7 has none).
     func testDeviceVoiceFallback() {
         app.terminate()

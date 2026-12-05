@@ -4,7 +4,7 @@
 like homework. No sessions, no typing, no speaking drills. Simple, clear, smart: the app decides, I just swipe.
 
 ## 0. Two kinds of word lists — practised separately
-- **My words** — the words I saved while reading.
+- **My words** — the words I saved while reading, plus my own: **Add a word** (top of the Words tab) → type a word or phrase (and, optionally, where I saw it) → its card → Add to my words.
 - **Bundles** — situation word lists made by us, from the user's own book *The Book of Vocabulary for Every Moment*
   (`docs/artifacts/vocabulary-for-every-moment.pdf`; the user is the author — its meanings can be used as they are).
   10 bundles: Workplace · Social & casual · Academic · Travel · Problem solving · Health · Money · Emotional ·

@@ -8,7 +8,8 @@ struct RootView: View {
     @EnvironmentObject var model: AppModel
     @State private var path: [Route] = []
     @State private var tab: Tab = ProcessInfo.processInfo.arguments.contains("-hbPractice") || ProcessInfo.processInfo.arguments.contains("-hbBundle") ? .words
-        : ProcessInfo.processInfo.arguments.contains("-hbDiscuss") ? .discuss : .books
+        : ProcessInfo.processInfo.arguments.contains("-hbDiscuss") ? .discuss
+        : ProcessInfo.processInfo.arguments.contains("-hbWords") ? .words : .books
     @State private var picking = false
     @State private var importing: (data: Data, name: String)?
     @State private var pickError: String?
