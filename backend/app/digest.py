@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import re
+import time
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -45,15 +46,25 @@ async def _book(book_id: str, user: User) -> dict:
     return rows[0]
 
 
+_SCENES: dict[str, tuple[float, list[dict]]] = {}      # a book's text never changes after ingest: keep a few in memory
+
+
 async def _scenes(book_id: str) -> list[dict]:
+    hit = _SCENES.get(book_id)
+    if hit and time.time() - hit[0] < 1800:
+        return hit[1]
     db, out, off = supa(), [], 0
     while True:
         rows = await db.select("scenes", {"book_id": f"eq.{book_id}", "select": "n,kind,text", "order": "n",
                                           "limit": "1000", "offset": str(off)})
         out += rows
         if len(rows) < 1000:
-            return out
+            break
         off += 1000
+    if len(_SCENES) >= 8:
+        _SCENES.pop(min(_SCENES, key=lambda k: _SCENES[k][0]))
+    _SCENES[book_id] = (time.time(), out)
+    return out
 
 
 def sections(scenes: list[dict], chapter_starts: set[int]) -> list[list[dict]]:
@@ -170,6 +181,12 @@ async def story_state(book: dict, n: int, user: User, *, generate: bool) -> dict
     plist = sorted(people.values(), key=lambda p: (-min(p["mentions"], 3), p["first_n"]))[:40]
     notes = [{"from_n": d["from_n"], "to_n": d["to_n"], "summary": d["summary"]} for d in digests]
     return {"recap": recap, "is_story": is_story, "people": plist, "notes": notes, "upto_n": digests[-1]["to_n"]}
+
+
+async def digest_book(book: dict, user: User) -> None:
+    """Notes for EVERY section of a book, made once right after upload (the agent's memory of the story; ≈ $0.03–0.10
+    a book with deepseek-flash, shared by all its readers). Each reader still only ever sees the sections before them."""
+    await story_state(book, 10**9, user, generate=True)
 
 
 @router.get("/books/{book_id}/so-far")

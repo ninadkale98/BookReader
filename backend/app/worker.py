@@ -101,6 +101,12 @@ async def process_job(db: Supabase, job: dict) -> None:
     from . import narration
     if narration.enabled():                                      # full-cast audiobook, automatically
         await narration.enqueue(db, book_id)
+    try:                                                         # the AI's memory of the book (story notes, people)
+        from .auth import User
+        from .digest import digest_book
+        await digest_book({"id": book_id, "title": book.get("title") or meta.get("title") or ""}, User(id=uid, email=None))
+    except Exception:                                            # never fail an upload over this; chat fills it later
+        log.exception("digest for book %s failed", book_id)
 
 
 async def run_once(db: Supabase) -> bool:

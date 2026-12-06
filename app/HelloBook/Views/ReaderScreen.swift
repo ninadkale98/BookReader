@@ -507,6 +507,11 @@ struct ReaderScreen: View {
             let starts = Set(content?.chapters.map(\.firstScene) ?? [])
             narrator.isChapterStart = { starts.contains($0) }
             if chatHolder.chat == nil { chatHolder.chat = ChatController(model: model, book: book) }
+            chatHolder.chat?.whereNow = { [handle] in
+                let line = handle.lineAtDot()
+                guard let f = handle.focusScenes() ?? line.map({ ($0.n, $0.n) }) else { return nil }
+                return (min(f.0, line?.n ?? f.0), max(f.1, line?.n ?? f.1), line?.text)
+            }
             setupRemote()
             narrator.onParagraph = { n, start in
                 npTiming = chapterTiming(n, start: start)

@@ -20,6 +20,10 @@ final class ChatController: ObservableObject {
     private let book: Book
     private var sceneN = 1
     private var focusFrom = 1
+    /// Where the reader is right now (paragraphs on screen + the line on the reading dot). The panel can stay open
+    /// while they read on (Mac: docked), so each question re-reads this instead of using where it was opened.
+    var whereNow: (() -> (from: Int, to: Int, line: String?)?)?
+    private var openedAt: (Int, Int)?
     @Published private(set) var quote: String?
     private var stream: Task<Void, Never>?
     private var openedByHold = false
@@ -70,6 +74,7 @@ final class ChatController: ObservableObject {
     func open(from: Int, to: Int, quote: String?) async {
         focusFrom = min(from, to)
         sceneN = max(from, to)
+        openedAt = whereNow?().map { (min($0.from, $0.to), max($0.from, $0.to)) }   // the screen, not the selection
         self.quote = quote.map { String($0.prefix(2000)) }
         if messages.isEmpty { messages = await model.chatHistory(book: book.id) }
         isOpen = true
@@ -171,6 +176,13 @@ final class ChatController: ObservableObject {
     func send(_ text: String, simpler: Bool = false, answerLanguage: String? = nil, talk spoken: Bool = false) {
         openedByHold = false
         error = nil
+        if let now = whereNow?(), let was = openedAt, (min(now.from, now.to), max(now.from, now.to)) != was {
+            // read on since the panel opened: ask about what's on screen now (the old line/selection is stale)
+            focusFrom = min(now.from, now.to)
+            sceneN = max(now.from, now.to)
+            openedAt = (focusFrom, sceneN)                                   // later questions: same until they scroll
+            quote = now.line.map { String($0.prefix(2000)) }
+        }
         let q = simpler ? nil : quote
         quote = nil
         messages.append(ChatMessage(id: UUID(), role: "user", content: simpler ? "Explain simpler" : text,
@@ -435,12 +447,19 @@ struct ChatPanel: View {
         .padding(.leading, 40)
     }
 
+    /// **bold** / *italic* in answers; paragraphs and "•" lines kept as written.
+    static func rich(_ s: String) -> AttributedString {
+        (try? AttributedString(markdown: s, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+            ?? AttributedString(s)
+    }
+
     private func answer(_ m: ChatMessage) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             if m.content.isEmpty && chat.phase == .answering {
                 ProgressView().tint(Theme.secondary)
             } else {
-                Text(m.content).font(Theme.ui(16)).foregroundStyle(Theme.text).textSelection(.enabled)
+                Text(Self.rich(m.content)).font(Theme.ui(16)).foregroundStyle(Theme.text).lineSpacing(3)
+                    .textSelection(.enabled)
             }
             ForEach(m.images ?? [], id: \.path) { img in ChatPicture(path: img.path) }
             if m.id == chat.lastAnswerId && chat.phase == .idle {

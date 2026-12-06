@@ -2,6 +2,39 @@
 
 Status: **simple version built** (`/transcribe`, `/chat`: paragraph + message → streamed answer). Full agent design postponed (TODO). Prices checked 2026-11-28 (sources at the bottom).
 
+## Agent v2 — BUILT 2026-12-06 (`backend/app/agent.py`; replaces v1 below)
+
+Why: answers were short and shallow (user, 2026-12-06), it guessed facts ("about 200 pages"), and it often got the
+wrong paragraph (the app sent where the panel was OPENED, not where the reader was when they pressed Send).
+
+**Model:** `deepseek-v4-pro` with **thinking on** (`AGENT_MODEL` env to change). Voice and "Explain simpler" use
+`reasoning_effort: low`. Tools work with thinking on; the tool-round assistant message carries `reasoning_content`.
+
+**Context, ordered least → most changing so DeepSeek's prefix cache works:**
+| Part | What | Changes |
+|---|---|---|
+| A | instructions + book card: title, author, **real length** (PDF pages / words), every chapter marked read / here / not read, % through | per book |
+| B | story so far: section notes (`book_digest`) + people + recap, up to the start of part C | per chapter |
+| C | **the current chapter's own text** from its start to the last paragraph on screen (last 60k chars if longer) | grows as they read |
+| D | last 8 chat turns + the question + which paragraphs are on screen | every question |
+
+**Story notes are made once per book right after upload** (`digest.digest_book`, deepseek-flash, ≈ $0.03–0.10, shared);
+if a reader gets ahead of them, the chat fills the gap in the background for the next question.
+
+**Tools:** `search_book` → `search_scenes` RPC (English stemming, any-word, ranked; migration `…020_search_scenes`),
+`read_book` (≤ 40 paragraphs), `story_notes`, `draw`. "Show me a picture" starts the picture server-side (no forced tool).
+
+**Answer style:** explain, don't restate (meaning → why it matters → how it connects); length follows the question
+(1–3 sentences for a word, ~80–180 words for "what does this mean", 200–450 for "in detail"); facts only from the
+card / text / tools; plain text with **bold** and "•" (the app renders inline markdown).
+
+**App:** `ChatController.whereNow` re-reads the screen at Send; if the reader scrolled since the panel opened, the
+question is about what's on screen now.
+
+**Test set:** `backend/scripts/agent_eval.py` — 8 real questions (Republic, Animal Farm, Gatsby), nothing saved; prints
+answer, tools, tokens (cached), cost, time. 2026-12-06: v2 ≈ $0.001–0.007 and 6–16 s to first words per question
+(v1: $0.0001–0.0008, 1–3 s), with much deeper answers and the right facts.
+
 ## Agent v1 (minimal) — approved and BUILT 2026-11-29 (`backend/app/agent.py`, live on Fly)
 
 **Shape:** one endpoint (`POST /chat`, streaming), one model (deepseek-flash, thinking off), **3 tools**, at most **3 tool rounds** per question. No classifier, no vector DB, no long-term memory yet.
