@@ -1,3 +1,7 @@
+
+
+https://github.com/user-attachments/assets/8905ef34-a293-44db-832e-adddc7270cb3
+
 # Hello Book
 
 A reading app for **iPhone, iPad and Mac** (one SwiftUI codebase), with an AI companion that has actually read the book with you.
