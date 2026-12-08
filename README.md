@@ -4,9 +4,13 @@ A reading app for **iPhone, iPad and Mac** (one SwiftUI codebase), with an AI co
 
 ## Demo (2:26)
 
-[![Watch the Hello Book demo](docs/demo/poster.jpg)](docs/demo/hello-book-demo.mp4)
+[![Watch the Hello Book demo](docs/demo/poster.jpg)](docs/demo/hello-book-demo-720p.mp4)
 
-▶ **[Watch the demo video](docs/demo/hello-book-demo.mp4)** — real screen recordings of the app on Mac, iPhone and iPad.
+▶ **Watch the demo:** [720p, 9 MB](docs/demo/hello-book-demo-720p.mp4) · [1080p, 44 MB](docs/demo/hello-book-demo.mp4) — real screen recordings of the app on Mac, iPhone and iPad, narrated, with the book's own audiobook playing.
+
+**The AI companion answering a question about *The Great Gatsby*:**
+
+![The AI companion explaining a passage, docked beside the page on the Mac](docs/demo/agent-preview.gif)
 
 ## What it does
 
