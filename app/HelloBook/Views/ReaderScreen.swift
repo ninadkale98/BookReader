@@ -551,8 +551,9 @@ struct ReaderScreen: View {
             if let i = args.firstIndex(of: "-hbTalkSay"), i + 1 < args.count {    // Talk mode with an injected question
                 DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
                     guard let chat = chatHolder.chat else { return }
+                    let f = handle.focusScenes() ?? (1, 3)
                     Task {
-                        await chat.open(from: 1, to: 3, quote: nil)
+                        await chat.open(from: f.0, to: f.1, quote: nil)
                         await chat.startTalk()
                         chat.send(args[i + 1], talk: true)
                     }
